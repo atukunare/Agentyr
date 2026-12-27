@@ -518,6 +518,10 @@ pre{background:#f5f5f5;border-radius:16px;padding:16px;overflow:auto;white-space
   display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:0 0 auto}
 .ob-check.ok{color:#111;font-weight:600}
 .ob-check.ok span{background:#111;color:#fff}
+.install-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
+.install-card{background:#f7f7f5;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.install-card p{margin:0 0 8px;color:#444;font-size:13px;line-height:1.5;flex:1}
+
 
 /* ---------- agents: preview tiles ---------- */
 .admin-bar{display:flex;align-items:center;gap:14px;background:#fff;border:1.5px solid #e8e8e8;

@@ -27,11 +27,28 @@
 <p align="center">
   <a href="#why-agentyr"><b>Why Agentyr?</b></a> ·
   <a href="#features"><b>Features</b></a> ·
+  <a href="#choose-where-it-runs"><b>Install</b></a> ·
   <a href="#quick-deploy"><b>Quick Deploy</b></a> ·
   <a href="#for-ai-agents-installing-agentyr-for-your-user"><b>For AI Agents</b></a> ·
   <a href="#screenshots"><b>Screenshots</b></a> ·
   <a href="README.ko.md">한국어</a>
 </p>
+
+## Choose where it runs
+
+Four ways in — pick one and start. There is **no hosted Agentyr service and
+no desktop download**: every path below runs your own copy, and your data
+stays on the machine or platform account you choose.
+
+| Where | Start | Good to know |
+|---|---|---|
+| **In your browser** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/atukunare/agentyr) | One click, nothing to install. Render Starter (paid) with a 1 GB persistent disk; free start via [Railway](#railway-deploy-from-repo--one-click-template-coming) instead |
+| **On your server** | `git clone https://github.com/atukunare/agentyr.git agentyr && cd agentyr && ADMIN_PASSWORD=<redacted> docker compose up -d` | Docker on your VPS/home server; data in a named volume, works with your laptop shut |
+| **On this computer** | `git clone https://github.com/atukunare/agentyr.git agentyr && cd agentyr && ADMIN_PASSWORD=<redacted> node server.js` | Node 24+, zero dependencies; stops when the session ends — trial/local use |
+| **Ask your agent** | Paste: `Install https://github.com/atukunare/agentyr for me` | Your agent asks everything once, then installs to the end — see [the agent install guide](#for-ai-agents-installing-agentyr-for-your-user) |
+
+Details and the remaining platform options (Railway, Fly.io) are under
+[Quick deploy](#quick-deploy) below.
 
 Run several AI agents (Muse, ChatGPT, and other agent apps) from one place.
 The core idea is simple: **bundle every approval you can into the first pairing.**

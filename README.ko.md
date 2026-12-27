@@ -27,11 +27,28 @@
 <p align="center">
   <a href="#왜-agentyr인가요"><b>왜 Agentyr인가요?</b></a> ·
   <a href="#메뉴와-기능"><b>기능</b></a> ·
+  <a href="#어디에서-돌릴까요"><b>설치</b></a> ·
   <a href="#빠른-배포"><b>빠른 배포</b></a> ·
   <a href="#ai-에이전트용-사용자를-위해-agentyr-설치하기"><b>AI 에이전트용</b></a> ·
   <a href="#스크린샷"><b>스크린샷</b></a> ·
   <a href="README.md">English</a>
 </p>
+
+## 어디에서 돌릴까요
+
+네 가지 중 하나를 고르면 바로 시작합니다. **호스팅되는 Agentyr 서비스도,
+데스크톱 다운로드도 없습니다.** 아래 경로는 전부 내 복사본을 돌리는
+방식이고, 데이터는 내가 고른 기계나 플랫폼 계정에 남습니다.
+
+| 어디서 | 시작 | 알아둘 점 |
+|---|---|---|
+| **브라우저에서** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/atukunare/agentyr) | 클릭 한 번, 설치 없음. Render Starter(유료)+1GB 영구 디스크. 무료 시작은 [Railway](#railway-저장소에서-직접-배포--원클릭-템플릿-준비-중) |
+| **내 서버에서** | `git clone https://github.com/atukunare/agentyr.git agentyr && cd agentyr && ADMIN_PASSWORD=<redacted> docker compose up -d` | VPS·홈서버에 Docker로 설치. 데이터는 볼륨에, 노트북을 닫아도 동작 |
+| **이 컴퓨터에서** | `git clone https://github.com/atukunare/agentyr.git agentyr && cd agentyr && ADMIN_PASSWORD=<redacted> node server.js` | Node 24+, 의존성 0개. 세션이 끝나면 꺼짐 — 시험·로컬용 |
+| **에이전트에게 맡기기** | 붙여넣기: `https://github.com/atukunare/agentyr 를 내 환경에 설치해 줘` | 에이전트가 한 번에 다 묻고 끝까지 설치 — [에이전트 설치 가이드](#ai-에이전트용-사용자를-위해-agentyr-설치하기) 참고 |
+
+자세한 내용과 나머지 플랫폼(Railway, Fly.io)은 아래
+[빠른 배포](#빠른-배포)에 있습니다.
 
 여러 AI 에이전트(Muse, ChatGPT, 각종 에이전트 앱)를 한곳에서 지휘하는 셀프호스팅 컨트롤 타워입니다.
 핵심 아이디어는 하나입니다. **첫 페어링 때 가능한 승인을 전부 한 번에 묶어두는 것.**

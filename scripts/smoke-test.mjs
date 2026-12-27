@@ -2045,6 +2045,11 @@ try {
   check('app.js has first-run onboarding + pairing instruction copy',
     r.text.includes('vOnboarding') && r.text.includes('pairingText') &&
     r.text.includes('Welcome to Agentyr') && r.text.includes('Agentyr에 오신 것을 환영합니다'));
+  check('app.js first-run has Intentic-style install path cards both languages',
+    r.text.includes('firstRunInstallTitle') && r.text.includes('install-grid') &&
+    r.text.includes('브라우저에서') && r.text.includes('In your browser') &&
+    r.text.includes('render.com/deploy?repo=https://github.com/atukunare/agentyr') &&
+    r.text.includes('docker compose up -d') && r.text.includes('node server.js'));
   r = await req('GET', '/style.css');
   check('style.css matches confirmed preview spec exactly', r.status === 200 &&
     r.text.includes('grid-template-rows:60px minmax(0,1fr) 38px') &&

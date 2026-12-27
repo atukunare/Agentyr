@@ -777,6 +777,18 @@ ko: {
   decisionSummaryLabel: '결정 한 줄 요약',
   decisionBodyLabel: '결정 내용',
   decisionSavedToast: '결정이 기록됐습니다',
+  firstRunInstallTitle: '이 복사본은 이미 돌고 있습니다',
+  firstRunInstallBody: '다른 곳에도 설치하려면 네 가지 중 하나를 고르세요. 호스팅 서비스나 데스크톱 다운로드는 없습니다 — 전부 내 복사본입니다.',
+  installBrowser: '브라우저에서',
+  installBrowserBody: '클릭 한 번, 설치 없음 (Render)',
+  installServer: '내 서버에서',
+  installServerBody: 'Docker 한 줄, 노트북을 닫아도 동작',
+  installLocal: '이 컴퓨터에서',
+  installLocalBody: 'Node 24로 바로 실행, 시험용',
+  installAgent: '에이전트에게 맡기기',
+  installAgentBody: '한 줄을 붙여넣으면 에이전트가 설치',
+  installCopyCmd: '명령 복사',
+  installOpen: '열기',
   firstRunTitle: 'Agentyr에 오신 것을 환영합니다',
   firstRunSub: '처음 한 번만 설정하면 됩니다. 관리자 프로필을 정하고, 첫 에이전트를 만들어 페어링 지시문을 건네세요.',
   firstRunStep1: '1. 관리자 프로필',
@@ -1581,6 +1593,18 @@ en: {
   decisionSummaryLabel: 'Decision in one line',
   decisionBodyLabel: 'Decision details',
   decisionSavedToast: 'Decision recorded',
+  firstRunInstallTitle: 'This copy is already running',
+  firstRunInstallBody: 'To install another copy, pick one of four. There is no hosted service or desktop download — every path runs your own copy.',
+  installBrowser: 'In your browser',
+  installBrowserBody: 'One click, nothing to install (Render)',
+  installServer: 'On your server',
+  installServerBody: 'One Docker command, works with your laptop shut',
+  installLocal: 'On this computer',
+  installLocalBody: 'Run with Node 24, for a trial',
+  installAgent: 'Ask your agent',
+  installAgentBody: 'Paste one line and your agent installs it',
+  installCopyCmd: 'Copy command',
+  installOpen: 'Open',
   firstRunTitle: 'Welcome to Agentyr',
   firstRunSub: 'One short setup: set your admin profile, create your first agent, and hand it the pairing instruction.',
   firstRunStep1: '1. Admin profile',
@@ -4946,8 +4970,27 @@ async function vOnboarding() {
     [t('obMagicTestTitle'), first.onboarding?.magicTest],
   ] : [];
   const done = first && first.status === 'active';
+  const installCmds = {
+    server: 'git clone https://github.com/atukunare/agentyr.git agentyr && cd agentyr && ADMIN_PASSWORD=<redacted> docker compose up -d',
+    local: 'git clone https://github.com/atukunare/agentyr.git agentyr && cd agentyr && ADMIN_PASSWORD=<redacted> node server.js',
+    agent: 'Install https://github.com/atukunare/agentyr for me',
+  };
   $('#main').innerHTML = `<div class="onboarding">
     <h1>${t('firstRunTitle')}</h1><p class="sub">${t('firstRunSub')}</p>
+    <section class="dash-card ob-step">
+      <h2>${t('firstRunInstallTitle')}</h2>
+      <p class="dash-card-sub">${t('firstRunInstallBody')}</p>
+      <div class="install-grid">
+        <div class="install-card"><b>${t('installBrowser')}</b><p>${t('installBrowserBody')}</p>
+          <a class="btn light" href="https://render.com/deploy?repo=https://github.com/atukunare/agentyr" target="_blank" rel="noopener">${t('installOpen')}</a></div>
+        <div class="install-card"><b>${t('installServer')}</b><p>${t('installServerBody')}</p>
+          <button class="btn light" onclick="copyText('${installCmds.server}')">${t('installCopyCmd')}</button></div>
+        <div class="install-card"><b>${t('installLocal')}</b><p>${t('installLocalBody')}</p>
+          <button class="btn light" onclick="copyText('${installCmds.local}')">${t('installCopyCmd')}</button></div>
+        <div class="install-card"><b>${t('installAgent')}</b><p>${t('installAgentBody')}</p>
+          <button class="btn light" onclick="copyText('${installCmds.agent}')">${t('installCopyCmd')}</button></div>
+      </div>
+    </section>
     <section class="dash-card ob-step">
       <h2>${t('firstRunStep1')} ${ob.profileSet ? '✓' : ''}</h2>
       <p class="dash-card-sub">${t('firstRunStep1Body')}</p>
