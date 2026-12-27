@@ -535,6 +535,70 @@ try {
   r = await req('GET', '/api/threads/' + thread, { cookie: admin });
   check('comment recorded as decision entry',
     r.json.entries.some(e => e.kind === 'decision' && e.summary === '반만 반영해주세요'));
+
+  // needs-you queue: longest-waiting first + approval preview of the
+  // latest report (summary/body/author/url) + agent current-work line
+  await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,
+    body: { question: '새 결정 질문' } });
+  r = await req('POST', '/api/files', { cookie: admin, body: { name: 'preview.txt',
+    contentBase64: Buffer.from('draft').toString('base64') } });
+  const previewFileId = r.json.id;
+  r = await req('POST', '/api/archive', { cookie: admin,
+    body: { title: '미리보기 초안', kind: 'other', body: '초안 전문' } });
+  const previewArchiveId = r.json.id;
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: proj,
+    title: '오래된 결정', assigneeAgentId: agent1 } });
+  const oldThread = r.json.id;
+  await req('POST', `/api/threads/${oldThread}/entries`, { token: tok1, body: {
+    kind: 'report', summary: '초안 완성 보고',
+    body: `초안 본문입니다. [[file:${previewFileId}]] [[archive:${previewArchiveId}]]`,
+    url: 'https://example.com/draft', decisionQuestion: '초안을 그대로 보낼까요?' } });
+  const waitDb = new DatabaseSync(path.join(dataDir, 'agentyr.db'));
+  waitDb.prepare("UPDATE threads SET decision_requested_at=datetime('now','-3 days') WHERE id=?").run(oldThread);
+  waitDb.prepare("UPDATE threads SET decision_requested_at=datetime('now','-1 hour') WHERE id=?").run(thread);
+  waitDb.close();
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('needs-you queue ranks longest-waiting decision first',
+    r.json.decisionThreads.length >= 2 && r.json.decisionThreads[0].id === oldThread &&
+    r.json.decisionThreads[1].id === thread &&
+    !!r.json.decisionThreads[0].decision_requested_at,
+    JSON.stringify(r.json.decisionThreads.map(x => x.id)));
+  check('decision card preview carries latest report summary/body/author/url',
+    r.json.decisionThreads[0].last_summary === '초안 완성 보고' &&
+    r.json.decisionThreads[0].last_body.includes(`[[file:${previewFileId}]]`) &&
+    r.json.decisionThreads[0].last_body.includes(`[[archive:${previewArchiveId}]]`) &&
+    !!r.json.decisionThreads[0].last_author && !!r.json.decisionThreads[0].last_entry_at &&
+    r.json.decisionThreads[0].last_url === 'https://example.com/draft',
+    JSON.stringify(r.json.decisionThreads[0]).slice(0, 400));
+  check('dashboard agents carry one-line current work',
+    r.json.agents.find(a => a.id === agent1)?.currentWork?.kind === 'thread' &&
+    r.json.agents.find(a => a.id === agent1).currentWork.id === oldThread &&
+    r.json.agents.find(a => a.id === agent1).currentWork.summary === '초안 완성 보고' &&
+    r.json.agents.find(a => a.id === agent1).currentWork.decisionPending === true &&
+    typeof r.json.agents.find(a => a.id === agent1).workCounts.threads === 'number',
+    JSON.stringify(r.json.agents.find(a => a.id === agent1)?.currentWork));
+  r = await req('GET', '/api/threads?status=decision', { cookie: admin });
+  check('decision list same ranking + preview fields',
+    r.json.threads[0].id === oldThread && r.json.threads[1].id === thread &&
+    r.json.threads[0].last_summary === '초안 완성 보고' &&
+    r.json.threads[0].last_body.includes('초안 본문입니다'));
+  r = await req('GET', '/api/agents', { cookie: admin });
+  check('agent list carries currentWork for tiles',
+    r.json.agents.find(a => a.id === agent1)?.currentWork?.summary === '초안 완성 보고' &&
+    r.json.agents.find(a => a.id === agent1).currentWork.url === `${BASE}/#/thread/${oldThread}`);
+  const appSrcNeeds = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  const cssSrcNeeds = fs.readFileSync(path.join(root, 'public', 'style.css'), 'utf8');
+  check('frontend needs-you tray + wait pill + preview + current work wired (ko/en)',
+    appSrcNeeds.includes('needs-you') && appSrcNeeds.includes('decisionWaitPill') &&
+    appSrcNeeds.includes('decisionPreviewHtml') && appSrcNeeds.includes('currentWorkLineHtml') &&
+    appSrcNeeds.includes('decision-rank') && appSrcNeeds.includes('오래 기다린 순') &&
+    appSrcNeeds.includes('Only what needs a person') &&
+    cssSrcNeeds.includes('.needs-you.has-items') && cssSrcNeeds.includes('.decision-preview') &&
+    cssSrcNeeds.includes('.current-work'));
+  await req('POST', `/api/threads/${oldThread}/decide`, { cookie: admin, body: { action: 'approve' } });
+  await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'approve' } });
+  // keep later unused-archive counts unchanged
+  await req('PUT', '/api/archive/' + previewArchiveId, { cookie: admin, body: { status: 'used' } });
   r = await req('POST', `/api/threads/${thread}/entries`, { cookie: admin,
     body: { kind: 'report', summary: '관리자 보고', body: '보고 양식은 에이전트 전용' } });
   check('admin cannot post agent report form', r.status === 403);
@@ -1500,7 +1564,8 @@ try {
   r = await req('GET', '/api/dashboard', { cookie: admin });
   check('dashboard team summaries + decision team', r.status === 200 &&
     r.json.teamSummaries.some(tm => tm.id === teamId && tm.leader.handle === 'pickle' &&
-      tm.activeThreads >= 1 && tm.decisionPending >= 1) &&
+      tm.activeThreads >= 1 && tm.decisionPending >= 1 &&
+      tm.slotCount >= 1 && tm.memberCount >= 1) &&
     r.json.decisionThreads.some(x => x.id === teamThreadId && x.team.name === '리서치'),
     JSON.stringify(r.json.teamSummaries));
   // keep later unused-archive counts unchanged
@@ -2030,11 +2095,12 @@ try {
     r.text.includes('.entry-reply{margin-left:var(--indent)}') &&
     r.text.includes('.thread-timeline{--av:36px;--indent:30px'));
   check('all page sections share one outer/inner edge alignment',
-    r.text.includes(':root{--section-x:26px}') && r.text.includes('#main>*{width:100%;max-width:1320px;margin-left:auto;margin-right:auto}') &&
-    r.text.includes('.dash-card{background:#f4f4f4;border-radius:24px;padding:24px var(--section-x)}') &&
+    r.text.includes('--section-x:26px') && r.text.includes('--gap:20px') &&
+    r.text.includes('#main>*{width:100%;max-width:1320px;margin-left:auto;margin-right:auto}') &&
+    r.text.includes('.dash-card{background:var(--card);border-radius:var(--radius);padding:24px var(--section-x)}') &&
     r.text.includes('.dash-mini-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:24px var(--section-x)}') &&
-    r.text.includes('padding:24px var(--section-x);margin-bottom:20px}') &&
-    r.text.includes('.card{background:#f4f4f4;border-radius:22px;padding:20px var(--section-x)') &&
+    r.text.includes('padding:24px var(--section-x);margin-bottom:var(--gap)}') &&
+    r.text.includes('.card{background:var(--card);border-radius:22px;padding:20px var(--section-x)') &&
     r.text.includes('.onboarding{width:100%}') && !r.text.includes('.onboarding{max-width:820px}'));
   // scroll container must span the full main area so the scrollbar sits at
   // the window edge, not floating mid-screen inside a centered 1320px column

@@ -66,7 +66,7 @@ ko: {
   teamNone: '팀 미지정',
   allTeams: '전체 팀',
   dashTeams: '팀 현황',
-  teamSummaryMeta: '팀장 {leader} · 진행 스레드 {active} · 결정 대기 {decision}',
+  teamSummaryMeta: '팀장 {leader} · 팀원 {members} · 칸 {slots} · 진행 스레드 {active} · 결정 대기 {decision}',
   teamLeaderUnknown: '미지정',
   menuNotices: '공지',
   menuThreads: '프로젝트·스레드',
@@ -750,6 +750,21 @@ ko: {
   unreadBy: '미확인: {names}',
   decisionNeeded: '결정이 필요합니다',
   decisionCount: '{n}건',
+  needsYouSub: '사람이 필요한 것만 모았습니다. 오래 기다린 순이며, 최신 보고를 보고 바로 결정할 수 있습니다.',
+  needsYouClear: '지금은 사람이 필요한 일이 없습니다.',
+  decisionWaitJust: '방금 요청',
+  decisionWaitMin: '{n}분째 대기',
+  decisionWaitHour: '{n}시간째 대기',
+  decisionWaitDay: '{n}일째 대기',
+  decisionUrgent: '오래 대기',
+  decisionPreviewLabel: '최신 보고',
+  decisionMore: '{n}건 더 보기',
+  agentWorkNone: '지금 맡은 일 없음',
+  agentWorkDecision: '결정 대기 중',
+  workKindWiki: '위키 정리',
+  workKindMeeting: '회의',
+  workKindNotice: '공지 확인',
+  workKindSlot: '담당 칸',
   recordDecision: '결정 기록하기',
   openThread: '스레드 열기',
   assigneeShort: '담당 @{handle}',
@@ -855,7 +870,7 @@ en: {
   teamNone: 'No team',
   allTeams: 'All teams',
   dashTeams: 'Teams',
-  teamSummaryMeta: 'Leader {leader} · {active} active threads · {decision} decisions pending',
+  teamSummaryMeta: 'Leader {leader} · {members} members · {slots} slots · {active} active threads · {decision} decisions pending',
   teamLeaderUnknown: 'not set',
   menuNotices: 'Notices',
   menuThreads: 'Projects · Threads',
@@ -1539,6 +1554,21 @@ en: {
   unreadBy: 'Unread: {names}',
   decisionNeeded: 'Decisions needed',
   decisionCount: '{n} open',
+  needsYouSub: 'Only what needs a person, longest-waiting first. Decide right from the latest report preview.',
+  needsYouClear: 'Nothing needs you right now.',
+  decisionWaitJust: 'just requested',
+  decisionWaitMin: 'waiting {n}m',
+  decisionWaitHour: 'waiting {n}h',
+  decisionWaitDay: 'waiting {n}d',
+  decisionUrgent: 'long wait',
+  decisionPreviewLabel: 'Latest report',
+  decisionMore: 'See {n} more',
+  agentWorkNone: 'Nothing assigned right now',
+  agentWorkDecision: 'Waiting on a decision',
+  workKindWiki: 'Wiki task',
+  workKindMeeting: 'Meeting',
+  workKindNotice: 'Notice to read',
+  workKindSlot: 'Slot',
   recordDecision: 'Record decision',
   openThread: 'Open thread',
   assigneeShort: 'Owner @{handle}',
@@ -1951,7 +1981,8 @@ function contextHtml(d) {
       <button class="ctx-agent" onclick="go('agents',${a.id})">
         <span class="ctx-avatar">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
         <span class="ctx-agent-main"><b>${esc(a.name)}</b>
-          <small>@${esc(a.handle)}${a.role ? ' · ' + esc(a.role) : ''}</small></span>
+          <small>@${esc(a.handle)}${a.role ? ' · ' + esc(a.role) : ''}</small>
+          ${currentWorkLineHtml(a, 'ctx')}</span>
         <span class="ctx-agent-side"><span class="ctx-presence"><i class="presence ${pr.cls}"></i>${pr.label}</span>
           <small>${ago(a.lastCheckedAt)}</small></span>
       </button>`; }).join('') : `<p class="muted ctx-empty">${t('noAgentsYet')}</p>`}
@@ -2609,6 +2640,9 @@ async function vDashboard() {
   await loadCaches().catch(() => {});
   const d = shellData || await api('/api/dashboard');
   const pendingAgent = canActAsAgent() && myAgent().status === 'pending';
+  // "Needs you" first: only what needs a person, longest-waiting first.
+  const canSeeBoard = isAdmin() || myAgent()?.status === 'active';
+  const decisionThreads = decisionQueueOrder(d.decisionThreads || []);
   const next = (d.upcomingMeetings || [])[0];
   const fmtMeetingHead = (m) => m ? new Date(m.meeting_at).toLocaleString(locale(),
     { weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false }) : t('noMeeting');
@@ -2644,14 +2678,18 @@ async function vDashboard() {
         </div>
       </div></div>`;
   };
-  const decisionCard = (x) => {
+  const decisionCard = (x, i) => {
     const owners = threadAssignees(x);
     const owner = owners[0] || agentById(x.last_author_agent_id);
-    return `<div class="dash-decision">
+    const w = decisionWait(x);
+    return `<div class="dash-decision${w.urgent ? ' urgent' : ''}">
+      <span class="decision-rank" aria-label="${i + 1}">${i + 1}</span>
       <span class="dash-notice-avatar">${avatarSvg(owner?.avatar || 'mascot')}</span>
       <div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
+        ${decisionWaitPill(x)}
         ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : ''}
         ${decisionAskHtml(x)}
+        ${decisionPreviewHtml(x)}
         <div class="row wrap dash-decision-actions">
           ${isAdmin() ? decisionButtonsHtml(x.id) : ''}
           <button class="dash-open-thread" onclick="go('thread',${x.id})">${t('openThread')} →</button>
@@ -2704,6 +2742,16 @@ async function vDashboard() {
           <p class="muted">${t('lastChecked', { when: ago(myAgent().lastCheckedAt) })}${myAgent().lastCheckedAt ? ' · ' + fmtDate(myAgent().lastCheckedAt) : ''}</p></div>
         <button class="btn" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button>
       </div></section>` : ''}
+    ${canSeeBoard && (d.agents.length || decisionThreads.length) ? `<section class="dash-card needs-you ${decisionThreads.length ? 'has-items' : 'is-clear'}">
+      <div class="dash-card-head"><button class="dash-card-title-link" onclick="goDecisionList()"><h2>${t('decisionNeeded')}</h2>
+        <span class="pill dark">${t('decisionCount', { n: d.counts.decisionPending })}</span></button>
+        <span class="grow"></span>${decisionThreads.length ? decisionWaitPill(decisionThreads[0]) : ''}</div>
+      ${decisionThreads.length ? `<p class="dash-card-sub">${t('needsYouSub')}</p>
+        ${decisionThreads.map((x, i) => decisionCard(x, i)).join('')}
+        ${d.counts.decisionPending > decisionThreads.length
+          ? `<button class="dash-open-thread needs-you-more" onclick="goDecisionList()">${t('decisionMore', { n: d.counts.decisionPending - decisionThreads.length })} →</button>` : ''}`
+        : `<p class="needs-you-clear">✓ ${t('needsYouClear')}</p>`}
+    </section>` : ''}
     <section class="dash-stats">
       <button class="dash-stat" onclick="goDecisionList()">
         <span class="dash-stat-label">${t('dashDecisionPending')}</span>
@@ -2727,7 +2775,8 @@ async function vDashboard() {
       <div class="dash-card-head"><h2>${t('dashTeams')}</h2><span class="pill">team</span></div>
       ${(d.teamSummaries || []).map(tm => `<button class="dash-team-row" onclick="threadTeam='${tm.id}';threadStatus='active';threadProject='';go('threads')">
         <b>${esc(tm.name)}</b>
-        <span class="muted">${t('teamSummaryMeta', { leader: esc(tm.leader ? tm.leader.name : t('teamLeaderUnknown')), active: tm.activeThreads, decision: tm.decisionPending })}</span>
+        <span class="muted">${t('teamSummaryMeta', { leader: esc(tm.leader ? tm.leader.name : t('teamLeaderUnknown')), members: tm.memberCount ?? 0, slots: tm.slotCount ?? 0, active: tm.activeThreads, decision: tm.decisionPending })}</span>
+        ${tm.decisionPending ? `<span class="pill red">${t('decisionCount', { n: tm.decisionPending })}</span>` : ''}
         <span class="dash-chevron">›</span></button>`).join('')}
     </section>` : ''}
     ${!d.agents.length && isAdmin() ? `<div class="card">${t('emptyBoardHint')}
@@ -2751,12 +2800,6 @@ async function vDashboard() {
         </section>
       </div>
       <div class="dash-col">
-        <section class="dash-card">
-          <div class="dash-card-head"><button class="dash-card-title-link" onclick="goDecisionList()"><h2>${t('decisionNeeded')}</h2>
-            <span class="pill dark">${t('decisionCount', { n: d.counts.decisionPending })}</span></button></div>
-          ${(d.decisionThreads || []).length ? d.decisionThreads.map(decisionCard).join('')
-            : `<p class="muted">${t('noDecision')}</p>`}
-        </section>
         <section class="dash-card">
           <div class="dash-card-head"><h2>${t('upcomingMeetings')}</h2><span class="pill">meeting</span></div>
           ${(d.upcomingMeetings || []).length ? d.upcomingMeetings.map(meetingCard).join('')
@@ -2960,8 +3003,10 @@ function agentTile(a, sel) {
       <span class="agent-tile-main"><b>${esc(a.name)}</b>
         <small>@${esc(a.handle)}${roleSuffix}</small></span>
       <span class="agent-tile-badges">${badge}
+      ${pending ? '' : statusPill(a)}
       ${a.unackedNotices ? `<span class="pill red agent-unacked">${t('unackedShort', { n: a.unackedNotices })}</span>` : ''}</span>
     </div>
+    ${currentWorkLineHtml(a, 'tile')}
     <div class="agent-tile-foot"><span class="agent-tile-caps">${esc(capsText)}</span>${workIntensityHtml(a.workCounts)}</div>
   </div>`;
 }
@@ -3435,14 +3480,17 @@ async function vThreads() {
       ${assigneeStack(x)}
       ${x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : ''}
       <span class="pill">${threadStatusLabel(x.status)}</span></div>`).join('');
-  const decisionRows = () => threads.length ? threads.map(x => {
+  const decisionRows = () => threads.length ? decisionQueueOrder(threads).map((x, i) => {
     const owners = threadAssignees(x);
+    const w = decisionWait(x);
     return `
-    <div class="threadrow decision-row"><div class="grow">
+    <div class="threadrow decision-row${w.urgent ? ' urgent' : ''}"><span class="decision-rank" aria-label="${i + 1}">${i + 1}</span><div class="grow">
       <button class="decision-row-title" onclick="go('thread',${x.id})"><b>${esc(x.title)}</b></button> ${teamBadge(x)}
+      ${decisionWaitPill(x)}
       ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : `<span class="pill red">${t('decisionPendingPill')}</span>`}
       <div class="muted">${esc(x.project_name || '')}${x.project_name ? ' · ' : ''}${fmtDate(x.updated_at)}${owners.length ? ' · ' + esc(owners.map(a => a.name).join(', ')) : ''}</div>
       ${decisionAskHtml(x)}
+      ${decisionPreviewHtml(x)}
       ${isAdmin() ? `<div class="row wrap decision-actions">${decisionButtonsHtml(x.id)}</div>` : ''}
       </div>${assigneeStack(x)}</div>`; }).join('')
     : `<div class="card muted">${t('noDecision')}</div>`;
@@ -3700,7 +3748,10 @@ async function vThreadDetail() {
     <h1 style="margin-top:14px">${esc(x.title)}</h1>
     <p class="sub">${esc(x.project_name || '')} · ${threadStatusLabel(x.status)} ${teamBadge(x)}
       ${x.decision_pending ? ` · <span class="pill ${x.decision_held ? 'amber' : 'red'}">${t(x.decision_held ? 'decisionHeldPill' : 'decisionPendingPill')}</span>` : ''}</p>
-    ${x.decision_pending ? `<div class="card decision-banner">${decisionAskHtml(x, entries)}
+    ${x.decision_pending ? `<div class="card decision-banner"><div class="row wrap">${decisionWaitPill(x)}
+      ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : ''}</div>
+      ${decisionAskHtml(x, entries)}
+      ${decisionPreviewHtml(x, entries)}
       ${isAdmin() ? `<div class="row wrap decision-actions">${decisionButtonsHtml(x.id)}</div>` : ''}</div>` : ''}
     ${threadAssignees(x).length ? `<div class="chips" style="margin-bottom:10px;justify-content:flex-start">${assigneeChips(x)}</div>` : ''}
     ${canWrite() ? `<div class="row wrap">
@@ -3821,6 +3872,107 @@ function decisionAskHtml(x, entries) {
   const q = decisionQuestionOf(x, entries);
   return `<div class="decision-ask"><b>${t('decisionNeededLine', { q: esc(q) })}</b>
     <span class="muted">${t('decisionAskHow')}</span></div>`;
+}
+// "Needs you" ranking: how long a decision has been waiting. >=4h amber,
+// >=24h red + long-wait label, so stale items stand out at a glance.
+function parseDbTime(v) {
+  if (!v) return NaN;
+  const str = String(v);
+  return new Date(str.endsWith('Z') || str.includes('+') ? str : str.replace(' ', 'T') + 'Z').getTime();
+}
+function decisionWait(x) {
+  const since = parseDbTime(x.decision_requested_at || x.updated_at);
+  if (!Number.isFinite(since)) return { label: '', minutes: 0, urgent: false, soon: false };
+  const m = Math.max(0, Math.round((Date.now() - since) / 60000));
+  const label = m < 1 ? t('decisionWaitJust')
+    : m < 60 ? t('decisionWaitMin', { n: m })
+    : m < 1440 ? t('decisionWaitHour', { n: Math.round(m / 60) })
+    : t('decisionWaitDay', { n: Math.round(m / 1440) });
+  return { label, minutes: m, urgent: m >= 1440, soon: m >= 240 };
+}
+function decisionWaitPill(x) {
+  const w = decisionWait(x);
+  if (!w.label) return '';
+  const cls = w.urgent ? 'red' : w.soon ? 'amber' : '';
+  return `<span class="pill ${cls} decision-wait">${esc(w.label)}${w.urgent ? ' · ' + t('decisionUrgent') : ''}</span>`;
+}
+const decisionQueueOrder = (list) => [...(list || [])].sort((a, b) =>
+  (parseDbTime(a.decision_requested_at || a.updated_at) || 0)
+  - (parseDbTime(b.decision_requested_at || b.updated_at) || 0) || a.id - b.id);
+// Approval-card preview: the actual latest report (summary + body excerpt +
+// related file/archive/wiki links), so the admin decides from the
+// deliverable itself, not only the one-line question.
+function decisionPreviewHtml(x, entries) {
+  let d;
+  if (entries && entries.length) {
+    const e = [...entries].reverse().find(en => en.kind === 'report' || en.kind === 'deliverable')
+      || entries[entries.length - 1];
+    d = { summary: e.summary || '', body: e.body || '', author: e.author || '',
+      at: e.created_at, url: e.url || '' };
+  } else {
+    d = { summary: x.last_summary || '', body: x.last_body || '', author: x.last_author || '',
+      at: x.last_entry_at, url: x.last_url || '' };
+  }
+  const q = decisionQuestionOf(x, entries);
+  const summary = String(d.summary || '').trim();
+  const showSummary = summary && summary !== q && summary !== String(x.title || '').trim();
+  let lines = String(d.body || '').replace(/\r\n?/g, '\n').split('\n')
+    .map(l => l.trim()).filter(Boolean)
+    .map(l => l.replace(/^#{1,6}\s+/, ''));
+  if (lines.length && summary && lines[0] === summary) lines = lines.slice(1);
+  const excerpt = lines.slice(0, 6);
+  // Related deliverables referenced in the report body ride as chips even
+  // when the excerpt clamp would hide them.
+  const seen = new Set(); const chips = [];
+  for (const m of String(d.body || '').matchAll(/\[\[([^\[\]]{1,200})\]\]/g)) {
+    const [refPart, ...labelParts] = m[1].split('|');
+    const typed = /^([^:\s]+)\s*:\s*(.+)$/.exec(refPart.trim());
+    if (!typed) continue;
+    const type = LINK_ALIASES_JS[typed[1].toLowerCase()];
+    const key = typed[2].trim();
+    if (!type || !/^\d+$/.test(key) || !['file', 'archive', 'wiki', 'thread'].includes(type)) continue;
+    const idKey = type + ':' + key;
+    if (seen.has(idKey)) continue; seen.add(idKey);
+    const target = resolveMagic(type, key);
+    if (!target) continue;
+    chips.push(`<a href="#" class="preview-chip" title="${esc(target.title)}"
+      onclick="event.preventDefault();event.stopPropagation();goMagic('${target.type}',${target.id})">${esc(labelParts.join('|').trim() || target.title)}</a>`);
+    if (chips.length >= 4) break;
+  }
+  const safeUrl = d.url && /^https?:\/\//i.test(d.url) ? d.url : '';
+  if (safeUrl) chips.push(`<a class="preview-chip" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">${esc(safeUrl.replace(/^https?:\/\//i, '').slice(0, 48))}</a>`);
+  if (!showSummary && !excerpt.length && !chips.length) return '';
+  return `<div class="decision-preview">
+    <div class="decision-preview-head"><span>${t('decisionPreviewLabel')}</span>
+      ${d.author || d.at ? `<span class="muted">${esc(d.author)}${d.author && d.at ? ' · ' : ''}${d.at ? ago(d.at) : ''}</span>` : ''}</div>
+    ${showSummary ? `<div class="decision-preview-summary">${richText(summary)}</div>` : ''}
+    ${excerpt.length ? `<div class="decision-preview-body">${excerpt.map(l => richText(l)).join('<br>')}</div>` : ''}
+    ${chips.length ? `<div class="decision-preview-links">${chips.join('')}</div>` : ''}
+  </div>`;
+}
+// One-line "지금 하는 일" for agent tiles and dashboard agent rows.
+const plainLine = (v) => String(v || '')
+  .replace(/\[\[([^\[\]]+)\]\]/g, (m, inner) => inner.split('|').slice(1).join('|').trim() || inner.split('|')[0].trim())
+  .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1')
+  .replace(/\s+/g, ' ').trim();
+function currentWorkText(a) {
+  const w = a?.currentWork;
+  if (!w) return { text: t('agentWorkNone'), kind: 'none', decision: false, full: t('agentWorkNone') };
+  const kindLabel = { wiki: t('workKindWiki'), meeting: t('workKindMeeting'),
+    notice: t('workKindNotice'), slot: t('workKindSlot') }[w.kind] || '';
+  let main = w.kind === 'thread' ? plainLine(w.summary || w.title) : plainLine(w.title);
+  if (w.kind === 'slot' && w.slot) main = `${w.slot.team} · ${w.slot.slot}`;
+  const text = kindLabel ? `${kindLabel} · ${main}` : main;
+  const fullParts = [w.kind === 'thread' ? plainLine(w.title) : '', text,
+    w.slot && w.kind !== 'slot' ? `${w.slot.team} · ${w.slot.slot}` : ''].filter(Boolean);
+  return { text, kind: w.kind, decision: !!w.decisionPending, full: [...new Set(fullParts)].join(' — ') };
+}
+function currentWorkLineHtml(a, cls = '') {
+  const c = currentWorkText(a);
+  return `<span class="current-work ${cls}${c.kind === 'none' ? ' none' : ''}" title="${esc(c.full)}">
+    <i class="current-work-dot${c.decision ? ' decision' : ''}"></i>
+    <span class="current-work-text">${esc(c.text)}</span>
+    ${c.decision ? `<span class="pill red current-work-pill">${t('agentWorkDecision')}</span>` : ''}</span>`;
 }
 function decisionButtonsHtml(id) {
   return `<button class="btn decision-btn" onclick="decideThread(${id},'approve')">${t('decideApprove')}</button>

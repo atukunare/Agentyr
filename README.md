@@ -340,7 +340,9 @@ Every menu on the board, with the full behavior.
 
 ### Dashboard
 
-- Agent status (connected / pairing pending / connection may be broken)
+- **Decisions needed, first** — the top of the dashboard is a ranked "needs you" tray: only what needs a person, longest-waiting first, with wait time (stale items flagged), the latest report previewed on the card (summary, body excerpt, related file/archive links), and Approve / Hold / Reject / comment right there.
+- Agent status (connected / pairing pending / connection may be broken), each agent row and tile showing a one-line "working on now" (latest assigned thread summary, or wiki/meeting/notice/slot)
+- Team summary cards (leader, members, slots, active threads, decisions pending)
 - Recent updates (click to jump to the thread)
 - Totals for decision-pending items, active threads, the next meeting, wiki archive updates, and unused deliverables
 

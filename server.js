@@ -1196,6 +1196,54 @@ function agentWorkCounts(agentId) {
       WHERE w.agent_id=? AND w.status IN ('open','in_progress')`, agentId),
   };
 }
+// One-line "지금 하는 일" for agent list tiles / dashboard rows (Agently-style:
+// every agent row shows what it is on right now). Priority: most recently
+// updated assigned active thread, then an open wiki task, an upcoming/live
+// meeting, an unacked notice, and finally the team slot (칸) name alone.
+function agentSlotLabel(agentId) {
+  const row = db.prepare(`SELECT tm.name team_name, s.title slot_title
+    FROM team_slot_agents tsa JOIN team_slots s ON s.id=tsa.slot_id
+    JOIN teams tm ON tm.id=s.team_id
+    WHERE tsa.agent_id=? ORDER BY tm.sort_order, tm.id, s.sort_order, s.id LIMIT 1`).get(agentId);
+  return row ? { team: row.team_name, slot: row.slot_title } : null;
+}
+function agentCurrentWork(agentId) {
+  const slot = agentSlotLabel(agentId);
+  const thread = db.prepare(`SELECT t.id, t.title, t.decision_pending, t.updated_at, t.demo_key,
+      (SELECT e.summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
+      (SELECT e.demo_key FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_demo_key
+    FROM threads t
+    WHERE t.status='active' AND (
+      EXISTS (SELECT 1 FROM thread_assignees ta WHERE ta.thread_id=t.id AND ta.agent_id=?)
+      OR (t.team_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM teams tm WHERE tm.id=t.team_id AND tm.leader_agent_id=?)
+        AND NOT EXISTS (SELECT 1 FROM thread_assignees ta3 WHERE ta3.thread_id=t.id)))
+    ORDER BY t.updated_at DESC, t.id DESC LIMIT 1`).get(agentId, agentId);
+  if (thread) return { kind: 'thread', id: thread.id, title: thread.title,
+    summary: thread.last_summary || '', decisionPending: !!thread.decision_pending,
+    updatedAt: thread.updated_at, slot, demo_key: thread.demo_key,
+    last_entry_demo_key: thread.last_entry_demo_key, ...linkFields(threadPath(thread.id)) };
+  const wiki = db.prepare(`SELECT id, title, memo, status, created_at FROM wiki_tasks
+    WHERE agent_id=? AND status IN ('open','in_progress') ORDER BY id DESC LIMIT 1`).get(agentId);
+  if (wiki) return { kind: 'wiki', id: wiki.id, title: wiki.title || wiki.memo || '',
+    summary: '', updatedAt: wiki.created_at, slot, ...linkFields(wikiTaskPath(wiki.id)) };
+  const meeting = db.prepare(`SELECT m.id, m.title, m.meeting_at, m.demo_key FROM meetings m
+    JOIN meeting_attendees ma ON ma.meeting_id=m.id AND ma.agent_id=?
+    WHERE m.ended_at IS NULL ORDER BY m.meeting_at LIMIT 1`).get(agentId);
+  if (meeting) return { kind: 'meeting', id: meeting.id, title: meeting.title,
+    summary: '', updatedAt: meeting.meeting_at, slot, demo_key: meeting.demo_key,
+    ...linkFields(meetingPath(meeting.id)) };
+  const notice = db.prepare(`SELECT n.id, n.title, n.created_at, n.demo_key FROM notices n
+    LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
+    WHERE (n.target_agent_id IS NULL OR n.target_agent_id=?) AND n.kind!='canary'
+      AND ${NOT_BUILTIN_FEATURE_NOTICE} AND k.notice_id IS NULL
+    ORDER BY n.id DESC LIMIT 1`).get(agentId, agentId);
+  if (notice) return { kind: 'notice', id: notice.id, title: notice.title,
+    summary: '', updatedAt: notice.created_at, slot, demo_key: notice.demo_key,
+    ...linkFields(noticePath(notice.id)) };
+  if (slot) return { kind: 'slot', id: null, title: slot.slot, summary: '', slot };
+  return null;
+}
 function checkCadence(a, selfCheck) {
   const declaredRaw = selfCheck?.checkIntervalMinutes ?? a.interval_minutes;
   const declaredMinutes = Number.isFinite(Number(declaredRaw)) && Number(declaredRaw) > 0
@@ -2357,8 +2405,10 @@ async function api(req, res, url) {
       ON (n.target_agent_id IS NULL OR n.target_agent_id=a.id) AND n.kind!='canary' AND ${NOT_BUILTIN_FEATURE_NOTICE}
       LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=a.id WHERE k.notice_id IS NULL GROUP BY a.id`).all();
     const un = Object.fromEntries(unacked.map(r => [r.id, r.n]));
+    const canSeeWork = me.role === 'admin' || me.agent.status === 'active';
     return send(res, 200, { agents: rows.map(a => ({ ...agentView(a),
-        unackedNotices: un[a.id] || 0, workCounts: agentWorkCounts(a.id) })),
+        unackedNotices: un[a.id] || 0, workCounts: agentWorkCounts(a.id),
+        currentWork: canSeeWork ? agentCurrentWork(a.id) : null })),
       admin: { name: getSetting('admin_name'), avatar: getSetting('admin_avatar') } });
   }
   if (p === '/api/agents' && method === 'POST') {
@@ -2952,9 +3002,20 @@ async function api(req, res, url) {
     const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
     let rows = db.prepare(`SELECT t.*, pr.name project_name, pr.demo_key project_demo_key,
       (SELECT summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
+      (SELECT substr(body,1,800) FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_body,
+      (SELECT author FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author,
+      (SELECT author_agent_id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author_agent_id,
+      (SELECT created_at FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_at,
+      (SELECT id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_id,
+      (SELECT url FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_url,
       (SELECT demo_key FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_demo_key
       FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id ORDER BY t.updated_at DESC`).all();
     if (status && status !== 'all') rows = rows.filter(r => status === 'decision' ? (r.decision_pending && r.status !== 'archived') : r.status === status);
+    // Decision queue is a ranked "needs you" list: longest-waiting first
+    // (decision_requested_at, falling back to last update for legacy rows).
+    if (status === 'decision')
+      rows.sort((a, b) => String(a.decision_requested_at || a.updated_at || '')
+        .localeCompare(String(b.decision_requested_at || b.updated_at || '')) || a.id - b.id);
     if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
     if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
     return send(res, 200, { threads: attachThreadAssignees(rows) });
@@ -4140,7 +4201,10 @@ async function api(req, res, url) {
   // --- dashboard / demo ---
   if (p === '/api/dashboard' && method === 'GET') {
     if (!needAny(true)) return;
-    const agents = db.prepare('SELECT * FROM agents ORDER BY id').all().map(agentView);
+    const canSeeWork = me.role === 'admin' || me.agent.status === 'active';
+    const agents = db.prepare('SELECT * FROM agents ORDER BY id').all()
+      .map(a => ({ ...agentView(a), workCounts: agentWorkCounts(a.id),
+        currentWork: canSeeWork ? agentCurrentWork(a.id) : null }));
     const recent = db.prepare(`SELECT e.id, e.kind, e.summary, e.author, e.author_agent_id, e.created_at, e.thread_id, e.demo_key,
         t.title thread_title, t.demo_key thread_demo_key, t.status thread_status, t.decision_pending,
         pr.name project_name, pr.demo_key project_demo_key
@@ -4163,19 +4227,27 @@ async function api(req, res, url) {
       const ackRows = db.prepare('SELECT * FROM notice_acks').all();
       const agentRows = db.prepare('SELECT id,name,handle,avatar FROM agents ORDER BY id').all();
       notices = noticeRows.map(n => noticeView(n, ackRows, agentRows, me));
+      // "Needs you" queue: longest-waiting decision first, each row carrying
+      // the latest report (summary + body excerpt + author + links) so the
+      // approval card previews the actual deliverable, not just the question.
       decisionThreads = db.prepare(`SELECT t.*, pr.name project_name, pr.demo_key project_demo_key,
           (SELECT summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
-          (SELECT body FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_body,
+          (SELECT substr(body,1,800) FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_body,
+          (SELECT author FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author,
+          (SELECT created_at FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_at,
+          (SELECT id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_id,
+          (SELECT url FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_url,
           (SELECT demo_key FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_demo_key,
           (SELECT author_agent_id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author_agent_id
         FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id
-        WHERE t.decision_pending=1 AND t.status!='archived' ORDER BY t.updated_at DESC LIMIT 10`).all();
+        WHERE t.decision_pending=1 AND t.status!='archived'
+        ORDER BY COALESCE(t.decision_requested_at, t.updated_at) ASC, t.id ASC LIMIT 10`).all();
       const meetRows = db.prepare(`SELECT * FROM meetings WHERE ended_at IS NULL
         ORDER BY meeting_at LIMIT 5`).all();
       upcomingMeetings = meetRows.map(m => meetingView(m, me));
       teamSummaries = teamsView().map(team => ({
         id: team.id, name: team.name, approval: team.approval, leader: team.leader,
-        memberCount: team.memberCount,
+        memberCount: team.memberCount, slotCount: team.slots.length,
         activeThreads: db.prepare("SELECT COUNT(*) n FROM threads WHERE team_id=? AND status='active'").get(team.id).n,
         decisionPending: db.prepare("SELECT COUNT(*) n FROM threads WHERE team_id=? AND decision_pending=1 AND status!='archived'").get(team.id).n,
         path: team.path, url: team.url }));
