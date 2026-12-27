@@ -501,8 +501,9 @@ function flashdriveAdminView() {
 // is the drive-relative path (unique index), so the same path is never
 // registered twice; if its size/mtime later changes, the library copy is
 // refreshed in place. agentyr-files/ itself is never scanned inbound, so
-// outbound copies cannot bounce back as duplicates. Deletions do not
-// propagate either way (the library has no delete).
+// outbound copies cannot bounce back as duplicates. Admin file deletion
+// also removes the outbound copy (and an imported file's drive source),
+// so a deleted file is not re-imported on the next sync.
 // Refuses to run when the mount path is not an actual mount point, so
 // files never land in / get read from the empty folder underneath a
 // missing mount. FLASHDRIVE_SYNC_ALLOW_UNMOUNTED=1 is for tests only.
@@ -3722,6 +3723,31 @@ async function api(req, res, url) {
     res.writeHead(200, { 'Content-Type': f.mime,
       'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}` });
     return res.end(data);
+  }
+  const fileDeleteMatch = /^\/api\/files\/(\d+)$/.exec(p);
+  if (fileDeleteMatch && method === 'DELETE') {
+    if (!needAdmin()) return;
+    const f = db.prepare('SELECT * FROM files WHERE id=?').get(Number(fileDeleteMatch[1]));
+    if (!f) return send(res, 404, { error: 'no file' });
+    db.prepare('UPDATE deliverables SET file_id=NULL WHERE file_id=?').run(f.id);
+    db.prepare('DELETE FROM files WHERE id=?').run(f.id);
+    try { fs.unlinkSync(path.join(DATA_DIR, 'files', path.basename(f.stored_name || ''))); } catch {}
+    // Best-effort FlashDrive cleanup so sync cannot resurrect the file:
+    // remove the outbound agentyr-files copy and, for drive-imported
+    // files, the source file inside the mount (path-checked).
+    try {
+      const mountPath = flashdriveMountPath();
+      if (flashdriveEnabled() && flashdriveIsMounted(mountPath)) {
+        const safe = String(f.name || 'file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 180) || 'file';
+        try { fs.unlinkSync(path.join(mountPath, 'agentyr-files', `${f.id}-${safe}`)); } catch {}
+        if (f.flashdrive_source_path) {
+          const src = path.resolve(mountPath, f.flashdrive_source_path);
+          if (src.startsWith(path.resolve(mountPath) + path.sep))
+            try { fs.unlinkSync(src); } catch {}
+        }
+      }
+    } catch {}
+    return send(res, 200, { ok: true, id: f.id, name: f.name });
   }
 
 

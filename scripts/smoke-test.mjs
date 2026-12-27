@@ -146,6 +146,21 @@ try {
     r2.json.files.filter(f => f.name === 'hello.txt').length === 1 &&
     r2.json.files.find(f => f.name === 'hello.txt').size === 23,
     JSON.stringify(r2.json.files).slice(0, 400));
+  const fdFile = r2.json.files.find(f => f.name === 'fd.txt');
+  const helloFile = r2.json.files.find(f => f.name === 'hello.txt');
+  r = await req('DELETE', `/api/files/${fdFile.id}`, { cookie: admin });
+  check('admin delete removes the flashdrive outbound copy',
+    r.status === 200 &&
+    !fs.readdirSync(path.join(fdMount, 'agentyr-files')).some(n => n.endsWith('-fd.txt')));
+  r = await req('DELETE', `/api/files/${helloFile.id}`, { cookie: admin });
+  check('admin delete removes the imported drive source file',
+    r.status === 200 && !fs.existsSync(path.join(fdMount, 'from-mac', 'hello.txt')));
+  r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
+  const r3 = await req('GET', '/api/files', { cookie: admin });
+  check('deleted files are not resurrected by flashdrive sync',
+    r.json.imported === 0 &&
+    !r3.json.files.some(f => f.name === 'fd.txt' || f.name === 'hello.txt'),
+    JSON.stringify(r3.json.files).slice(0, 400));
   r = await req('PUT', '/api/admin/flashdrive', { cookie: admin, body: { apiKey: 'wrong-key-9999' } });
   r = await req('POST', '/api/admin/flashdrive/test', { cookie: admin });
   check('flashdrive connection test failure -> error status',
@@ -1217,8 +1232,19 @@ try {
   check('admin downloads agent file', r.status === 200 && r.text === 'hello agentyr');
   r = await req('POST', '/api/files', { token: tok2, body: { name: 'x.txt', contentBase64: content } });
   check('agent without declared files cap can still upload (measured, not gated)', r.status === 201);
+  const deletableFileId = r.json.id;
   r = await req('GET', `/api/files/${fileId}/download`, { token: tok2 });
   check('agent download works and is evidence', r.status === 200);
+  r = await req('DELETE', `/api/files/${deletableFileId}`, { token: tok2 });
+  check('agent cannot delete files (admin only)', r.status === 401);
+  r = await req('DELETE', `/api/files/${deletableFileId}`, { cookie: admin });
+  check('admin deletes file', r.status === 200 && r.json.ok === true && r.json.id === deletableFileId);
+  r = await req('GET', '/api/files', { cookie: admin });
+  check('deleted file leaves the list', !r.json.files.some(f => f.id === deletableFileId));
+  r = await req('GET', `/api/files/${deletableFileId}/download`, { cookie: admin });
+  check('deleted file download is 404', r.status === 404);
+  r = await req('DELETE', `/api/files/${deletableFileId}`, { cookie: admin });
+  check('deleting a missing file is 404', r.status === 404);
 
   // rename -> broadcast to ALL agents + history
   r = await req('PUT', `/api/agents/${agent1}`, { cookie: admin, body: { name: 'Pickle Prime', capabilities: [] } });

@@ -485,6 +485,8 @@ ko: {
   filesNoMatch: '검색 결과가 없습니다.',
   filesViewGrid: '썸네일',
   filesViewList: '목록',
+  deleteFileConfirm: '"{name}" 파일을 자료실에서 삭제할까요? 되돌릴 수 없습니다.',
+  fileDeletedToast: '파일을 삭제했습니다',
   download: '다운로드',
   noFiles: '파일이 없습니다.',
   uploadedToast: '업로드 완료',
@@ -1251,6 +1253,8 @@ en: {
   filesNoMatch: 'No matching files.',
   filesViewGrid: 'Thumbnails',
   filesViewList: 'List',
+  deleteFileConfirm: 'Delete "{name}" from the file library? This cannot be undone.',
+  fileDeletedToast: 'File deleted',
   download: 'Download',
   noFiles: 'No files.',
   uploadedToast: 'Uploaded',
@@ -4236,6 +4240,7 @@ async function vFiles() {
     ? t('fdSyncLineOn', { when: flashdrive.lastSyncAt ? fmtDate(flashdrive.lastSyncAt) : t('fdNever') })
     : t('fdSyncLineOff');
   const visible = sortedFiles(files);
+  window._filesById = Object.fromEntries(files.map(f => [f.id, f]));
   const sortOpt = (v, label) => `<option value="${v}" ${fileSort === v ? 'selected' : ''}>${t(label)}</option>`;
   $('#main').innerHTML = `<h1>${t('menuFiles')}</h1><p class="sub">${t('filesSub')}</p>
     <div class="card white row wrap file-fdline"><span class="pill ${flashdrive?.enabled ? 'green' : ''}">FlashDrive</span>
@@ -4277,6 +4282,7 @@ async function vFiles() {
           <div class="muted file-card-meta">${fmtSize(f.size || 0)} · ${esc(f.uploaded_by || '')}<br>${fmtDate(f.created_at)}</div>
           <div data-backlinks="file:${f.id}"></div>
           ${canUpload ? `<a class="btn light small file-card-dl" href="/api/files/${f.id}/download">${t('download')}</a>` : ''}
+          ${isAdmin() ? `<button class="btn light small btn-danger" onclick="deleteFile(${f.id})">${t('delete')}</button>` : ''}
         </div></div>`; }).join('')}</div>`
     : visible.length ? visible.map(f => `<div class="card row file-row" data-magic="file:${f.id}">
       <span class="file-ext">${esc(fileExt(f.name))}</span>
@@ -4286,7 +4292,8 @@ async function vFiles() {
         : f.sync_status === 'synced' ? `<span class="pill green">${t('fdSyncSynced')}</span>` : ''}
       <div class="muted">${fmtSize(f.size || 0)} · ${esc(f.uploaded_by || '')} · ${fmtDate(f.created_at)}</div>
       <div data-backlinks="file:${f.id}"></div></div>
-      ${canUpload ? `<a class="btn light small" href="/api/files/${f.id}/download">${t('download')}</a>` : ''}</div>`).join('')
+      ${canUpload ? `<a class="btn light small" href="/api/files/${f.id}/download">${t('download')}</a>` : ''}
+      ${isAdmin() ? `<button class="btn light small btn-danger" onclick="deleteFile(${f.id})">${t('delete')}</button>` : ''}</div>`).join('')
       : `<div class="card muted">${fileQuery ? t('filesNoMatch') : t('noFiles')}</div>`}`;
   $('#fl-sort').onchange = (e) => { fileSort = e.target.value; render(); };
   const search = $('#fl-search');
@@ -4303,6 +4310,16 @@ async function vFiles() {
     drop.ondragleave = () => drop.classList.remove('over');
     drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) uploadFile(f); };
   }
+}
+function deleteFile(id) {
+  const f = (window._filesById || {})[id];
+  if (!f || !isAdmin()) return;
+  confirmModal(t('deleteFileConfirm', { name: f.name }), t('delete'), async () => {
+    try {
+      await api('/api/files/' + id, { method: 'DELETE' });
+      closeModal(); toast(t('fileDeletedToast')); render();
+    } catch (e) { toast(errText(e)); }
+  });
 }
 function uploadFile(file) {
   const reader = new FileReader();
