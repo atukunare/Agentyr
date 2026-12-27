@@ -1182,6 +1182,38 @@ try {
   r = await req('GET', '/api/wiki', { cookie: admin });
   check('doc marked 정리 완료 (done)', r.json.docs.find(d => d.id === doc)?.status === 'done');
 
+  // wiki queue: thread -> queue (assignee polishes) -> submit creates doc
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: proj, title: '위키 큐 스레드', body: '원본 내용', assigneeAgentIds: [agent2] } });
+  const qThread = r.json.id;
+  await req('PUT', '/api/threads/' + qThread, { cookie: admin, body: { status: 'archived' } });
+  r = await req('POST', `/api/threads/${qThread}/to-wiki`, { cookie: admin, body: { memo: '다듬어줘' } });
+  const qTask = r.json.task?.id;
+  check('thread to wiki queue (archived ok, default assignee = first assignee)',
+    r.status === 201 && r.json.created === true && r.json.task.kind === 'thread' &&
+    r.json.task.agent_id === agent2 && r.json.task.status === 'open' &&
+    r.json.task.draft_body.includes(`[[thread:${qThread}]]`), JSON.stringify(r.json).slice(0, 300));
+  r = await req('POST', `/api/threads/${qThread}/to-wiki`, { cookie: admin, body: {} });
+  check('wiki queue duplicate blocked with existing link',
+    r.status === 200 && r.json.existing === 'queue' && r.json.task.id === qTask);
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('wiki queue shows in assignee periodic check',
+    r.json.pending.wikiTasks.some(w => w.id === qTask && w.kind === 'thread' && w.thread?.id === qThread));
+  r = await req('POST', `/api/wiki/tasks/${qTask}/submit`, { token: tok1, body: { title: 'x', body: 'y' } });
+  check('wiki queue submit by non-assignee blocked', r.status === 403);
+  r = await req('POST', `/api/wiki/tasks/${qTask}/start`, { token: tok2 });
+  check('wiki queue start marks in_progress', r.status === 200 && r.json.task.status === 'in_progress');
+  r = await req('POST', `/api/wiki/tasks/${qTask}/submit`, { token: tok2,
+    body: { title: '위키 큐 스레드 정리', body: `# 정리\n원본: [[thread:${qThread}]]` } });
+  const qDoc = r.json.docId;
+  check('wiki queue submit creates doc + completes queue',
+    r.status === 201 && !!qDoc && r.json.task.status === 'done' && r.json.task.wiki_doc_id === qDoc);
+  r = await req('POST', `/api/threads/${qThread}/to-wiki`, { cookie: admin, body: {} });
+  check('thread already in wiki blocked with doc link',
+    r.status === 200 && (r.json.existing === 'wiki-doc' || r.json.existing === 'queue'));
+  r = await req('GET', '/api/wiki', { cookie: admin });
+  check('wiki list shows queue item with thread/doc links',
+    r.json.tasks.some(x => x.id === qTask && x.thread?.id === qThread && x.wikiDoc?.id === qDoc));
+
   // shared doc (공용 문서): pinned, admin+agent edit, version conflict,
   // change notice in /api/check, magic link [[공용문서]]
   r = await req('GET', '/api/check', { token: tok2 });

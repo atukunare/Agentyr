@@ -159,6 +159,17 @@ addColumn('teams', 'leader_agent_id', 'INTEGER');
 // stay unassigned and keep working exactly as before.
 for (const table of ['threads', 'meetings', 'wiki_docs', 'wiki_tasks', 'deliverables', 'files'])
   addColumn(table, 'team_id', 'INTEGER');
+// Wiki queue: a thread sent "to wiki" lands in wiki_tasks as kind='thread'
+// (assignee polishes it into a wiki doc, then submit creates the doc and
+// completes the queue item). Legacy rows are consolidation tasks.
+addColumn('wiki_tasks', 'kind', "TEXT DEFAULT 'consolidation'");
+addColumn('wiki_tasks', 'thread_id', 'INTEGER');
+addColumn('wiki_tasks', 'title', 'TEXT');
+addColumn('wiki_tasks', 'requested_by', 'TEXT');
+addColumn('wiki_tasks', 'requested_by_agent_id', 'INTEGER');
+addColumn('wiki_tasks', 'draft_body', 'TEXT');
+addColumn('wiki_tasks', 'wiki_doc_id', 'INTEGER');
+addColumn('wiki_tasks', 'started_at', 'TEXT');
 // FlashDrive sync foundation: files uploaded while FlashDrive is enabled are
 // marked pending; the actual sync engine (server mount) fills synced_at.
 addColumn('files', 'sync_status', "TEXT DEFAULT 'local'");
@@ -1155,9 +1166,10 @@ function agentWork(agentId) {
     .map(m => ({ id: m.id, title: m.title, meeting_at: m.meeting_at, topic: m.topic, teamId: m.team_id ?? null, team: teamRef(m.team_id),
       state: meetingState(m), ...linkFields(meetingPath(m.id)) }));
   const wikiTasks = db.prepare(`SELECT w.id, w.memo, w.status, w.created_at, w.team_id,
+      w.kind, w.thread_id, w.title, w.requested_by, w.wiki_doc_id,
       (SELECT COUNT(*) FROM wiki_task_docs d WHERE d.task_id=w.id) doc_count
-    FROM wiki_tasks w WHERE w.agent_id=? AND w.status='open' ORDER BY w.id DESC`).all(agentId)
-    .map(w => ({ ...decorateTeam(w), ...linkFields(wikiTaskPath(w.id)) }));
+    FROM wiki_tasks w WHERE w.agent_id=? AND w.status IN ('open','in_progress') ORDER BY w.id DESC`).all(agentId)
+    .map(w => wikiTaskView(w));
   return { threads, notices, meetings, wikiTasks,
     counts: { threads: threads.length, notices: notices.length,
       meetings: meetings.length, wikiTasks: wikiTasks.length } };
@@ -1181,7 +1193,7 @@ function agentWorkCounts(agentId) {
       JOIN meeting_attendees ma ON ma.meeting_id=m.id AND ma.agent_id=?
       WHERE m.ended_at IS NULL`, agentId),
     wikiTasks: one(`SELECT COUNT(*) n FROM wiki_tasks w
-      WHERE w.agent_id=? AND w.status='open'`, agentId),
+      WHERE w.agent_id=? AND w.status IN ('open','in_progress')`, agentId),
   };
 }
 function checkCadence(a, selfCheck) {
@@ -1292,6 +1304,19 @@ function decorateTeam(obj) {
   obj.teamId = obj.team_id ?? null;
   obj.team = teamRef(obj.team_id);
   return obj;
+}
+
+// Wiki task/queue view: direct links for the task, its source thread, and
+// the finished wiki doc, plus assignee/requester names for display.
+function wikiTaskView(w) {
+  if (!w) return w;
+  const agent = w.agent_id ? db.prepare('SELECT id,name,handle,avatar FROM agents WHERE id=?').get(w.agent_id) : null;
+  const thread = w.thread_id ? db.prepare('SELECT id,title,status FROM threads WHERE id=?').get(w.thread_id) : null;
+  return { ...decorateTeam(w), ...linkFields(wikiTaskPath(w.id)),
+    kind: w.kind || 'consolidation',
+    agent: agent ? { ...agent, ...linkFields(agentPath(agent.id)) } : null,
+    thread: thread ? { ...thread, ...linkFields(threadPath(thread.id)) } : null,
+    wikiDoc: w.wiki_doc_id ? { id: w.wiki_doc_id, ...linkFields(wikiDocPath(w.wiki_doc_id)) } : null };
 }
 // body.teamId / body.team_id: undefined = leave unchanged, null/'' = clear,
 // otherwise must be an existing team id. Returns {id} (id may be null),
@@ -2629,8 +2654,8 @@ async function api(req, res, url) {
         AND COALESCE(mm.author_agent_id,0) != ?
       ORDER BY mm.id LIMIT 100`).all(aid, aid, aid)
       .map(r => ({ ...meetingMessageView(r), meetingTitle: r.meeting_title }));
-    const wikiTasks = db.prepare("SELECT * FROM wiki_tasks WHERE agent_id=? AND status='open'").all(aid)
-      .map(t => withLink(decorateTeam(t), wikiTaskPath(t.id)));
+    const wikiTasks = db.prepare("SELECT * FROM wiki_tasks WHERE agent_id=? AND status IN ('open','in_progress')").all(aid)
+      .map(t => wikiTaskView(t));
     // Shared-doc change notice: unseen version (someone else edited, or the
     // doc is new to this agent). Reading GET /api/shared-doc clears it.
     const sd = sharedDocRow();
@@ -2967,7 +2992,7 @@ async function api(req, res, url) {
     }
     return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id) });
   }
-  const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide)?$/.exec(p);
+  const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide|\/to-wiki)?$/.exec(p);
   if (threadMatch) {
     const tid = Number(threadMatch[1]);
     if (!threadMatch[2] && method === 'GET') {
@@ -2976,6 +3001,68 @@ async function api(req, res, url) {
       if (!t) return send(res, 404, { error: 'no thread' });
       return send(res, 200, { thread: attachThreadAssignees(t), entries: db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid).map(decorateEntry),
         backlinks: backlinksFor('thread', tid) });
+    }
+    if (threadMatch[2] === '/to-wiki' && method === 'POST') {
+      if (!needAny()) return;
+      const t = db.prepare('SELECT t.*, pr.name project_name FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id WHERE t.id=?').get(tid);
+      if (!t) return send(res, 404, { error: 'no thread' });
+      // Already queued (waiting / in progress / done)?
+      const existingTask = db.prepare("SELECT * FROM wiki_tasks WHERE kind='thread' AND thread_id=? ORDER BY id DESC").get(tid);
+      if (existingTask)
+        return send(res, 200, { ok: true, created: false, existing: 'queue',
+          task: wikiTaskView(existingTask), ...linkFields(wikiTaskPath(existingTask.id)) });
+      // Already a wiki doc? A doc referencing this thread wins.
+      const refRe = new RegExp(`\\[\\[thread:${tid}(?:\\]\\]|\\||\\/)`);
+      const existingDoc = db.prepare("SELECT id,title,body,team_id FROM wiki_docs WHERE body LIKE '%[[thread:%' ORDER BY id")
+        .all().find(d => refRe.test(d.body || ''));
+      if (existingDoc && !body.force)
+        return send(res, 200, { ok: true, created: false, existing: 'wiki-doc', id: existingDoc.id, title: existingDoc.title,
+          ...linkFields(wikiDocPath(existingDoc.id)), teamId: existingDoc.team_id ?? null, team: teamRef(existingDoc.team_id) });
+      // Assignee: explicit choice > team leader > first thread assignee > none.
+      let assigneeId = null;
+      if (body.agentId !== undefined && body.agentId !== null && body.agentId !== '') {
+        assigneeId = Number(body.agentId);
+        if (!db.prepare('SELECT id FROM agents WHERE id=?').get(assigneeId))
+          return send(res, 400, { error: 'no agent: ' + body.agentId });
+      } else if (body.agentId === undefined && t.team_id) {
+        assigneeId = db.prepare('SELECT leader_agent_id FROM teams WHERE id=?').get(t.team_id)?.leader_agent_id || null;
+      }
+      if (!assigneeId && body.agentId === undefined)
+        assigneeId = db.prepare('SELECT agent_id FROM thread_assignees WHERE thread_id=? ORDER BY assigned_at, agent_id LIMIT 1').get(tid)?.agent_id || null;
+      // Draft the assignee will polish: thread link, status, team, records.
+      const en = lang === 'en';
+      const team = teamRef(t.team_id);
+      const entries = db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid);
+      const oneLine = (e) => String(e.summary || (e.body || '').split('\n').find(x => x.trim()) || '')
+        .replace(/\s+/g, ' ').trim().slice(0, 200);
+      const statusLabel = en ? t.status : ({ active: '진행 중', done: '완료', archived: '아카이브됨' }[t.status] || t.status);
+      const draft = [
+        `# ${t.title}`, '',
+        `- ${en ? 'Source thread' : '원본 스레드'}: [[thread:${tid}]]`,
+        `- ${en ? 'Status' : '상태'}: ${statusLabel}`,
+        `- ${en ? 'Team' : '팀'}: ${team ? team.name : '-'}`,
+        `- ${en ? 'Project' : '프로젝트'}: ${t.project_name || '-'}`,
+        '', `## ${en ? 'Records' : '기록'}`, '',
+        ...(entries.length
+          ? entries.map(e => `- ${String(e.created_at || '').slice(0, 16)} · ${e.author || '-'} · ${oneLine(e) || '-'}`)
+          : [`- ${en ? 'No records yet.' : '기록이 아직 없습니다.'}`]),
+        '',
+      ].join('\n');
+      const requester = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      const info = db.prepare(`INSERT INTO wiki_tasks(agent_id,memo,team_id,kind,thread_id,title,requested_by,requested_by_agent_id,draft_body,status)
+        VALUES(?,?,?,?,?,?,?,?,?,'open')`)
+        .run(assigneeId, String(body.memo || ''), t.team_id ?? null, 'thread', tid, t.title, requester,
+          me.role === 'agent' ? me.agent.id : null, draft);
+      const taskId = Number(info.lastInsertRowid);
+      if (assigneeId && assigneeId !== (me.role === 'agent' ? me.agent.id : null))
+        db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'assignment', ?, ?)")
+          .run(en ? `Wiki queue: ${t.title}` : `위키 큐: ${t.title}`,
+            en ? `${requester} queued thread [[thread:${tid}]] for the wiki. Read it, polish it into wiki form, and submit it from the wiki queue.`
+               : `${requester}님이 [[thread:${tid}]] 스레드를 위키 큐에 넣었습니다. 스레드를 읽고 위키 형식으로 정리해 위키 큐에서 등록해 주세요.`,
+            assigneeId, requester);
+      const task = db.prepare('SELECT * FROM wiki_tasks WHERE id=?').get(taskId);
+      return send(res, 201, { ok: true, created: true, existing: null,
+        task: wikiTaskView(task), ...linkFields(wikiTaskPath(taskId)) });
     }
     if (!threadMatch[2] && method === 'PUT') {
       if (!needAny()) return;
@@ -3601,7 +3688,9 @@ async function api(req, res, url) {
     if (!needAny()) return;
     let docs = db.prepare('SELECT w.*, pr.name project_name, pr.demo_key project_demo_key FROM wiki_docs w LEFT JOIN projects pr ON pr.id=w.project_id ORDER BY w.project_id, w.id DESC').all();
     let tasks = db.prepare('SELECT * FROM wiki_tasks ORDER BY id DESC').all();
-    if (me.role === 'agent') tasks = tasks.filter(t => t.agent_id === me.agent.id);
+    // Agents see their own tasks plus unassigned wiki-queue items (anyone
+    // can pick those up); admin sees everything.
+    if (me.role === 'agent') tasks = tasks.filter(t => t.agent_id === me.agent.id || !t.agent_id);
     const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
     if (teamId) {
       docs = docs.filter(d => String(d.team_id ?? '') === teamId);
@@ -3609,7 +3698,7 @@ async function api(req, res, url) {
     }
     const td = db.prepare('SELECT * FROM wiki_task_docs').all();
     return send(res, 200, { docs: docs.map(d => withLink(decorateTeam(d), wikiDocPath(d.id))),
-      tasks: tasks.map(t => ({ ...decorateTeam({ ...t }), ...linkFields(wikiTaskPath(t.id)), docIds: td.filter(x => x.task_id === t.id).map(x => x.doc_id) })) });
+      tasks: tasks.map(t => ({ ...wikiTaskView({ ...t }), docIds: td.filter(x => x.task_id === t.id).map(x => x.doc_id) })) });
   }
   if (p === '/api/wiki/docs' && method === 'POST') {
     if (!needAny()) return;
@@ -3648,7 +3737,7 @@ async function api(req, res, url) {
     for (const did of body.docIds) db.prepare('INSERT OR IGNORE INTO wiki_task_docs(task_id,doc_id) VALUES(?,?)').run(taskId, did);
     return send(res, 201, { id: taskId, ...linkFields(wikiTaskPath(taskId)), teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id) });
   }
-  const wikiTaskMatch = /^\/api\/wiki\/tasks\/(\d+)(\/download|\/done)?$/.exec(p);
+  const wikiTaskMatch = /^\/api\/wiki\/tasks\/(\d+)(\/download|\/done|\/start|\/submit)?$/.exec(p);
   if (wikiTaskMatch) {
     const taskId = Number(wikiTaskMatch[1]);
     const task = db.prepare('SELECT * FROM wiki_tasks WHERE id=?').get(taskId);
@@ -3666,6 +3755,55 @@ async function api(req, res, url) {
         ...docs.flatMap(d => [`## [${d.project_name || (lang === 'en' ? 'Uncategorized' : lang === 'ko' ? '미분류' : '미분류 · Uncategorized')}] ${d.title}`, '', d.body || '', ''])].join('\n');
       return send(res, 200, md, { 'Content-Type': 'text/markdown; charset=utf-8',
         'Content-Disposition': `attachment; filename="agentyr-wiki-task-${taskId}.md"` });
+    }
+    if ((wikiTaskMatch[2] === '/start' || wikiTaskMatch[2] === '/submit') && method === 'POST') {
+      if (!needAny()) return;
+      if (!task) return send(res, 404, { error: 'no task' });
+      if ((task.kind || 'consolidation') !== 'thread')
+        return send(res, 400, { error: 'not a wiki queue item' });
+      if (task.status === 'done') return send(res, 409, { error: 'already done' });
+      // Assignee does the work; an unassigned queue item can be claimed by
+      // whoever starts/submits it. Admin can always step in.
+      if (me.role === 'agent' && task.agent_id && task.agent_id !== me.agent.id)
+        return send(res, 403, { error: 'not your wiki queue item' });
+      const claimId = me.role === 'agent' ? me.agent.id : task.agent_id;
+      if (wikiTaskMatch[2] === '/start') {
+        db.prepare("UPDATE wiki_tasks SET status='in_progress', agent_id=?, started_at=COALESCE(started_at,?) WHERE id=?")
+          .run(claimId, nowIso(), taskId);
+        const updated = db.prepare('SELECT * FROM wiki_tasks WHERE id=?').get(taskId);
+        return send(res, 200, { ok: true, task: wikiTaskView(updated), ...linkFields(wikiTaskPath(taskId)) });
+      }
+      // Submit: polished body becomes the wiki doc, queue item completes.
+      const title = String(body.title || task.title || '').trim();
+      const docBody = String(body.body ?? task.draft_body ?? '').trim();
+      if (!title) return send(res, 400, { error: 'title required' });
+      if (!docBody) return send(res, 400, { error: 'body required' });
+      const thread = task.thread_id ? db.prepare('SELECT * FROM threads WHERE id=?').get(task.thread_id) : null;
+      const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      let did;
+      db.exec('BEGIN');
+      try {
+        if (body.wikiDocId && db.prepare('SELECT id FROM wiki_docs WHERE id=?').get(Number(body.wikiDocId))) {
+          did = Number(body.wikiDocId);
+          db.prepare("UPDATE wiki_docs SET title=?, body=?, team_id=?, updated_at=datetime('now') WHERE id=?")
+            .run(title, docBody, task.team_id ?? null, did);
+        } else {
+          const info = db.prepare('INSERT INTO wiki_docs(project_id,title,body,created_by,team_id) VALUES(?,?,?,?,?)')
+            .run(thread?.project_id || null, title, docBody, author, task.team_id ?? null);
+          did = Number(info.lastInsertRowid);
+        }
+        db.prepare("UPDATE wiki_tasks SET status='done', done_at=?, agent_id=?, wiki_doc_id=? WHERE id=?")
+          .run(nowIso(), claimId, did, taskId);
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      if (me.role === 'agent') {
+        recordEvidence(me.agent.id, 'autoExecute', 'wiki-queue:' + taskId);
+        if (hasResolvableMagic(docBody)) recordRealUse(me.agent.id, 'magic-links');
+      }
+      const updated = db.prepare('SELECT * FROM wiki_tasks WHERE id=?').get(taskId);
+      return send(res, 201, { ok: true, id: did, docId: did, title,
+        ...linkFields(wikiDocPath(did)), task: wikiTaskView(updated),
+        teamId: task.team_id ?? null, team: teamRef(task.team_id) });
     }
     if (wikiTaskMatch[2] === '/done' && method === 'POST') {
       if (!needAgent()) return;
