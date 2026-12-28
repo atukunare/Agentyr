@@ -1278,6 +1278,36 @@ try {
   check('wiki list shows queue item with thread/doc links',
     r.json.tasks.some(x => x.id === qTask && x.thread?.id === qThread && x.wikiDoc?.id === qDoc));
 
+  // kanban board: lanes, drag-equivalent lane moves, automatic decision lane
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: proj, title: '칸반 스레드', body: '보드 내용', assigneeAgentIds: [agent2], lane: 'waiting' } });
+  const bThread = r.json.id;
+  check('thread created in waiting lane', r.status === 201 && r.json.lane === 'waiting');
+  r = await req('GET', '/api/board', { cookie: admin });
+  const laneOf = (data, id) => data.lanes.find(l => l.threads.some(x => x.id === id))?.key;
+  check('board lists four lanes with thread in waiting',
+    r.status === 200 && r.json.lanes.map(l => l.key).join() === 'waiting,in_progress,decision,done' &&
+    laneOf(r.json, bThread) === 'waiting' && r.json.url.endsWith('/#/board'));
+  r = await req('PUT', '/api/threads/' + bThread, { token: tok2, body: { lane: 'in_progress' } });
+  check('assignee agent moves own thread lane', r.status === 200 && r.json.thread.lane === 'in_progress' && r.json.thread.effectiveLane === 'in_progress');
+  r = await req('PUT', '/api/threads/' + bThread, { token: tok1, body: { lane: 'waiting' } });
+  check('non-assignee agent cannot move thread lane', r.status === 403);
+  r = await req('PUT', '/api/threads/' + bThread, { cookie: admin, body: { lane: 'decision' } });
+  check('decision lane cannot be set directly', r.status === 400);
+  r = await req('POST', `/api/threads/${bThread}/flag-decision`, { token: tok2, body: { question: '진행할까요?' } });
+  check('flag decision ok', r.status === 200);
+  r = await req('GET', '/api/board', { cookie: admin });
+  check('decision-pending thread auto-moves to decision lane', laneOf(r.json, bThread) === 'decision');
+  r = await req('POST', `/api/threads/${bThread}/decide`, { cookie: admin, body: { action: 'approve' } });
+  check('approve clears decision flag', r.status === 201 && r.json.decisionPending === false, r.status+' '+JSON.stringify(r.json));
+  r = await req('GET', '/api/board', { cookie: admin });
+  check('approved thread returns to stored lane', laneOf(r.json, bThread) === 'in_progress');
+  r = await req('PUT', '/api/threads/' + bThread, { cookie: admin, body: { lane: 'done' } });
+  check('move to done lane sets status done', r.status === 200 && r.json.thread.status === 'done' && r.json.thread.effectiveLane === 'done');
+  r = await req('PUT', '/api/threads/' + bThread, { cookie: admin, body: { lane: 'waiting' } });
+  check('move out of done reactivates thread', r.status === 200 && r.json.thread.status === 'active' && r.json.thread.effectiveLane === 'waiting');
+  r = await req('GET', '/api/board?project_id=' + proj, { token: tok2 });
+  check('board project filter works for agents', r.status === 200 && laneOf(r.json, bThread) === 'waiting');
+
   // shared doc (공용 문서): pinned, admin+agent edit, version conflict,
   // change notice in /api/check, magic link [[공용문서]]
   r = await req('GET', '/api/check', { token: tok2 });
@@ -2118,8 +2148,9 @@ try {
     r.text.includes('padding:12px 4px') && r.text.includes('overflow-x:hidden') &&
     r.text.includes('.rail-btn span{max-width:100%;font-size:10px;letter-spacing:-.7px}'));
   check('app.js shell has confirmed rail order, memo, account avatar, status bar',
-    appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')], ['meetings', t('railMeetings')]") &&
-    appJs.includes("['wiki', t('railWiki')], ['files', t('menuFiles')], ['agents', t('menuAgents')]") &&
+    appJs.includes("['dashboard', t('menuDashboard')], ['board', t('railBoard')], ['threads', t('railThreads')]") &&
+    appJs.includes("['files', t('menuFiles')], ['archive', t('menuArchive')], ['agents', t('menuAgents')]") &&
+    appJs.includes('toggleRailMore') && appJs.includes('vBoard') &&
     appJs.includes('openMemo') && appJs.includes('/api/admin/memo') && appJs.includes('rail-account') &&
     appJs.includes('statusbar') && appJs.includes('statusNoticeUnacked') &&
     appJs.includes('statusParadeHtml') && appJs.includes('parade-agent') &&

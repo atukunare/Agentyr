@@ -243,6 +243,11 @@ addColumn('threads', 'decision_question', 'TEXT');
 addColumn('threads', 'decision_requested_by_agent_id', 'INTEGER');
 addColumn('threads', 'decision_requested_at', 'TEXT');
 addColumn('threads', 'decision_held', 'INTEGER DEFAULT 0');
+// Kanban lane: stored lane is waiting|in_progress|done. The decision lane
+// is automatic (decision_pending), never stored, so clearing the flag
+// returns the thread to its stored lane.
+addColumn('threads', 'lane', "TEXT DEFAULT 'in_progress'");
+db.exec("UPDATE threads SET lane='done' WHERE status='done' AND (lane IS NULL OR lane='in_progress')");
 db.exec(`UPDATE threads SET created_by_agent_id=
     (SELECT a.id FROM agents a WHERE a.name=threads.created_by)
   WHERE created_by_agent_id IS NULL AND created_by IS NOT NULL
@@ -1630,6 +1635,12 @@ function threadAssigneeMap(threadIds) {
   }
   return map;
 }
+const THREAD_LANES = ['waiting', 'in_progress', 'decision', 'done'];
+function effectiveLane(r) {
+  if (r.decision_pending && r.status !== 'archived') return 'decision';
+  if (r.status === 'done') return 'done';
+  return ['waiting', 'in_progress'].includes(r.lane) ? r.lane : 'in_progress';
+}
 function attachThreadAssignees(rows) {
   const list = Array.isArray(rows) ? rows : [rows];
   const map = threadAssigneeMap(list.map(r => r.id));
@@ -1638,6 +1649,8 @@ function attachThreadAssignees(rows) {
     r.assignees = map.get(r.id) || [];
     r.assigneeAgentIds = r.assignees.map(a => a.id);
     r.assignee_agent_id = r.assigneeAgentIds[0] ?? null;
+    r.lane = ['waiting', 'in_progress', 'done'].includes(r.lane) ? r.lane : 'in_progress';
+    r.effectiveLane = effectiveLane(r);
     decorateTeam(r);
   }
   return rows;
@@ -2996,6 +3009,29 @@ async function api(req, res, url) {
     } catch (e) { db.exec('ROLLBACK'); throw e; }
     return send(res, 200, { ok: true, deleted: { id: cur.id, name: cur.name }, threadCount, projectIds: ids });
   }
+  if (p === '/api/board' && method === 'GET') {
+    if (!needAny()) return;
+    const projectId = url.searchParams.get('project_id');
+    const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
+    let rows = db.prepare(`SELECT t.*, pr.name project_name, pr.demo_key project_demo_key,
+      (SELECT summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
+      (SELECT substr(body,1,800) FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_body,
+      (SELECT author FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author,
+      (SELECT author_agent_id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author_agent_id,
+      (SELECT created_at FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_at,
+      (SELECT id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_id
+      FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id
+      WHERE t.status!='archived' ORDER BY t.updated_at DESC`).all();
+    if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
+    if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
+    attachThreadAssignees(rows);
+    const lanes = THREAD_LANES.map(key => ({ key,
+      threads: rows.filter(r => r.effectiveLane === key)
+        .sort((a, b) => key === 'decision'
+          ? String(a.decision_requested_at || a.updated_at || '').localeCompare(String(b.decision_requested_at || b.updated_at || '')) || a.id - b.id
+          : String(b.updated_at || '').localeCompare(String(a.updated_at || '')) || b.id - a.id) }));
+    return send(res, 200, { lanes, threads: rows, ...linkFields('/#/board') });
+  }
   if (p === '/api/threads' && method === 'GET') {
     if (!needAny()) return;
     const status = url.searchParams.get('status'), projectId = url.searchParams.get('project_id');
@@ -3031,10 +3067,12 @@ async function api(req, res, url) {
     const assigneeIds = assignees?.ids || [];
     const teamSel = parseTeamId(body);
     if (teamSel?.error) return send(res, 400, { error: teamSel.error });
+    if (body.lane !== undefined && !['waiting', 'in_progress'].includes(body.lane))
+      return send(res, 400, { error: 'lane must be waiting|in_progress' });
     const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
-    const info = db.prepare('INSERT INTO threads(project_id,title,assignee_agent_id,created_by,created_by_agent_id,team_id) VALUES(?,?,?,?,?,?)')
+    const info = db.prepare('INSERT INTO threads(project_id,title,assignee_agent_id,created_by,created_by_agent_id,team_id,lane) VALUES(?,?,?,?,?,?,?)')
       .run(body.projectId, String(body.title).trim(), assigneeIds[0] ?? null, author,
-        me.role === 'agent' ? me.agent.id : null, teamSel?.id ?? null);
+        me.role === 'agent' ? me.agent.id : null, teamSel?.id ?? null, body.lane || 'in_progress');
     const tid = Number(info.lastInsertRowid);
     setThreadAssignees(tid, assigneeIds);
     if (assigneeIds.length)
@@ -3051,7 +3089,7 @@ async function api(req, res, url) {
         authorAgentId: me.role === 'agent' ? me.agent.id : null,
         summary: firstSummary, text: `${firstSummary}\n${body.body}` });
     }
-    return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id) });
+    return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id), lane: body.lane || 'in_progress' });
   }
   const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide|\/to-wiki)?$/.exec(p);
   if (threadMatch) {
@@ -3141,7 +3179,24 @@ async function api(req, res, url) {
         return send(res, 403, { error: 'thread edit is admin only' });
       if (body.status !== undefined && !['active', 'done', 'archived'].includes(body.status))
         return send(res, 400, { error: 'status must be active|done|archived' });
-      const status = body.status !== undefined ? body.status : t.status;
+      if (body.lane !== undefined && !['waiting', 'in_progress', 'done'].includes(body.lane))
+        return send(res, 400, { error: 'lane must be waiting|in_progress|done (decision is automatic)' });
+      // Agents may move their own threads on the board (assignee, creator,
+      // or their team leader); other agents' threads stay untouched.
+      if (body.lane !== undefined && me.role === 'agent' && !isTeamLeader &&
+          t.created_by_agent_id !== me.agent.id &&
+          !db.prepare('SELECT 1 FROM thread_assignees WHERE thread_id=? AND agent_id=?').get(tid, me.agent.id))
+        return send(res, 403, { error: 'only assignees, the creator, or the team leader can move this thread' });
+      let status = body.status !== undefined ? body.status : t.status;
+      let lane = ['waiting', 'in_progress', 'done'].includes(t.lane) ? t.lane : 'in_progress';
+      if (body.lane !== undefined) {
+        lane = body.lane;
+        if (lane === 'done') status = 'done';
+        else if (status === 'done') status = 'active';
+      } else if (body.status !== undefined) {
+        if (status === 'done') lane = 'done';
+        else if (lane === 'done') lane = 'in_progress';
+      }
       let title = t.title, demoKey = t.demo_key;
       if (body.title !== undefined) {
         title = String(body.title).trim();
@@ -3163,8 +3218,8 @@ async function api(req, res, url) {
       const beforeIds = (threadAssigneeMap([tid]).get(tid) || []).map(a => a.id);
       db.exec('BEGIN');
       try {
-        db.prepare("UPDATE threads SET title=?, project_id=?, status=?, demo_key=?, team_id=?, updated_at=datetime('now') WHERE id=?")
-          .run(title, projectId, status, demoKey, nextTeamId, tid);
+        db.prepare("UPDATE threads SET title=?, project_id=?, status=?, demo_key=?, team_id=?, lane=?, updated_at=datetime('now') WHERE id=?")
+          .run(title, projectId, status, demoKey, nextTeamId, lane, tid);
         if (assignees) setThreadAssignees(tid, assignees.ids);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }

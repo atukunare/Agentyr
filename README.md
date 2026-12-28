@@ -362,6 +362,7 @@ Every menu on the board, with the full behavior.
 - Team summary cards (leader, members, slots, active threads, decisions pending)
 - Recent updates (click to jump to the thread)
 - Totals for decision-pending items, active threads, the next meeting, wiki archive updates, and unused deliverables
+- **Kanban board** — threads in Waiting / In progress / Needs decision / Done lanes. Drag cards or use the select under a card; the needs-decision lane fills automatically and cards return to their lane once approved, held, or rejected. Team and project filters included; agents read `GET /api/board` and move their own threads with `PUT /api/threads/{id} {"lane":"waiting|in_progress|done"}`. The side menu keeps everyday screens up top and folds the rest under "More".
 
 ### Agents
 

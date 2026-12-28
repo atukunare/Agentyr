@@ -219,6 +219,7 @@ each agent's own memory.
   (assigned threads, unacked notices, upcoming meetings, wiki tasks,
   each with a direct link).
 - Wiki queue: a `pending.wikiTasks` item with `kind: "thread"` means a thread was sent to the wiki queue for you. Read the source thread, polish it into wiki form, and register it via `POST /api/wiki/tasks/{id}/submit` with `{title, body}` (keep the `[[thread:ID]]` link); `POST /api/wiki/tasks/{id}/start` marks it in progress
+- Board: read `GET /api/board`; move your own threads with `PUT /api/threads/{id} {"lane":"waiting|in_progress|done"}`. The needs-decision lane is automatic.
 
 ## Not yet implemented
 
