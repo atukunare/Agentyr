@@ -114,6 +114,12 @@ CREATE TABLE IF NOT EXISTS admins(
   name TEXT NOT NULL, avatar TEXT DEFAULT 'person', password_hash TEXT NOT NULL,
   active INTEGER DEFAULT 1, created_by_admin_id INTEGER,
   last_login_at TEXT, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS admin_password_resets(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL,
+  token_hash TEXT UNIQUE NOT NULL, expires_at INTEGER NOT NULL,
+  used_at TEXT, created_at TEXT DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS idx_admin_password_resets_admin
+  ON admin_password_resets(admin_id, used_at);
 CREATE TABLE IF NOT EXISTS feature_acks(
   feature_id INTEGER, agent_id INTEGER, acked_at TEXT, acked_version TEXT,
   test_passed_at TEXT, test_passed_version TEXT,
@@ -1056,6 +1062,45 @@ function primaryAdminName() { return firstAdmin()?.name || getSetting('admin_nam
 function primaryAdminAvatar() { return firstAdmin()?.avatar || getSetting('admin_avatar') || 'person'; }
 const ADMIN_USERNAME_RE = /^[A-Za-z0-9._-]{2,32}$/;
 function validAdminUsername(u) { return ADMIN_USERNAME_RE.test(String(u || '')); }
+// One-time admin password reset links: the link carries a random token,
+// only its hash is stored, it expires in 1 hour and works exactly once.
+// Issuing a new link invalidates earlier unused ones for that account.
+// Redeeming sets the new password and ends every session of that admin.
+// The server operator can issue a link from the shell with
+// scripts/reset-admin-password-link.mjs (forgotten-password recovery).
+const ADMIN_RESET_TTL_MS = 60 * 60 * 1000;
+function issueAdminPasswordReset(adminId) {
+  db.prepare('DELETE FROM admin_password_resets WHERE admin_id=? AND used_at IS NULL').run(adminId);
+  const token = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = Date.now() + ADMIN_RESET_TTL_MS;
+  db.prepare('INSERT INTO admin_password_resets(admin_id,token_hash,expires_at) VALUES(?,?,?)')
+    .run(adminId, sha(token), expiresAt);
+  return { token, expiresAt };
+}
+function lookupAdminPasswordReset(token) {
+  if (!token) return { status: 400, error: 'reset token required' };
+  const row = db.prepare('SELECT * FROM admin_password_resets WHERE token_hash=?').get(sha(token));
+  if (!row || row.used_at)
+    return { status: 401, error: 'invalid or already used reset link. Ask an admin to issue a new one.' };
+  if (row.expires_at < Date.now())
+    return { status: 410, error: 'reset link expired. Ask an admin to issue a new one.' };
+  const account = adminById(row.admin_id);
+  if (!account || !account.active) return { status: 401, error: 'invalid or already used reset link. Ask an admin to issue a new one.' };
+  return { row, account };
+}
+function redeemAdminPasswordReset(token, password) {
+  const found = lookupAdminPasswordReset(token);
+  if (found.error) return found;
+  const claim = db.prepare("UPDATE admin_password_resets SET used_at=datetime('now') WHERE id=? AND used_at IS NULL")
+    .run(found.row.id);
+  if (!claim.changes)
+    return { status: 401, error: 'invalid or already used reset link. Ask an admin to issue a new one.' };
+  db.prepare('UPDATE admins SET password_hash=? WHERE id=?')
+    .run(hashLoginPassword(password), found.account.id);
+  db.prepare("DELETE FROM web_sessions WHERE role='admin' AND admin_id=?").run(found.account.id);
+  db.prepare('DELETE FROM admin_password_resets WHERE admin_id=? AND used_at IS NULL').run(found.account.id);
+  return { account: adminById(found.account.id) };
+}
 {
   // Migrate an existing single-password install to a first admin account.
   // A truly fresh install (no agents, no profile, onboarding not done)
@@ -2438,6 +2483,42 @@ async function api(req, res, url) {
     const updated = adminById(target.id);
     if (isSelf) { me.admin = updated; if (requestCtx.getStore()) requestCtx.getStore().me = me; }
     return send(res, 200, { ok: true, account: adminView(updated, me.admin?.id ?? null) }, headers);
+  }
+  const adminResetLinkMatch = /^\/api\/admin\/accounts\/(\d+)\/password-reset-link$/.exec(p);
+  if (adminResetLinkMatch && method === 'POST') {
+    if (!needAdmin()) return;
+    const target = adminById(Number(adminResetLinkMatch[1]));
+    if (!target) return send(res, 404, { error: 'no admin account' });
+    if (!target.active) return send(res, 400, { error: 'cannot issue a reset link for a deactivated account' });
+    const { token, expiresAt } = issueAdminPasswordReset(target.id);
+    return send(res, 201, { ok: true, username: target.username,
+      url: publicUrl(req) + '/reset-password?token=' + encodeURIComponent(token),
+      expiresAt: new Date(expiresAt).toISOString() },
+      { 'Cache-Control': 'no-store' });
+  }
+  if (p === '/api/admin/password-reset' && method === 'GET') {
+    // Validate a reset link without consuming it (the reset page checks
+    // before showing the form).
+    const found = lookupAdminPasswordReset(String(url.searchParams.get('token') || '').trim());
+    if (found.error) return send(res, found.status, { error: found.error }, { 'Cache-Control': 'no-store' });
+    return send(res, 200, { ok: true, username: found.account.username,
+      expiresAt: new Date(found.row.expires_at).toISOString() }, { 'Cache-Control': 'no-store' });
+  }
+  if (p === '/api/admin/password-reset' && method === 'POST') {
+    const password = String(body.password || '');
+    if (password.length < 8) return send(res, 400, { error: 'password must be at least 8 characters' });
+    const failKey = clientIp(req) + '|admin-reset';
+    const retryAfter = passwordLoginLocked(failKey);
+    if (retryAfter)
+      return send(res, 429, { error: 'too many failed attempts. Try again later.', retryAfter },
+        { 'Retry-After': String(retryAfter) });
+    const r = redeemAdminPasswordReset(String(body.token || '').trim(), password);
+    if (r.error) {
+      recordPasswordLoginFail(failKey);
+      return send(res, r.status, { error: r.error }, { 'Cache-Control': 'no-store' });
+    }
+    passwordLoginFails.delete(failKey);
+    return send(res, 200, { ok: true, username: r.account.username }, { 'Cache-Control': 'no-store' });
   }
   if (p === '/api/agent/login' && method === 'POST') {
     const a = db.prepare('SELECT * FROM agents WHERE token_hash=?').get(sha(String(body.token || '').trim()));
@@ -4687,6 +4768,78 @@ function serveIndex(res) {
   res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store, must-revalidate' });
   return res.end(idx);
 }
+function serveResetPassword(res) {
+  const html = `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentyr — 비밀번호 재설정 · Reset password</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f4;color:#111;margin:0;padding:40px 16px}
+.card{max-width:400px;margin:0 auto;background:#fff;border:1px solid #e5e5e0;border-radius:16px;padding:28px}
+h1{font-size:20px;margin:0 0 8px} p{color:#555;line-height:1.5}
+label{display:block;font-size:13px;color:#555;margin:16px 0 6px}
+input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d8d8d2;border-radius:10px;font-size:16px}
+button{width:100%;margin-top:20px;padding:12px;border:0;border-radius:10px;background:#111;color:#fff;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5} .msg{margin-top:16px} .err{color:#b3261e} a{color:#111}
+</style></head><body><div class="card">
+<h1 id="title">비밀번호 재설정</h1>
+<p id="note">새 비밀번호를 정하세요. 이 링크는 한 번만 쓸 수 있고, 바꾸면 기존 로그인은 모두 종료됩니다.</p>
+<form id="form" autocomplete="on">
+<label id="userLabel" for="username">관리자 아이디</label>
+<input id="username" name="username" autocomplete="username" readonly>
+<label id="pwLabel" for="password">새 비밀번호 (8자 이상)</label>
+<input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+<label id="pw2Label" for="password2">새 비밀번호 확인</label>
+<input id="password2" type="password" autocomplete="new-password" minlength="8" required>
+<button id="submit" type="submit">비밀번호 바꾸기</button>
+</form>
+<p class="msg" id="msg" role="status"></p>
+</div><script>
+const ko = (navigator.language || '').toLowerCase().startsWith('ko');
+const T = ko ? {} : { title:'Reset password',
+  note:'Choose a new password. This link works once, and changing it ends every existing login.',
+  userLabel:'Admin username', pwLabel:'New password (8+ characters)', pw2Label:'Confirm new password',
+  submit:'Change password', mismatch:'The two passwords do not match.',
+  done:'Password changed. Log in with the new password.', open:'Open Agentyr',
+  invalid:'This reset link is invalid, expired, or already used. Ask an admin to issue a new one.' };
+for (const [id, text] of Object.entries(T)) { const el = document.getElementById(id); if (el && text) el.textContent = text; }
+if (!ko) document.documentElement.lang = 'en';
+const token = new URLSearchParams(location.search).get('token') || '';
+history.replaceState(null, '', '/reset-password');
+const msg = document.getElementById('msg');
+const form = document.getElementById('form');
+function show(text, isErr) { msg.textContent = text; msg.className = 'msg' + (isErr ? ' err' : ''); }
+fetch('/api/admin/password-reset?token=' + encodeURIComponent(token), { cache:'no-store' })
+  .then(async r => { const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'invalid');
+    document.getElementById('username').value = d.username || ''; })
+  .catch(() => { form.style.display = 'none'; show(T.invalid || '이 재설정 링크는 만료됐거나 이미 사용됐습니다. 관리자에게 새 링크 발급을 요청하세요.', true); });
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = document.getElementById('password').value;
+  if (pw !== document.getElementById('password2').value) return show(T.mismatch || '두 비밀번호가 서로 다릅니다.', true);
+  const btn = document.getElementById('submit'); btn.disabled = true;
+  try {
+    const r = await fetch('/api/admin/password-reset', { method:'POST', cache:'no-store',
+      headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ token, password: pw }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    form.style.display = 'none';
+    msg.className = 'msg';
+    msg.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = (T.done || '비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요.') + ' ';
+    const a = document.createElement('a'); a.href = '/'; a.textContent = T.open || 'Agentyr 열기';
+    msg.append(span, a);
+  } catch (err) { btn.disabled = false; show(err.message, true); }
+});
+</script></body></html>`;
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" });
+  return res.end(html);
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
@@ -4712,6 +4865,8 @@ const server = http.createServer(async (req, res) => {
         'Set-Cookie': cookie('agentyr_agent', newSession('agent', r.agent.id)), ...headers });
       return res.end();
     }
+    if (url.pathname === '/reset-password' && req.method === 'GET')
+      return serveResetPassword(res);
     let file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (file === 'index.html') return serveIndex(res);
     const full = path.join(__dirname, 'public', file);

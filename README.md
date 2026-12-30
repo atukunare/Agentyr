@@ -239,6 +239,12 @@ password) in onboarding, and add more admins later in Settings — only an
 existing admin can create accounts; there is no self-registration.
 Existing single-password installs migrate automatically: the old password
 becomes the first admin account (username `admin`).
+Forgot an admin password? An existing admin can issue a one-time reset
+link in Settings (Admin accounts → Reset link; valid 1 hour, single use).
+If nobody can log in, the server operator issues one from the shell:
+`DATA_DIR=/path/to/data PUBLIC_URL=https://your-domain node scripts/reset-admin-password-link.mjs admin`
+— open the printed link and set the new password yourself. Changing it
+ends every existing login for that account.
 
 On a real deployment (Render/Railway/Fly/Docker behind a domain) set
 `PUBLIC_URL=https://your-domain` so pairing instructions carry the real

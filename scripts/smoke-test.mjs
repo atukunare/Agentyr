@@ -1,6 +1,6 @@
 // End-to-end smoke test: boots the server on a temp port/data dir and
 // asserts the full pairing -> work flow. Run: node scripts/smoke-test.mjs
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -128,6 +128,61 @@ try {
   check('admin reactivates account', r.status === 200 && r.json.account.active === true);
   r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-2' } });
   check('reactivated admin logs in with new password', r.status === 200);
+  const secondSession = r.setCookie.split(';')[0];
+
+  // one-time admin password reset link (1h, single use, hash only)
+  r = await req('POST', `/api/admin/accounts/${secondId}/password-reset-link`, {});
+  check('reset link issue requires admin login', r.status === 401);
+  r = await req('POST', `/api/admin/accounts/${secondId}/password-reset-link`, { cookie: admin });
+  const resetUrl = new URL(r.json.url);
+  const resetToken = resetUrl.searchParams.get('token');
+  check('admin issues one-time reset link expiring in about 1 hour',
+    r.status === 201 && resetUrl.pathname === '/reset-password' && !!resetToken &&
+    Math.abs(new Date(r.json.expiresAt) - Date.now() - 3600e3) < 60e3, JSON.stringify(r.json));
+  r = await req('GET', '/reset-password?token=' + encodeURIComponent(resetToken));
+  check('reset page serves the form without caching',
+    r.status === 200 && r.text.includes('id="password"') && r.cacheControl.includes('no-store'));
+  r = await req('GET', '/api/admin/password-reset?token=' + encodeURIComponent(resetToken));
+  check('reset link validates without consuming', r.status === 200 && r.json.username === 'second');
+  r = await req('POST', '/api/admin/password-reset', { body: { token: resetToken, password: 'short' } });
+  check('reset rejects short password without consuming the link', r.status === 400);
+  r = await req('GET', '/api/admin/password-reset?token=' + encodeURIComponent(resetToken));
+  check('reset link still valid after short-password attempt', r.status === 200);
+  r = await req('POST', '/api/admin/password-reset', { body: { token: resetToken, password: 'second-pass-3' } });
+  check('reset link sets the new password', r.status === 200 && r.json.username === 'second');
+  r = await req('POST', '/api/admin/password-reset', { body: { token: resetToken, password: 'second-pass-x' } });
+  check('reset link cannot be reused', r.status === 401);
+  r = await req('GET', '/api/me', { cookie: secondSession });
+  check('reset ends existing admin sessions', r.status === 401);
+  r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-2' } });
+  check('old password stops working after reset', r.status === 401);
+  r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-3' } });
+  check('new password logs in after reset', r.status === 200);
+  // issuing a new link invalidates the previous unused one; expiry is 410
+  r = await req('POST', `/api/admin/accounts/${secondId}/password-reset-link`, { cookie: admin });
+  const staleToken = new URL(r.json.url).searchParams.get('token');
+  r = await req('POST', `/api/admin/accounts/${secondId}/password-reset-link`, { cookie: admin });
+  const freshToken = new URL(r.json.url).searchParams.get('token');
+  r = await req('GET', '/api/admin/password-reset?token=' + encodeURIComponent(staleToken));
+  check('new reset link invalidates the previous one', r.status === 401);
+  {
+    const tdb = new DatabaseSync(path.join(dataDir, 'agentyr.db'));
+    tdb.prepare('UPDATE admin_password_resets SET expires_at=? WHERE used_at IS NULL').run(Date.now() - 1000);
+    tdb.close();
+  }
+  r = await req('GET', '/api/admin/password-reset?token=' + encodeURIComponent(freshToken));
+  check('expired reset link returns 410', r.status === 410);
+  // shell-issued link (forgotten-password recovery by the server operator)
+  {
+    const out = spawnSync('node', ['scripts/reset-admin-password-link.mjs', 'second', '--url', BASE],
+      { cwd: root, env: { ...process.env, DATA_DIR: dataDir }, encoding: 'utf8' });
+    const cliToken = new URL((out.stdout.match(/https?:\/\/\S+/) || [''])[0]).searchParams.get('token');
+    check('shell script issues a reset link', out.status === 0 && !!cliToken, out.stderr);
+    r = await req('POST', '/api/admin/password-reset', { body: { token: cliToken, password: 'second-pass-4' } });
+    check('shell-issued reset link redeems', r.status === 200);
+    r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-4' } });
+    check('login works after shell-issued reset', r.status === 200);
+  }
 
   // admin memo (rail bottom, admin-only)
   r = await req('GET', '/api/admin/memo', { cookie: admin });
