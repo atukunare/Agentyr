@@ -765,6 +765,10 @@ ko: {
   boardDecisionAuto: '결정 대기는 승인·보류·반려로 풀리면 원래 자리로 돌아갑니다.',
   boardMovedToast: '옮겼습니다',
   boardAllProjects: '모든 프로젝트',
+  archivedHiddenNote: '아카이브됨 {n}개 숨김',
+  viewArchived: '보기',
+  searchIncludeArchived: '아카이브 포함',
+  archivedThreadsCount: '아카이브됨 {n}',
   ctxProjects: '프로젝트',
   ctxProjectThreads: '프로젝트별 업무 스레드',
   ctxAgents: '에이전트',
@@ -1620,6 +1624,10 @@ en: {
   boardDecisionAuto: 'Needs-decision cards return to their lane once approved, held, or rejected.',
   boardMovedToast: 'Moved',
   boardAllProjects: 'All projects',
+  archivedHiddenNote: '{n} archived hidden',
+  viewArchived: 'View',
+  searchIncludeArchived: 'Include archived',
+  archivedThreadsCount: '{n} archived',
   ctxProjects: 'Projects',
   ctxProjectThreads: 'Work threads by project',
   ctxAgents: 'Agents',
@@ -2305,10 +2313,16 @@ async function switchMode(mode) {
   catch { renderLogin(mode); }
 }
 // Global search (⌘K): menus + every magic-linkable item, click to jump.
+// Archived threads/projects stay out unless the include toggle is on.
+let searchIncludeArchived = false;
 async function openSearch() {
   modal(`<h2 style="margin-top:0">${t('searchTitle')}</h2>
     <p class="muted">${t('searchHint')}</p>
     <input id="search-q" placeholder="${t('searchPh')}" oninput="searchResults(this.value)">
+    <label class="row" style="margin-top:10px;gap:6px;cursor:pointer">
+      <input type="checkbox" style="width:auto" ${searchIncludeArchived ? 'checked' : ''}
+        onchange="searchIncludeArchived=this.checked;searchResults(document.getElementById('search-q').value)">
+      <span class="muted">${t('searchIncludeArchived')}</span></label>
     <div id="search-results" style="margin-top:12px"></div>
     <button class="btn light" style="margin-top:12px" onclick="closeModal()">${t('close')}</button>`);
   searchResults('');
@@ -2318,13 +2332,16 @@ async function openSearch() {
 function searchResults(q) {
   const needle = (q || '').trim().toLowerCase();
   const menuHits = MENUS().filter(([, label]) => !needle || label.toLowerCase().includes(needle));
-  const itemHits = linkIndexCache.filter(i => !needle || i.title.toLowerCase().includes(needle) || i.type.includes(needle)).slice(0, 30);
+  const itemHits = linkIndexCache
+    .filter(i => searchIncludeArchived || !i.archived)
+    .filter(i => !needle || i.title.toLowerCase().includes(needle) || i.type.includes(needle)).slice(0, 30);
   const el = $('#search-results'); if (!el) return;
   el.innerHTML =
     menuHits.map(([k, label]) => `<div class="backlinkrow" onclick="closeModal();go('${k}')">
       <span class="pill">${t('searchTitle')}</span><span class="grow">${label}</span></div>`).join('') +
     itemHits.map(i => `<div class="backlinkrow" onclick="closeModal();goMagic('${i.type}',${i.id})">
-      <span class="pill">${i.type}</span><span class="grow">${esc(i.title)}</span><span class="muted">#${i.id}</span></div>`).join('')
+      <span class="pill">${i.type}</span><span class="grow">${esc(i.title)}</span>
+      ${i.archived ? `<span class="pill">${t('statusArchived')}</span>` : ''}<span class="muted">#${i.id}</span></div>`).join('')
     || `<p class="muted">${t('noRecords')}</p>`;
 }
 document.addEventListener('keydown', (e) => {
@@ -2639,7 +2656,7 @@ function magicPicker(textareaId) {
 }
 function magicSearch(q) {
   const needle = q.trim().toLowerCase();
-  const hits = linkIndexCache.filter(i => !needle || i.title.toLowerCase().includes(needle) || i.type.includes(needle)).slice(0, 30);
+  const hits = linkIndexCache.filter(i => !i.archived).filter(i => !needle || i.title.toLowerCase().includes(needle) || i.type.includes(needle)).slice(0, 30);
   $('#magic-results').innerHTML = hits.map(i =>
     `<div class="backlinkrow" onclick="insertMagic('${i.type}',${i.id})"><span class="pill">${i.type}</span>
      <span class="grow">${esc(i.title)}</span><span class="muted">#${i.id}</span></div>`).join('')
@@ -2683,7 +2700,7 @@ function magicAcItems(trig) {
   const typed = /^([^:\s]+)\s*:\s*(.*)$/.exec(q);
   if (typed && LINK_ALIASES_JS[typed[1]]) { type = LINK_ALIASES_JS[typed[1]]; needle = typed[2]; }
   return linkIndexCache
-    .filter(i => (!type || i.type === type) &&
+    .filter(i => !i.archived && (!type || i.type === type) &&
       (!needle || i.title.toLowerCase().includes(needle) || i.type.includes(needle) || String(i.id) === needle))
     .slice(0, 8)
     .map(i => ({ insert: `[[${i.type}:${i.id}|${i.title}]]`, pill: i.type, title: i.title, meta: '#' + i.id }));
@@ -2929,6 +2946,8 @@ async function vDashboard() {
           <div class="dash-card-head"><h2>${t('recentUpdates')}</h2>
             <span class="grow"></span><span class="muted">${t('recentHint')}</span></div>
           ${d.recent.length ? d.recent.map(recentRow).join('') : `<p class="muted">${t('noRecords')}</p>`}
+          ${d.counts.archivedThreads ? `<p class="muted" style="margin-top:10px">${t('archivedHiddenNote', { n: d.counts.archivedThreads })}
+            <button class="dash-open-thread" onclick="threadStatus='archived';threadProject='';threadTeam='';go('threads')">${t('viewArchived')} →</button></p>` : ''}
         </section>
       </div>
       <div class="dash-col">
@@ -3630,6 +3649,8 @@ async function vBoard() {
     <div class="chips">${[['', t('boardAllProjects')], ...activeProjects().map(p => [String(p.id), p.name])].map(([v, l]) =>
       `<button class="chip proj-chip ${boardProject === v ? 'on' : ''}" onclick="boardProject='${v}';render()">${esc(l)}</button>`).join('')}</div>
     ${teamFilterHtml(boardTeam, 'boardTeam')}
+    ${data.archivedCount ? `<p class="muted" style="margin:2px 0 10px">${t('archivedHiddenNote', { n: data.archivedCount })}
+      <button class="dash-open-thread" onclick="threadStatus='archived';threadProject='${boardProject}';threadTeam='${boardTeam}';go('threads')">${t('viewArchived')} →</button></p>` : ''}
     <div class="board">${LANE_KEYS.map(k => `
       <section class="board-lane${k === 'decision' ? ' decision' : ''}" data-lane="${k}"
         ${k !== 'decision' ? `ondragover="boardDragOver(event)" ondragleave="boardDragLeave(event)" ondrop="boardDrop(event,'${k}')"` : ''}>
@@ -3667,8 +3688,9 @@ async function vThreads() {
   const q = new URLSearchParams(); if (threadStatus !== 'all') q.set('status', threadStatus);
   if (threadProject && !decisionMode) q.set('project_id', threadProject);
   if (threadTeam) q.set('team_id', threadTeam);
-  const { threads } = await api('/api/threads?' + q);
-  const visibleProjects = showArchivedProjects ? projectsCache : activeProjects();
+  const { threads, archivedCount } = await api('/api/threads?' + q);
+  // The archived filter must reach threads inside archived projects too.
+  const visibleProjects = (showArchivedProjects || threadStatus === 'archived') ? projectsCache : activeProjects();
   const roots = visibleProjects.filter(p => !p.parent_id || !visibleProjects.some(x => x.id === p.parent_id));
   const kids = (pid) => visibleProjects.filter(p => p.parent_id === pid);
   const threadRows = (pid) => threads.filter(x => x.project_id === pid).map(x => `
@@ -3695,6 +3717,8 @@ async function vThreads() {
     <div class="projhead" style="margin-left:${depth * 22}px">
       <button class="proj-toggle" data-proj-toggle="${p.id}" aria-expanded="${collapsed[p.id] ? 'false' : 'true'}" onclick="toggleProj(${p.id},this)">${collapsed[p.id] ? '▸' : '▾'}</button> ${esc(p.name)}
       ${p.archived_at ? `<span class="pill">${t('projectArchivedPill')}</span>` : ''}
+      ${p.archived_thread_count && threadStatus !== 'archived'
+        ? `<button class="muted" title="${t('filterArchived')}" onclick="threadStatus='archived';threadProject='${p.id}';render()">${t('archivedThreadsCount', { n: p.archived_thread_count })}</button>` : ''}
       ${isAdmin() ? `<button class="muted" title="${t('editProjectTitle')}" onclick="editProject(${p.id})">✎</button>
         <button class="muted" title="${t('moveUpTitle')}" onclick="moveProject(${p.id},-1)">↑</button>
         <button class="muted" title="${t('moveDownTitle')}" onclick="moveProject(${p.id},1)">↓</button>
@@ -3712,7 +3736,8 @@ async function vThreads() {
       `<button class="chip proj-chip ${threadProject === v ? 'on' : ''}" onclick="threadProject='${v}';render()">${esc(l)}</button>`).join('')}
       ${projectsCache.some(p => p.archived_at) ? `<button class="chip proj-chip ${showArchivedProjects ? 'on' : ''}" onclick="showArchivedProjects=!showArchivedProjects;render()">${t('showArchivedProjects')}</button>` : ''}</div>
     ${teamFilterHtml(threadTeam, 'threadTeam')}
-    <div class="statusfilter">${[['all', t('filterAll')], ['active', t('filterActive')], ['decision', t('filterDecision')], ['done', t('filterDone')], ['archived', t('filterArchived')]].map(([v, l]) =>
+    <div class="statusfilter">${[['all', t('filterAll')], ['active', t('filterActive')], ['decision', t('filterDecision')], ['done', t('filterDone')],
+      ['archived', t('filterArchived') + (archivedCount ? ' ' + archivedCount : '')]].map(([v, l]) =>
       `<button class="${threadStatus === v ? 'on' : ''}" onclick="threadStatus='${v}';if('${v}'==='decision')threadProject='';render()">${l}</button>`).join('')}</div>
     ${decisionMode ? decisionRows()
       : visibleProjects.length ? roots.map(p => projBlock(p, 0)).join('') : `<div class="card muted">${t('noProjects')}</div>`}`;

@@ -1214,6 +1214,37 @@ try {
   check('archived assignment leaves agent check + archive notice arrives',
     !r.json.pending.assignedThreads.some(t => t.id === archThread) &&
     r.json.pending.notices.some(n => n.title.includes('프로젝트 아카이브')));
+  // archived threads hidden by default: list, board, dashboard, search
+  r = await req('GET', '/api/threads', { cookie: admin });
+  check('archived threads hidden from default thread list',
+    !r.json.threads.some(t => t.id === archThread) && r.json.archivedCount >= 2);
+  r = await req('GET', '/api/threads?status=all', { cookie: admin });
+  check('archived threads hidden from all filter',
+    !r.json.threads.some(t => t.id === archThread) && !r.json.threads.some(t => t.id === doneThread));
+  r = await req('GET', '/api/threads?include_archived=1', { cookie: admin });
+  check('include_archived shows archived threads',
+    r.json.threads.some(t => t.id === archThread));
+  r = await req('GET', '/api/board', { cookie: admin });
+  check('archived threads hidden from board with quiet count',
+    !r.json.threads.some(t => t.id === archThread) && r.json.archivedCount >= 2);
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('archived threads hidden from dashboard recent + counted',
+    !r.json.recent.some(e => e.thread_id === archThread) && r.json.counts.archivedThreads >= 2);
+  r = await req('GET', '/api/links/index', { cookie: admin });
+  check('link index flags archived thread and project',
+    r.json.items.find(i => i.type === 'thread' && i.id === archThread)?.archived === true &&
+    r.json.items.find(i => i.type === 'project' && i.id === archProj)?.archived === true);
+  r = await req('GET', '/api/links/search?q=' + encodeURIComponent('함께 아카이브'), { cookie: admin });
+  check('search hides archived thread by default',
+    !r.json.items.some(i => i.type === 'thread' && i.id === archThread));
+  r = await req('GET', '/api/links/search?include_archived=1&q=' + encodeURIComponent('함께 아카이브'), { cookie: admin });
+  check('search include_archived finds archived thread',
+    r.json.items.some(i => i.type === 'thread' && i.id === archThread && i.archived === true));
+  r = await req('GET', `/api/threads/${archThread}`, { cookie: admin });
+  check('archived thread still opens by direct link', r.status === 200 && r.json.thread.status === 'archived');
+  check('frontend archived toggle wired',
+    appSrcLinks.includes('searchIncludeArchived') && appSrcLinks.includes('archivedHiddenNote') &&
+    appSrcLinks.includes('archived_thread_count') && appSrcLinks.includes("threadStatus === 'archived'"));
   r = await req('POST', `/api/projects/${archProj}/archive`, { cookie: admin, body: {} });
   check('double archive rejected', r.status === 409);
   r = await req('POST', `/api/projects/${archProj}/unarchive`, { cookie: admin, body: {} });

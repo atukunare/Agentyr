@@ -1943,14 +1943,17 @@ const LINK_ALIASES = { thread:'thread', '스레드':'thread', notice:'notice', '
   '공용문서':'shared-doc', '공용 문서':'shared-doc' };
 function linkIndex() {
   const items = [];
-  const add = (type, rows, titleFn) => rows.forEach(r => items.push({ type, id: r.id, title: titleFn(r), demo_key: r.demo_key || null, ...linkFields(itemPath(type, r.id)) }));
-  add('thread', db.prepare('SELECT id,title,demo_key FROM threads').all(), r => r.title);
+  const add = (type, rows, titleFn, archivedFn = null) => rows.forEach(r => items.push({ type, id: r.id, title: titleFn(r), demo_key: r.demo_key || null,
+    ...(archivedFn ? { archived: !!archivedFn(r) } : {}), ...linkFields(itemPath(type, r.id)) }));
+  // Archived threads/projects stay in the index so magic links and direct
+  // links keep resolving; search surfaces hide them unless asked.
+  add('thread', db.prepare('SELECT id,title,status,demo_key FROM threads').all(), r => r.title, r => r.status === 'archived');
   add('notice', db.prepare('SELECT id,title,demo_key FROM notices').all(), r => r.title);
   add('meeting', db.prepare('SELECT id,title,demo_key FROM meetings').all(), r => r.title);
   add('wiki', db.prepare('SELECT id,title,demo_key FROM wiki_docs').all(), r => r.title);
   add('file', db.prepare('SELECT id,name,demo_key FROM files').all(), r => r.name);
   add('archive', db.prepare('SELECT id,title,demo_key FROM deliverables WHERE COALESCE(is_test,0)=0').all(), r => r.title);
-  add('project', db.prepare('SELECT id,name,demo_key FROM projects').all(), r => r.name);
+  add('project', db.prepare('SELECT id,name,archived_at,demo_key FROM projects').all(), r => r.name, r => r.archived_at);
   add('agent', db.prepare('SELECT id,name,handle FROM agents').all(), r => `${r.name} (@${r.handle})`);
   add('feature', db.prepare('SELECT id,name FROM features WHERE COALESCE(is_builtin,0)=0').all(), r => r.name);
   items.push({ type: 'shared-doc', id: 1, title: '공용 문서 · Shared document', demo_key: null, ...linkFields(sharedDocPath) });
@@ -3211,6 +3214,7 @@ async function api(req, res, url) {
     if (!needAny()) return;
     return send(res, 200, { projects: db.prepare(`SELECT pr.*,
         (SELECT COUNT(*) FROM threads t WHERE t.project_id=pr.id) thread_count,
+        (SELECT COUNT(*) FROM threads t WHERE t.project_id=pr.id AND t.status='archived') archived_thread_count,
         (SELECT COUNT(*) FROM projects c WHERE c.parent_id=pr.id) subproject_count
       FROM projects pr ORDER BY pr.sort_order, pr.id`).all()
         .map(pr => withLink(pr, projectPath(pr.id))) });
@@ -3313,18 +3317,22 @@ async function api(req, res, url) {
       WHERE t.status!='archived' ORDER BY t.updated_at DESC`).all();
     if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
     if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
+    const archivedCount = db.prepare("SELECT COUNT(*) n FROM threads WHERE status='archived'"
+      + (projectId ? ' AND project_id=?' : '') + (teamId ? ' AND team_id=?' : ''))
+      .get(...[projectId, teamId].filter(Boolean)).n;
     attachThreadAssignees(rows);
     const lanes = THREAD_LANES.map(key => ({ key,
       threads: rows.filter(r => r.effectiveLane === key)
         .sort((a, b) => key === 'decision'
           ? String(a.decision_requested_at || a.updated_at || '').localeCompare(String(b.decision_requested_at || b.updated_at || '')) || a.id - b.id
           : String(b.updated_at || '').localeCompare(String(a.updated_at || '')) || b.id - a.id) }));
-    return send(res, 200, { lanes, threads: rows, ...linkFields('/#/board') });
+    return send(res, 200, { lanes, threads: rows, archivedCount, ...linkFields('/#/board') });
   }
   if (p === '/api/threads' && method === 'GET') {
     if (!needAny()) return;
     const status = url.searchParams.get('status'), projectId = url.searchParams.get('project_id');
     const teamId = url.searchParams.get('team_id') || url.searchParams.get('teamId');
+    const includeArchived = ['1', 'true'].includes(url.searchParams.get('include_archived') || '');
     let rows = db.prepare(`SELECT t.*, pr.name project_name, pr.demo_key project_demo_key,
       (SELECT summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
       (SELECT substr(body,1,800) FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_body,
@@ -3335,7 +3343,10 @@ async function api(req, res, url) {
       (SELECT url FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_url,
       (SELECT demo_key FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_demo_key
       FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id ORDER BY t.updated_at DESC`).all();
+    // Archived threads are hidden by default everywhere; ask for them with
+    // status=archived (the list filter) or include_archived=1.
     if (status && status !== 'all') rows = rows.filter(r => status === 'decision' ? (r.decision_pending && r.status !== 'archived') : r.status === status);
+    else if (!includeArchived) rows = rows.filter(r => r.status !== 'archived');
     // Decision queue is a ranked "needs you" list: longest-waiting first
     // (decision_requested_at, falling back to last update for legacy rows).
     if (status === 'decision')
@@ -3343,7 +3354,10 @@ async function api(req, res, url) {
         .localeCompare(String(b.decision_requested_at || b.updated_at || '')) || a.id - b.id);
     if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
     if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
-    return send(res, 200, { threads: attachThreadAssignees(rows) });
+    const archivedCount = db.prepare("SELECT COUNT(*) n FROM threads WHERE status='archived'"
+      + (projectId ? ' AND project_id=?' : '') + (teamId ? ' AND team_id=?' : ''))
+      .get(...[projectId, teamId].filter(Boolean)).n;
+    return send(res, 200, { threads: attachThreadAssignees(rows), archivedCount });
   }
   if (p === '/api/threads' && method === 'POST') {
     if (!needAny()) return;
@@ -4552,7 +4566,10 @@ async function api(req, res, url) {
   if (p === '/api/links/search' && method === 'GET') {
     if (!needAny()) return;
     const q = (url.searchParams.get('q') || '').toLowerCase();
-    const items = localizeDemoValue(linkIndex(), lang).filter(i => !q || i.title.toLowerCase().includes(q) || i.type.includes(q));
+    const includeArchived = ['1', 'true'].includes(url.searchParams.get('include_archived') || '');
+    const items = localizeDemoValue(linkIndex(), lang)
+      .filter(i => includeArchived || !i.archived)
+      .filter(i => !q || i.title.toLowerCase().includes(q) || i.type.includes(q));
     return send(res, 200, { items: items.slice(0, 30) });
   }
   if (p === '/api/backlinks' && method === 'GET') {
@@ -4574,6 +4591,7 @@ async function api(req, res, url) {
         t.title thread_title, t.demo_key thread_demo_key, t.status thread_status, t.decision_pending,
         pr.name project_name, pr.demo_key project_demo_key
       FROM entries e JOIN threads t ON t.id=e.thread_id LEFT JOIN projects pr ON pr.id=t.project_id
+      WHERE t.status!='archived'
       ORDER BY e.id DESC LIMIT 15`).all();
     // Pending agents only get the onboarding-level summary; the full board
     // (notices, decisions, meetings, wiki) opens after pairing completes.
@@ -4630,6 +4648,7 @@ async function api(req, res, url) {
         pendingAgents: agents.filter(a => a.status === 'pending').length,
         decisionPending: db.prepare("SELECT COUNT(*) n FROM threads WHERE decision_pending=1 AND status!='archived'").get().n,
         activeThreads: db.prepare("SELECT COUNT(*) n FROM threads WHERE status='active'").get().n,
+        archivedThreads: db.prepare("SELECT COUNT(*) n FROM threads WHERE status='archived'").get().n,
         activeProjects: db.prepare("SELECT COUNT(DISTINCT project_id) n FROM threads WHERE status='active'").get().n,
         wikiFresh: wikiCounts.fresh,
         unusedDeliverables: db.prepare("SELECT COUNT(*) n FROM deliverables WHERE status='unused' AND COALESCE(is_test,0)=0").get().n,
