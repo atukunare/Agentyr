@@ -233,6 +233,13 @@ ADMIN_PASSWORD='a-strong-password' node server.js
 
 See `.env.example` for environment variables (`ADMIN_PASSWORD`, `PORT`, `DATA_DIR`, optional `SEED_DEMO=1`, optional `PUBLIC_URL`).
 
+**Admin accounts:** `ADMIN_PASSWORD` is only the install password. Log in
+with it once (username blank), create the first admin account (username +
+password) in onboarding, and add more admins later in Settings — only an
+existing admin can create accounts; there is no self-registration.
+Existing single-password installs migrate automatically: the old password
+becomes the first admin account (username `admin`).
+
 On a real deployment (Render/Railway/Fly/Docker behind a domain) set
 `PUBLIC_URL=https://your-domain` so pairing instructions carry the real
 address. If it is unset, the server derives the address from the request

@@ -297,3 +297,5 @@ are simply the first two registered features.
    re-announce. Already-paired agents do not magically learn new rules — the
    guideline notice + practice test is how they catch up, so never ship a
    behavior change without registering it.
+
+Admin accounts: there may be several admins, each with username + password; the author name on a record is the admin who decided. Only an existing admin creates accounts (Settings); agents never manage admin accounts.

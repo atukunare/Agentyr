@@ -56,7 +56,7 @@ try {
   check('admin login rejects wrong password', r.status === 401);
   r = await req('POST', '/api/admin/login', { body: { password: 'test-password' } });
   check('admin login ok', r.status === 200 && r.setCookie.includes('agentyr_admin'));
-  const admin = r.setCookie.split(';')[0];
+  let admin = r.setCookie.split(';')[0];
 
   // first-run onboarding on an empty DB
   r = await req('GET', '/api/me', { cookie: admin });
@@ -67,6 +67,67 @@ try {
   check('onboarding step 1: admin profile saved', r.status === 200 && r.json.onboarding.profileSet === true);
   r = await req('GET', '/api/me', { cookie: admin });
   check('onboarding still needed until first agent exists', r.json.onboarding.needed === true);
+
+  // admin accounts: first account created in onboarding (env-password
+  // session), then username login; no self-registration.
+  check('fresh install starts with no admin account', r.json.admin === null && r.json.onboarding.adminAccount === false);
+  r = await req('POST', '/api/admin/accounts', { body: { username: 'intruder', name: 'X', password: 'long-enough-1' } });
+  check('admin account creation requires admin login', r.status === 401);
+  r = await req('POST', '/api/admin/accounts', { cookie: admin, body: { username: 'park', name: 'Park', password: 'short' } });
+  check('admin account rejects short password', r.status === 400);
+  r = await req('POST', '/api/admin/accounts', { cookie: admin, body: { username: 'park', name: 'Park', password: 'park-pass-123' } });
+  check('first admin account created in onboarding, session upgraded',
+    r.status === 201 && r.json.account.username === 'park' && r.setCookie.includes('agentyr_admin'), JSON.stringify(r.json));
+  admin = r.setCookie.split(';')[0];
+  r = await req('GET', '/api/me', { cookie: admin });
+  check('me carries admin account', r.json.admin?.username === 'park' && r.json.name === 'Park' && r.json.onboarding.adminAccount === true);
+  r = await req('POST', '/api/admin/login', { body: { password: 'test-password' } });
+  check('env password no longer logs in once account exists', r.status === 401);
+  r = await req('POST', '/api/admin/login', { body: { username: 'park', password: 'wrong-pass-1' } });
+  check('admin account login rejects wrong password', r.status === 401);
+  r = await req('POST', '/api/admin/login', { body: { username: 'PARK', password: 'park-pass-123' } });
+  check('admin account login by username (case-insensitive)', r.status === 200 && r.json.admin.username === 'park');
+  r = await req('POST', '/api/admin/accounts', { cookie: admin, body: { username: 'park', name: 'Dup', password: 'long-enough-1' } });
+  check('duplicate admin username rejected', r.status === 409);
+  r = await req('POST', '/api/admin/accounts', { cookie: admin, body: { username: 'second', name: 'Second Admin', password: 'second-pass-1' } });
+  check('existing admin creates second admin', r.status === 201 && r.json.account.name === 'Second Admin');
+  const secondId = r.json.account.id;
+  r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-1' } });
+  const secondAdmin = r.setCookie.split(';')[0];
+  check('second admin logs in', r.status === 200);
+  r = await req('GET', '/api/admin/accounts', { cookie: secondAdmin });
+  check('admin account list shows both, marks self',
+    r.json.accounts.length === 2 && r.json.accounts.find(a => a.username === 'second')?.isMe === true &&
+    !JSON.stringify(r.json).includes('password'), JSON.stringify(r.json));
+  // author display: second admin's record carries their name + account id
+  r = await req('POST', '/api/projects', { cookie: secondAdmin, body: { name: 'Admin Accounts' } });
+  const aaProj = r.json.id;
+  r = await req('POST', '/api/threads', { cookie: secondAdmin, body: { projectId: aaProj, title: 'second admin thread', body: 'hello from second' } });
+  const aaThread = r.json.id;
+  r = await req('GET', `/api/threads/${aaThread}`, { cookie: admin });
+  check('thread/entry author is the acting admin account',
+    r.json.thread.created_by === 'Second Admin' && r.json.thread.created_by_admin_id === secondId &&
+    r.json.entries[0].author === 'Second Admin' && r.json.entries[0].author_admin_id === secondId, JSON.stringify(r.json).slice(0, 400));
+  const aaEntry = r.json.entries[0].id;
+  r = await req('PUT', `/api/threads/${aaThread}/entries/${aaEntry}`, { cookie: admin, body: { body: 'edited by park' } });
+  check('another admin cannot edit that admin record', r.status === 403);
+  // password change rules
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { password: 'second-pass-2' } });
+  check('own password change requires current password', r.status === 401);
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { currentPassword: 'second-pass-1', password: 'second-pass-2' } });
+  check('own password change with current password', r.status === 200);
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { active: false } });
+  check('cannot deactivate own account', r.status === 400);
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: admin, body: { active: false } });
+  check('admin deactivates another admin', r.status === 200 && r.json.account.active === false);
+  r = await req('GET', '/api/me', { cookie: secondAdmin });
+  check('deactivated admin session stops working', r.status === 401);
+  r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-2' } });
+  check('deactivated admin cannot log in', r.status === 401);
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: admin, body: { active: true } });
+  check('admin reactivates account', r.status === 200 && r.json.account.active === true);
+  r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-2' } });
+  check('reactivated admin logs in with new password', r.status === 200);
 
   // admin memo (rail bottom, admin-only)
   r = await req('GET', '/api/admin/memo', { cookie: admin });
@@ -2563,6 +2624,15 @@ try {
       !o.json.pending.notices.some(n => n.kind === 'self-check'));
     // legacy token: flagged rotation-recommended, still valid, no forced swap
     oAdmin = await loginInstance(oreq);
+    // existing single-password install migrated: env password became the
+    // first admin account (username admin), blank-username login above
+    // already proved the old password still works.
+    o = await oreq('GET', '/api/admin/accounts', { cookie: oAdmin });
+    check('existing install migrated to first admin account',
+      o.json.accounts.length === 1 && o.json.accounts[0].username === 'admin' && o.json.accounts[0].isMe === true,
+      JSON.stringify(o.json));
+    o = await oreq('POST', '/api/admin/login', { body: { username: 'admin', password: 'smoke-pass' } });
+    check('migrated admin logs in by username with old password', o.status === 200);
     o = await oreq('GET', '/api/agents', { cookie: oAdmin });
     const legacyView = o.json.agents.find(a => a.handle === 'legacy');
     check('legacy agent flagged token rotation recommended',

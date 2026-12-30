@@ -225,6 +225,12 @@ ADMIN_PASSWORD='강한-비밀번호' node server.js
 
 환경변수는 `.env.example` 참고 (`ADMIN_PASSWORD`, `PORT`, `DATA_DIR`, 선택 `SEED_DEMO=1`, 선택 `PUBLIC_URL`).
 
+**관리자 계정:** `ADMIN_PASSWORD`는 설치용 비밀번호입니다. 아이디를 비우고 한 번
+로그인한 뒤 온보딩에서 첫 관리자 계정(아이디+비밀번호)을 만들고, 이후 관리자는
+설정에서 추가합니다. 계정은 기존 관리자만 만들 수 있고 누구나 가입하는 구조는
+없습니다. 기존 단일 비밀번호 설치는 자동으로 이전됩니다 — 옛 비밀번호가 첫
+관리자 계정(아이디 `admin`)의 비밀번호가 됩니다.
+
 실제 배포(Render/Railway/Fly/Docker + 도메인)에서는 `PUBLIC_URL=https://내-도메인`을
 설정하면 페어링 지시문에 실제 주소가 들어갑니다. 설정하지 않으면 요청 Host에서
 주소를 계산하므로, 배포된 서버가 에이전트에게 localhost 주소를 건네는 일은 없습니다.

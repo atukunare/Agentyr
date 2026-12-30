@@ -109,6 +109,11 @@ CREATE TABLE IF NOT EXISTS feature_versions(
 CREATE TABLE IF NOT EXISTS web_sessions(
   token_hash TEXT PRIMARY KEY, role TEXT NOT NULL, agent_id INTEGER,
   expires_at INTEGER NOT NULL, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS admins(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL, avatar TEXT DEFAULT 'person', password_hash TEXT NOT NULL,
+  active INTEGER DEFAULT 1, created_by_admin_id INTEGER,
+  last_login_at TEXT, created_at TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS feature_acks(
   feature_id INTEGER, agent_id INTEGER, acked_at TEXT, acked_version TEXT,
   test_passed_at TEXT, test_passed_version TEXT,
@@ -247,6 +252,12 @@ addColumn('threads', 'decision_held', 'INTEGER DEFAULT 0');
 // is automatic (decision_pending), never stored, so clearing the flag
 // returns the thread to its stored lane.
 addColumn('threads', 'lane', "TEXT DEFAULT 'in_progress'");
+// Admin accounts: sessions and records carry which admin acted, so several
+// admins can share one tower and authorship stays unambiguous.
+addColumn('web_sessions', 'admin_id', 'INTEGER');
+addColumn('entries', 'author_admin_id', 'INTEGER');
+addColumn('threads', 'created_by_admin_id', 'INTEGER');
+addColumn('meeting_messages', 'author_admin_id', 'INTEGER');
 db.exec("UPDATE threads SET lane='done' WHERE status='done' AND (lane IS NULL OR lane='in_progress')");
 db.exec(`UPDATE threads SET created_by_agent_id=
     (SELECT a.id FROM agents a WHERE a.name=threads.created_by)
@@ -451,10 +462,10 @@ const nowIso = () => new Date().toISOString();
 // Web sessions live in the DB (hashed) so admin and agent logins survive
 // refreshes and restarts independently; neither login clears the other.
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14;
-function newSession(role, agentId = null) {
+function newSession(role, agentId = null, adminId = null) {
   const t = crypto.randomBytes(24).toString('hex');
-  db.prepare('INSERT INTO web_sessions(token_hash,role,agent_id,expires_at) VALUES(?,?,?,?)')
-    .run(sha(t), role, agentId, Date.now() + SESSION_TTL_MS);
+  db.prepare('INSERT INTO web_sessions(token_hash,role,agent_id,admin_id,expires_at) VALUES(?,?,?,?,?)')
+    .run(sha(t), role, agentId, adminId, Date.now() + SESSION_TTL_MS);
   return t;
 }
 function sessionFromToken(token, role) {
@@ -815,9 +826,10 @@ const itemPath = (type, id) => ({
 function onboardingState() {
   const agentCount = db.prepare('SELECT COUNT(*) n FROM agents').get().n;
   const activeAgents = db.prepare("SELECT COUNT(*) n FROM agents WHERE status='active'").get().n;
-  const profileSet = getSetting('admin_profile_set') === '1' || getSetting('admin_name') !== 'Admin';
+  const adminAccount = db.prepare('SELECT COUNT(*) n FROM admins').get().n > 0;
+  const profileSet = adminAccount || getSetting('admin_profile_set') === '1' || getSetting('admin_name') !== 'Admin';
   const done = getSetting('onboarding_done') === '1' || activeAgents > 0;
-  return { needed: !done && agentCount === 0, done, profileSet, agentCount, activeAgents };
+  return { needed: !done && agentCount === 0, done, profileSet, adminAccount, agentCount, activeAgents };
 }
 
 function recordEvidence(agentId, kind, detail = '', at = null) {
@@ -1014,6 +1026,55 @@ function verifyLoginPassword(password, stored) {
 // Dummy hash so unknown handles / agents without a password take the same
 // time as a real check (no handle enumeration via response timing).
 const DUMMY_PASSWORD_HASH = hashLoginPassword(crypto.randomBytes(18).toString('hex'));
+// --- Admin accounts ---
+// Several admins can share one tower, each with username + password
+// (scrypt hash only). Nobody self-registers: the first account is created
+// during first-run onboarding (gated by the ADMIN_PASSWORD env login), and
+// later accounts are created by an existing admin in Settings.
+// Existing single-password installs migrate on boot: the env password
+// becomes the first admin account (username "admin", profile name/avatar
+// carried over), so the old password keeps working as that account's
+// password until the admin changes it.
+const adminById = (id) => (id ? db.prepare('SELECT * FROM admins WHERE id=?').get(id) : null);
+const firstAdmin = () => db.prepare('SELECT * FROM admins ORDER BY id LIMIT 1').get() || null;
+const adminCount = () => db.prepare('SELECT COUNT(*) n FROM admins').get().n;
+function adminView(a, meAdminId = null) {
+  if (!a) return null;
+  return { id: a.id, username: a.username, name: a.name, avatar: a.avatar || 'person',
+    active: !!a.active, isMe: meAdminId != null && a.id === meAdminId,
+    createdAt: a.created_at, lastLoginAt: a.last_login_at || null };
+}
+// The acting admin for this request (set in api()), for author display.
+const currentAdmin = () => requestCtx.getStore()?.me?.admin || null;
+function adminDisplayName() {
+  return currentAdmin()?.name || firstAdmin()?.name || getSetting('admin_name') || 'Admin';
+}
+function adminDisplayAvatar() {
+  return currentAdmin()?.avatar || firstAdmin()?.avatar || getSetting('admin_avatar') || 'person';
+}
+function primaryAdminName() { return firstAdmin()?.name || getSetting('admin_name') || 'Admin'; }
+function primaryAdminAvatar() { return firstAdmin()?.avatar || getSetting('admin_avatar') || 'person'; }
+const ADMIN_USERNAME_RE = /^[A-Za-z0-9._-]{2,32}$/;
+function validAdminUsername(u) { return ADMIN_USERNAME_RE.test(String(u || '')); }
+{
+  // Migrate an existing single-password install to a first admin account.
+  // A truly fresh install (no agents, no profile, onboarding not done)
+  // stays account-less until onboarding creates the first account.
+  if (adminCount() === 0) {
+    const existing = db.prepare('SELECT COUNT(*) n FROM agents').get().n > 0
+      || getSetting('onboarding_done') === '1'
+      || getSetting('admin_profile_set') === '1'
+      || (getSetting('admin_name') && getSetting('admin_name') !== 'Admin');
+    if (existing) {
+      db.prepare('INSERT INTO admins(username,name,avatar,password_hash) VALUES(?,?,?,?)')
+        .run('admin', getSetting('admin_name') || 'Admin',
+          getSetting('admin_avatar') || 'person', hashLoginPassword(ADMIN_PASSWORD));
+      // Existing admin sessions keep working, now tied to the account.
+      const first = firstAdmin();
+      if (first) db.prepare("UPDATE web_sessions SET admin_id=? WHERE role='admin' AND admin_id IS NULL").run(first.id);
+    }
+  }
+}
 // Brute-force brake for password login: 5 failures per (IP, handle) inside
 // 15 minutes locks that pair for 15 minutes. In-memory is fine here — a
 // restart clearing the brake is acceptable for a self-hosted tower.
@@ -1957,7 +2018,7 @@ function meetingAttendees(mid) {
 }
 function meetingAdminPresence(mid) {
   const row = db.prepare("SELECT * FROM meeting_presence WHERE meeting_id=? AND participant_key='admin'").get(mid);
-  return { name: getSetting('admin_name'), avatar: getSetting('admin_avatar'),
+  return { name: primaryAdminName(), avatar: primaryAdminAvatar(),
     presence: presenceState(row), joinedAt: row?.joined_at || null,
     lastSeenAt: row?.last_seen_at || null, leftAt: row?.left_at || null };
 }
@@ -1996,15 +2057,16 @@ function leaveMeetingPresence(mid, me) {
 function meetingMessageView(r) {
   return { id: r.id, meetingId: r.meeting_id, kind: r.kind, summary: r.summary || '',
     body: r.body, author: r.author, authorAgentId: r.author_agent_id,
-    authorHandle: r.author_handle || null, authorAvatar: r.author_avatar || getSetting('admin_avatar'),
+    authorHandle: r.author_handle || null, authorAvatar: r.author_avatar || r.author_admin_avatar || primaryAdminAvatar(),
     threadId: r.thread_id || null, threadTitle: r.thread_title || null, createdAt: r.created_at,
     ...linkFields(meetingPath(r.meeting_id)) };
 }
 function meetingMessages(mid, since = 0) {
   return db.prepare(`SELECT mm.*, a.handle author_handle, a.avatar author_avatar,
-      t.title thread_title
+      ad.avatar author_admin_avatar, t.title thread_title
     FROM meeting_messages mm
     LEFT JOIN agents a ON a.id=mm.author_agent_id
+    LEFT JOIN admins ad ON ad.id=mm.author_admin_id
     LEFT JOIN threads t ON t.id=mm.thread_id
     WHERE mm.meeting_id=? AND mm.id>? ORDER BY mm.id`).all(mid, since).map(meetingMessageView);
 }
@@ -2158,11 +2220,16 @@ seedBuiltinFeatures();
 // preview as an agent (never a logout, never a real agent identity).
 function sessionState(req) {
   const c = parseCookies(req);
-  const admin = sessionFromToken(c.agentyr_admin, 'admin');
+  const adminSession = sessionFromToken(c.agentyr_admin, 'admin');
+  const adminAccount = adminSession?.admin_id ? adminById(adminSession.admin_id) : null;
+  // A deactivated admin's session stops working immediately. A session
+  // with no account is the pre-account env-password login (first-run
+  // onboarding before the first account exists).
+  const admin = !!adminSession && (!adminSession.admin_id || !!adminAccount?.active);
   const agentSession = sessionFromToken(c.agentyr_agent, 'agent');
   const agent = agentSession
     ? db.prepare('SELECT * FROM agents WHERE id=?').get(agentSession.agent_id) : null;
-  return { cookies: c, admin: !!admin, agent: agent || null };
+  return { cookies: c, admin, adminAccount: admin ? adminAccount : null, agent: agent || null };
 }
 function previewAgent(req) {
   const wanted = Number(req.headers['x-agentyr-preview-agent'] || 0);
@@ -2189,7 +2256,7 @@ function auth(req) {
     if (st.admin) return { role: 'agent', agent: previewAgent(req), preview: true };
     return null;
   }
-  if (st.admin) return { role: 'admin' };
+  if (st.admin) return { role: 'admin', admin: st.adminAccount || null };
   if (st.agent) return { role: 'agent', agent: st.agent };
   return null;
 }
@@ -2217,6 +2284,7 @@ async function api(req, res, url) {
     sendRaw(response, code, localizeDemoValue(obj, lang), headers);
   const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await readBody(req) : {};
   const me = auth(req);
+  if (requestCtx.getStore()) requestCtx.getStore().me = me;
   // Agent preview (admin viewing as agent) can read everything an agent
   // sees but must never mutate as that agent.
   if (me?.preview && ((method !== 'GET' && p !== '/api/logout') ||
@@ -2246,9 +2314,130 @@ async function api(req, res, url) {
 
   // --- auth ---
   if (p === '/api/admin/login' && method === 'POST') {
-    const ok = crypto.timingSafeEqual(Buffer.from(sha(body.password || '')), Buffer.from(sha(ADMIN_PASSWORD)));
-    if (!ok) return send(res, 401, { error: 'wrong password' });
-    return send(res, 200, { ok: true, role: 'admin' }, { 'Set-Cookie': cookie('agentyr_admin', newSession('admin')) });
+    // Account login (username + password). Username may be left blank on
+    // installs migrated from the single env password: it then checks the
+    // first admin account. Before the first account exists (fresh
+    // install), the env password logs in for first-run onboarding, where
+    // the first account is created.
+    const username = String(body.username || body.id || '').trim().replace(/^@/, '');
+    const password = String(body.password || '');
+    const failKey = clientIp(req) + '|admin|' + username.toLowerCase();
+    const retryAfter = passwordLoginLocked(failKey);
+    if (retryAfter)
+      return send(res, 429, { error: 'too many failed login attempts. Try again later.', retryAfter },
+        { 'Retry-After': String(retryAfter) });
+    let account = null, ok = false;
+    if (adminCount() > 0) {
+      account = username
+        ? db.prepare('SELECT * FROM admins WHERE lower(username)=lower(?)').get(username)
+        : firstAdmin();
+      ok = verifyLoginPassword(password, account?.password_hash || DUMMY_PASSWORD_HASH)
+        && !!account?.active;
+    } else if (!username) {
+      ok = crypto.timingSafeEqual(Buffer.from(sha(password)), Buffer.from(sha(ADMIN_PASSWORD)));
+    }
+    if (!ok) {
+      recordPasswordLoginFail(failKey);
+      return send(res, 401, { error: 'invalid username or password' });
+    }
+    passwordLoginFails.delete(failKey);
+    if (account) db.prepare('UPDATE admins SET last_login_at=? WHERE id=?').run(nowIso(), account.id);
+    return send(res, 200, { ok: true, role: 'admin', admin: adminView(account) },
+      { 'Set-Cookie': cookie('agentyr_admin', newSession('admin', null, account?.id || null)) });
+  }
+  // --- admin accounts (created by an admin only; no self-registration) ---
+  if (p === '/api/admin/accounts' && method === 'GET') {
+    if (!needAdmin()) return;
+    const rows = db.prepare('SELECT * FROM admins ORDER BY id').all();
+    return send(res, 200, { accounts: rows.map(a => adminView(a, me.admin?.id ?? null)) });
+  }
+  if (p === '/api/admin/accounts' && method === 'POST') {
+    if (!needAdmin()) return;
+    const username = String(body.username || '').trim().replace(/^@/, '');
+    const name = String(body.name || '').trim().slice(0, 60);
+    const password = String(body.password || '');
+    if (!validAdminUsername(username))
+      return send(res, 400, { error: 'username must be 2-32 chars: letters, digits, . _ -' });
+    if (!name) return send(res, 400, { error: 'name required' });
+    if (password.length < 8) return send(res, 400, { error: 'password must be at least 8 characters' });
+    if (db.prepare('SELECT 1 FROM admins WHERE lower(username)=lower(?)').get(username))
+      return send(res, 409, { error: 'username already taken' });
+    const info = db.prepare('INSERT INTO admins(username,name,avatar,password_hash,created_by_admin_id) VALUES(?,?,?,?,?)')
+      .run(username, name, String(body.avatar || 'person').slice(0, 40),
+        hashLoginPassword(password), me.admin?.id || null);
+    const account = adminById(Number(info.lastInsertRowid));
+    setSetting('admin_profile_set', '1');
+    // First account created during onboarding: upgrade this session to it.
+    const headers = {};
+    if (!me.admin && adminCount() === 1) {
+      const c = parseCookies(req);
+      deleteSession(c.agentyr_admin);
+      headers['Set-Cookie'] = cookie('agentyr_admin', newSession('admin', null, account.id));
+      db.prepare('UPDATE admins SET last_login_at=? WHERE id=?').run(nowIso(), account.id);
+    }
+    return send(res, 201, { ok: true, account: adminView(account, account.id),
+      onboarding: onboardingState() }, headers);
+  }
+  const adminAccountMatch = /^\/api\/admin\/accounts\/(\d+)$/.exec(p);
+  if (adminAccountMatch && method === 'PUT') {
+    if (!needAdmin()) return;
+    const target = adminById(Number(adminAccountMatch[1]));
+    if (!target) return send(res, 404, { error: 'no admin account' });
+    const isSelf = me.admin?.id === target.id;
+    const updates = [], params = [];
+    if (body.name !== undefined) {
+      const name = String(body.name || '').trim().slice(0, 60);
+      if (!name) return send(res, 400, { error: 'name required' });
+      updates.push('name=?'); params.push(name);
+    }
+    if (body.avatar !== undefined) { updates.push('avatar=?'); params.push(String(body.avatar).slice(0, 40)); }
+    if (body.username !== undefined) {
+      const username = String(body.username || '').trim().replace(/^@/, '');
+      if (!validAdminUsername(username))
+        return send(res, 400, { error: 'username must be 2-32 chars: letters, digits, . _ -' });
+      const clash = db.prepare('SELECT id FROM admins WHERE lower(username)=lower(?)').get(username);
+      if (clash && clash.id !== target.id) return send(res, 409, { error: 'username already taken' });
+      updates.push('username=?'); params.push(username);
+    }
+    let passwordChanged = false;
+    if (body.password !== undefined && String(body.password) !== '') {
+      const password = String(body.password);
+      if (password.length < 8) return send(res, 400, { error: 'password must be at least 8 characters' });
+      // Changing your own password needs the current one; another admin
+      // resetting it does not.
+      if (isSelf && !verifyLoginPassword(String(body.currentPassword || ''), target.password_hash))
+        return send(res, 401, { error: 'current password does not match' });
+      updates.push('password_hash=?'); params.push(hashLoginPassword(password));
+      passwordChanged = true;
+    }
+    let deactivated = false;
+    if (body.active !== undefined && !!body.active !== !!target.active) {
+      if (!body.active) {
+        if (isSelf) return send(res, 400, { error: 'you cannot deactivate your own account' });
+        const activeCount = db.prepare('SELECT COUNT(*) n FROM admins WHERE active=1').get().n;
+        if (activeCount <= 1) return send(res, 400, { error: 'cannot deactivate the last active admin' });
+        deactivated = true;
+      }
+      updates.push('active=?'); params.push(body.active ? 1 : 0);
+    }
+    if (updates.length) {
+      params.push(target.id);
+      db.prepare(`UPDATE admins SET ${updates.join(',')} WHERE id=?`).run(...params);
+    }
+    // Password change / deactivation ends the target's other sessions.
+    const headers = {};
+    if (passwordChanged || deactivated) {
+      const c = parseCookies(req);
+      if (isSelf && c.agentyr_admin) {
+        db.prepare("DELETE FROM web_sessions WHERE role='admin' AND admin_id=? AND token_hash<>?")
+          .run(target.id, sha(c.agentyr_admin));
+      } else {
+        db.prepare("DELETE FROM web_sessions WHERE role='admin' AND admin_id=?").run(target.id);
+      }
+    }
+    const updated = adminById(target.id);
+    if (isSelf) { me.admin = updated; if (requestCtx.getStore()) requestCtx.getStore().me = me; }
+    return send(res, 200, { ok: true, account: adminView(updated, me.admin?.id ?? null) }, headers);
   }
   if (p === '/api/agent/login' && method === 'POST') {
     const a = db.prepare('SELECT * FROM agents WHERE token_hash=?').get(sha(String(body.token || '').trim()));
@@ -2310,19 +2499,28 @@ async function api(req, res, url) {
     if (!me) return send(res, 401, { error: 'not logged in' });
     const st = sessionState(req);
     const sessions = { admin: st.admin, agent: st.agent ? agentView(st.agent) : null };
-    if (me.role === 'admin') return send(res, 200, { role: 'admin', name: getSetting('admin_name'),
-      avatar: getSetting('admin_avatar'), publicUrl: publicUrl(req), onboarding: onboardingState(), sessions });
+    if (me.role === 'admin') return send(res, 200, { role: 'admin', name: adminDisplayName(),
+      avatar: adminDisplayAvatar(), admin: adminView(me.admin, me.admin?.id ?? null),
+      publicUrl: publicUrl(req), onboarding: onboardingState(), sessions });
     return send(res, 200, { role: 'agent', preview: !!me.preview, agent: agentView(me.agent),
-      adminName: getSetting('admin_name'), adminAvatar: getSetting('admin_avatar'),
+      adminName: primaryAdminName(), adminAvatar: primaryAdminAvatar(),
       publicUrl: publicUrl(req), sessions });
   }
   if (p === '/api/admin/profile' && method === 'PUT') {
     if (!needAdmin()) return;
+    if (me.admin) {
+      if (body.name) db.prepare('UPDATE admins SET name=? WHERE id=?')
+        .run(String(body.name).slice(0, 60), me.admin.id);
+      if (body.avatar) db.prepare('UPDATE admins SET avatar=? WHERE id=?')
+        .run(String(body.avatar).slice(0, 40), me.admin.id);
+      me.admin = adminById(me.admin.id);
+      if (requestCtx.getStore()) requestCtx.getStore().me = me;
+    }
     if (body.name) setSetting('admin_name', String(body.name).slice(0, 60));
     if (body.avatar) setSetting('admin_avatar', String(body.avatar).slice(0, 40));
     setSetting('admin_profile_set', '1');
-    return send(res, 200, { ok: true, name: getSetting('admin_name'), avatar: getSetting('admin_avatar'),
-      onboarding: onboardingState() });
+    return send(res, 200, { ok: true, name: adminDisplayName(), avatar: adminDisplayAvatar(),
+      admin: adminView(me.admin, me.admin?.id ?? null), onboarding: onboardingState() });
   }
   if (p === '/api/admin/onboarding/skip' && method === 'POST') {
     if (!needAdmin()) return;
@@ -2422,7 +2620,7 @@ async function api(req, res, url) {
     return send(res, 200, { agents: rows.map(a => ({ ...agentView(a),
         unackedNotices: un[a.id] || 0, workCounts: agentWorkCounts(a.id),
         currentWork: canSeeWork ? agentCurrentWork(a.id) : null })),
-      admin: { name: getSetting('admin_name'), avatar: getSetting('admin_avatar') } });
+      admin: { name: primaryAdminName(), avatar: primaryAdminAvatar() } });
   }
   if (p === '/api/agents' && method === 'POST') {
     if (!needAdmin()) return;
@@ -3069,10 +3267,11 @@ async function api(req, res, url) {
     if (teamSel?.error) return send(res, 400, { error: teamSel.error });
     if (body.lane !== undefined && !['waiting', 'in_progress'].includes(body.lane))
       return send(res, 400, { error: 'lane must be waiting|in_progress' });
-    const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
-    const info = db.prepare('INSERT INTO threads(project_id,title,assignee_agent_id,created_by,created_by_agent_id,team_id,lane) VALUES(?,?,?,?,?,?,?)')
+    const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
+    const info = db.prepare('INSERT INTO threads(project_id,title,assignee_agent_id,created_by,created_by_agent_id,created_by_admin_id,team_id,lane) VALUES(?,?,?,?,?,?,?,?)')
       .run(body.projectId, String(body.title).trim(), assigneeIds[0] ?? null, author,
-        me.role === 'agent' ? me.agent.id : null, teamSel?.id ?? null, body.lane || 'in_progress');
+        me.role === 'agent' ? me.agent.id : null, me.role === 'admin' ? (me.admin?.id ?? null) : null,
+        teamSel?.id ?? null, body.lane || 'in_progress');
     const tid = Number(info.lastInsertRowid);
     setThreadAssignees(tid, assigneeIds);
     if (assigneeIds.length)
@@ -3083,8 +3282,9 @@ async function api(req, res, url) {
         me.role === 'agent' ? me.agent.id : null, assigneeIds);
     if (body.body) {
       const firstSummary = String(body.summary || body.title).slice(0, 200);
-      db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,mentions_notified) VALUES(?,?,?,?,?,?,1)')
-        .run(tid, me.role === 'admin' ? 'instruction' : 'report', firstSummary, String(body.body), author, me.role === 'agent' ? me.agent.id : null);
+      db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,1)')
+        .run(tid, me.role === 'admin' ? 'instruction' : 'report', firstSummary, String(body.body), author,
+          me.role === 'agent' ? me.agent.id : null, me.role === 'admin' ? (me.admin?.id ?? null) : null);
       notifyMentions({ threadId: tid, authorName: author,
         authorAgentId: me.role === 'agent' ? me.agent.id : null,
         summary: firstSummary, text: `${firstSummary}\n${body.body}` });
@@ -3147,7 +3347,7 @@ async function api(req, res, url) {
           : [`- ${en ? 'No records yet.' : '기록이 아직 없습니다.'}`]),
         '',
       ].join('\n');
-      const requester = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      const requester = me.role === 'admin' ? adminDisplayName() : me.agent.name;
       const info = db.prepare(`INSERT INTO wiki_tasks(agent_id,memo,team_id,kind,thread_id,title,requested_by,requested_by_agent_id,draft_body,status)
         VALUES(?,?,?,?,?,?,?,?,?,'open')`)
         .run(assigneeId, String(body.memo || ''), t.team_id ?? null, 'thread', tid, t.title, requester,
@@ -3231,7 +3431,7 @@ async function api(req, res, url) {
       }
       if (teamSel?.id && teamSel.id !== t.team_id)
         notifyTeamLeaderThread({ id: tid, title }, teamSel.id,
-          me.role === 'admin' ? getSetting('admin_name') : me.agent.name,
+          me.role === 'admin' ? adminDisplayName() : me.agent.name,
           me.role === 'agent' ? me.agent.id : null,
           assignees ? assignees.ids.filter(id => !beforeIds.includes(id)) : []);
       const updated = db.prepare('SELECT t.*, pr.name project_name, pr.demo_key project_demo_key FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id WHERE t.id=?').get(tid);
@@ -3283,12 +3483,12 @@ async function api(req, res, url) {
       const entryBody = [question ? `결정 질문 · Decision question: ${question}` : '',
         guides[action], comment && action !== 'comment' ? comment : '',
         action === 'comment' ? comment : ''].filter(Boolean).join('\n\n');
-      const author = getSetting('admin_name');
+      const author = adminDisplayName();
       let eid;
       db.exec('BEGIN');
       try {
-        const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,mentions_notified) VALUES(?,?,?,?,?,NULL,1)')
-          .run(tid, 'decision', summary, entryBody, author);
+        const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,NULL,?,1)')
+          .run(tid, 'decision', summary, entryBody, author, me.admin?.id ?? null);
         eid = Number(info.lastInsertRowid);
         if (action === 'hold')
           db.prepare("UPDATE threads SET decision_pending=1, decision_held=1, updated_at=datetime('now') WHERE id=?").run(tid);
@@ -3311,13 +3511,14 @@ async function api(req, res, url) {
       if ((kind === 'instruction' || kind === 'decision') && me.role !== 'admin') return send(res, 403, { error: 'admin only' });
       if ((kind === 'report' || kind === 'deliverable') && me.role !== 'agent') return send(res, 403, { error: 'agent only' });
       if (kind === 'report' && !String(body.summary || '').trim()) return send(res, 400, { error: 'summary (one-line) is required for reports' });
-      const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
       // Admin instruction/decision records carry no forced one-line summary;
       // fall back to the body's first line only as the display headline.
       const entrySummary = String(body.summary || '').trim()
         || (me.role === 'admin' ? String(body.body || '').trim().split('\n')[0].slice(0, 200) : '');
-      const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,url,author,author_agent_id,mentions_notified) VALUES(?,?,?,?,?,?,?,1)')
-        .run(tid, kind, entrySummary.slice(0, 300), String(body.body || ''), String(body.url || ''), author, me.role === 'agent' ? me.agent.id : null);
+      const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,url,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,?,1)')
+        .run(tid, kind, entrySummary.slice(0, 300), String(body.body || ''), String(body.url || ''), author,
+          me.role === 'agent' ? me.agent.id : null, me.role === 'admin' ? (me.admin?.id ?? null) : null);
       notifyMentions({ threadId: tid, authorName: author,
         authorAgentId: me.role === 'agent' ? me.agent.id : null,
         summary: entrySummary, text: `${entrySummary}\n${body.body || ''}` });
@@ -3370,7 +3571,7 @@ async function api(req, res, url) {
       const comment = completed ? String(rawComment || '').trim() : '';
       if (comment.length > 20000)
         return send(res, 413, { error: 'comment too large (20000 chars max)' });
-      const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
       let commentEntryId = null;
       db.exec('BEGIN');
       try {
@@ -3392,11 +3593,12 @@ async function api(req, res, url) {
           const quoteSummary = String(cur.summary || '').trim() ||
             String(cur.body || '').trim().split('\n')[0].slice(0, 200);
           const info = db.prepare(`INSERT INTO entries(thread_id,kind,summary,body,author,
-              author_agent_id,reply_to_entry_id,reply_to_author,reply_to_summary,mentions_notified)
-            VALUES(?,?,?,?,?,?,?,?,?,1)`)
+              author_agent_id,author_admin_id,reply_to_entry_id,reply_to_author,reply_to_summary,mentions_notified)
+            VALUES(?,?,?,?,?,?,?,?,?,?,1)`)
             .run(tid, me.role === 'admin' ? 'instruction' : 'report',
               comment.split('\n')[0].slice(0, 300), comment, author,
               me.role === 'agent' ? me.agent.id : null,
+              me.role === 'admin' ? (me.admin?.id ?? null) : null,
               eid, cur.author || '', quoteSummary.slice(0, 300));
           commentEntryId = Number(info.lastInsertRowid);
           if (me.role === 'agent')
@@ -3425,7 +3627,9 @@ async function api(req, res, url) {
       // instruction/decision records, an agent edits its own
       // report/deliverable. The admin cannot rewrite an agent's report.
       const ownAdmin = me.role === 'admin' && !cur.author_agent_id &&
-        ['instruction', 'decision'].includes(cur.kind);
+        ['instruction', 'decision'].includes(cur.kind) &&
+        (cur.author_admin_id ? cur.author_admin_id === me.admin?.id
+          : !me.admin || cur.author === me.admin.name);
       const ownAgent = me.role === 'agent' && cur.author_agent_id === me.agent.id &&
         ['report', 'deliverable'].includes(cur.kind);
       if (!ownAdmin && !ownAgent)
@@ -3469,7 +3673,7 @@ async function api(req, res, url) {
       // notify their mentions once on the first edit-save — even an
       // unchanged save — so an old instruction can be sent by re-saving it.
       {
-        const authorName = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+        const authorName = me.role === 'admin' ? adminDisplayName() : me.agent.name;
         const authorAgentId = me.role === 'agent' ? me.agent.id : null;
         if (!cur.mentions_notified) {
           notifyMentions({ threadId: tid, authorName, authorAgentId,
@@ -3499,7 +3703,9 @@ async function api(req, res, url) {
       // admin's instruction. Quote snapshots on replies that quoted this
       // record stay as they are.
       const ownAdmin = me.role === 'admin' && !cur.author_agent_id &&
-        ['instruction', 'decision'].includes(cur.kind);
+        ['instruction', 'decision'].includes(cur.kind) &&
+        (cur.author_admin_id ? cur.author_admin_id === me.admin?.id
+          : !me.admin || cur.author === me.admin.name);
       const ownAgent = me.role === 'agent' && cur.author_agent_id === me.agent.id &&
         ['report', 'deliverable'].includes(cur.kind);
       if (!ownAdmin && !ownAgent)
@@ -3517,7 +3723,7 @@ async function api(req, res, url) {
       if (me.role !== 'admin' && !isCreator)
         return send(res, 403, { error: 'only the admin or the thread creator can delete this thread' });
       const assigneeIds = (threadAssigneeMap([tid]).get(tid) || []).map(a => a.id);
-      const deleterName = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      const deleterName = me.role === 'admin' ? adminDisplayName() : me.agent.name;
       db.exec('BEGIN');
       try {
         db.prepare('DELETE FROM thread_assignees WHERE thread_id=?').run(tid);
@@ -3632,7 +3838,7 @@ async function api(req, res, url) {
       const text = String(body.body || body.message || '').trim();
       if (!text) return send(res, 400, { error: 'message body required' });
       const summary = String(body.summary || text.split('\n')[0]).trim().slice(0, 300);
-      const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
       const authorAgentId = me.role === 'agent' ? me.agent.id : null;
       // Idempotent send: a double-fired Enter (IME composition), a double
       // click, or a retried request must not store the message twice. The
@@ -3650,9 +3856,10 @@ async function api(req, res, url) {
         const message = meetingMessages(mid, dup.id - 1)[0];
         return send(res, 200, { id: dup.id, message, meeting: meetingView(m, me), deduped: true });
       }
-      const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id,client_msg_id)
-        VALUES(?,'message',?,?,?,?,?)`)
-        .run(mid, summary, text, author, authorAgentId, clientMsgId);
+      const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id,author_admin_id,client_msg_id)
+        VALUES(?,'message',?,?,?,?,?,?)`)
+        .run(mid, summary, text, author, authorAgentId,
+          me.role === 'admin' ? (me.admin?.id ?? null) : null, clientMsgId);
       const messageId = Number(info.lastInsertRowid);
       touchMeetingPresence(mid, me);
       if (me.role === 'agent') {
@@ -3706,18 +3913,18 @@ async function api(req, res, url) {
       let messageId = null;
       db.exec('BEGIN');
       try {
-        const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id,thread_id)
-          VALUES(?,'decision',?,?,?,NULL,?)`)
-          .run(mid, summary, text || summary, getSetting('admin_name'), threadId);
+        const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id,author_admin_id,thread_id)
+          VALUES(?,'decision',?,?,?,NULL,?,?)`)
+          .run(mid, summary, text || summary, adminDisplayName(), me.admin?.id ?? null, threadId);
         messageId = Number(info.lastInsertRowid);
         if (thread) {
           // A decision recorded in the room clears the linked thread's
           // decision-pending flag and lands in that thread as its decision.
-          db.prepare(`INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,mentions_notified)
-            VALUES(?,'decision',?,?,?,NULL,1)`)
+          db.prepare(`INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified)
+            VALUES(?,'decision',?,?,?,NULL,?,1)`)
             .run(thread.id, summary,
               (text ? text + '\n\n' : '') + `회의 결정 · Meeting decision: [[meeting:${mid}]]`,
-              getSetting('admin_name'));
+              adminDisplayName(), me.admin?.id ?? null);
           db.prepare(`UPDATE threads SET decision_pending=0, decision_held=0,
             decision_question=NULL, decision_requested_by_agent_id=NULL,
             decision_requested_at=NULL, updated_at=datetime('now') WHERE id=?`).run(thread.id);
@@ -3725,7 +3932,7 @@ async function api(req, res, url) {
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
       if (thread) notifyMentions({ threadId: thread.id,
-        authorName: getSetting('admin_name'), summary,
+        authorName: adminDisplayName(), summary,
         text: `${summary}\n${text}` });
       touchMeetingPresence(mid, me);
       const message = meetingMessages(mid, messageId - 1)[0];
@@ -3784,7 +3991,7 @@ async function api(req, res, url) {
     if (Number(body.version) !== cur.version)
       return send(res, 409, { error: 'shared doc version conflict: someone else edited first; reload and reapply',
         currentVersion: cur.version, updatedBy: cur.updated_by || null, updatedAt: cur.updated_at });
-    const editor = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+    const editor = me.role === 'admin' ? adminDisplayName() : me.agent.name;
     const editorAgentId = me.role === 'agent' ? me.agent.id : null;
     const nextVersion = cur.version + 1;
     db.prepare('UPDATE shared_doc SET body=?, version=?, is_template=0, updated_by=?, updated_by_agent_id=?, updated_at=? WHERE id=1')
@@ -3821,7 +4028,7 @@ async function api(req, res, url) {
     if (!String(body.title || '').trim()) return send(res, 400, { error: 'title required' });
     const teamSel = parseTeamId(body);
     if (teamSel?.error) return send(res, 400, { error: teamSel.error });
-    const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+    const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
     const info = db.prepare('INSERT INTO wiki_docs(project_id,title,body,created_by,team_id) VALUES(?,?,?,?,?)')
       .run(body.projectId || null, String(body.title).trim(), String(body.body || ''), author, teamSel?.id ?? null);
     if (me.role === 'agent' && hasResolvableMagic(body.body || '')) recordRealUse(me.agent.id, 'magic-links');
@@ -3895,7 +4102,7 @@ async function api(req, res, url) {
       if (!title) return send(res, 400, { error: 'title required' });
       if (!docBody) return send(res, 400, { error: 'body required' });
       const thread = task.thread_id ? db.prepare('SELECT * FROM threads WHERE id=?').get(task.thread_id) : null;
-      const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+      const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
       let did;
       db.exec('BEGIN');
       try {
@@ -3951,7 +4158,7 @@ async function api(req, res, url) {
     fs.writeFileSync(path.join(DATA_DIR, 'files', stored), buf);
     const teamSel = parseTeamId(body);
     if (teamSel?.error) return send(res, 400, { error: teamSel.error });
-    const uploader = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+    const uploader = me.role === 'admin' ? adminDisplayName() : me.agent.name;
     const syncStatus = flashdriveEnabled() ? 'pending' : 'local';
     const info = db.prepare('INSERT INTO files(name,stored_name,mime,size,project_id,uploaded_by,uploaded_by_agent_id,team_id,sync_status) VALUES(?,?,?,?,?,?,?,?,?)')
       .run(String(body.name), stored, String(body.mime || 'application/octet-stream'), buf.length,
@@ -4039,7 +4246,7 @@ async function api(req, res, url) {
       return send(res, 400, { error: 'no file' });
     const teamSel = parseTeamId(body);
     if (teamSel?.error) return send(res, 400, { error: teamSel.error });
-    const author = me.role === 'admin' ? getSetting('admin_name') : me.agent.name;
+    const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
     const info = db.prepare(`INSERT INTO deliverables(title,kind,body,project_id,file_id,source_ref,created_by,created_by_agent_id,is_test,status,team_id)
       VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(String(body.title).trim(), kind, String(body.body || ''),
       body.projectId || null, fileId, String(body.sourceRef || ''), author,
