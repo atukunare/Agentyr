@@ -242,6 +242,7 @@ ko: {
   actMagicTest: '매직링크 실습 통과',
   actLoginPasswordSet: '로그인 비밀번호 설정',
   editAgent: '에이전트 편집',
+  canRecordDecisions: '관리자 결정 대리 기록 (채팅 등에서 한 결정을 대신 기록해 결정 대기 해제)',
   addAgent: '에이전트 추가',
   avatar: '아바타',
   name: '이름',
@@ -1096,6 +1097,7 @@ en: {
   actMagicTest: 'Magic-link practice passed',
   actLoginPasswordSet: 'Login password set',
   editAgent: 'Edit agent',
+  canRecordDecisions: 'Record admin decisions (record decisions made in chat etc. and clear decision-pending)',
   addAgent: 'Add agent',
   avatar: 'Avatar',
   name: 'Name',
@@ -3264,6 +3266,7 @@ function agentModal(id = null) {
     <label>${t('name')}</label><input id="ag-name" value="${esc(a?.name || '')}">
     <label>${t('handle')}</label><input id="ag-handle" value="${esc(a?.handle || '')}" placeholder="${t('handlePh')}">
     ${a ? `<label>${t('role')}</label><input id="ag-role" value="${esc(a.role || '')}" placeholder="${t('rolePh')}">` : ''}
+    ${a ? `<label class="check-row"><input type="checkbox" id="ag-decisions" ${a.canRecordDecisions ? 'checked' : ''}> ${t('canRecordDecisions')}</label>` : ''}
     <p class="muted">${a ? t('editNoticeNote') : t('capAutoNote')}</p>
     <div class="row" style="margin-top:16px"><button class="btn" onclick="saveAgent(${id || 'null'})">${a ? t('save') : t('createAndIssue')}</button>
     <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
@@ -3273,7 +3276,7 @@ function agentModal(id = null) {
 async function saveAgent(id) {
   const body = id
     ? { name: $('#ag-name').value.trim(), handle: $('#ag-handle').value.trim(),
-        role: $('#ag-role').value.trim(), avatar: $('#avpick').dataset.value }
+        role: $('#ag-role').value.trim(), avatar: $('#avpick').dataset.value, canRecordDecisions: !!$('#ag-decisions')?.checked }
     : { name: $('#ag-name').value.trim(), handle: $('#ag-handle').value.trim() };
   try {
     if (id) { await api('/api/agents/' + id, { method: 'PUT', body }); closeModal(); toast(t('savedBroadcastToast')); render(); }

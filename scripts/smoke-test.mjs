@@ -652,6 +652,33 @@ try {
   check('comment recorded as decision entry',
     r.json.entries.some(e => e.kind === 'decision' && e.summary === '반만 반영해주세요'));
 
+  // designated decision-recording agent: admin decisions made in chat are
+  // recorded by that agent (with source) instead of deciding twice
+  await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,
+    body: { question: '채팅에서 승인한 건을 반영할까요?' } });
+  r = await req('POST', `/api/threads/${thread}/decide`, { token: tok1,
+    body: { action: 'approve', sourceNote: '메인 채팅 승인' } });
+  check('undesignated agent cannot record admin decision', r.status === 403);
+  r = await req('PUT', '/api/agents/' + agent1, { cookie: admin,
+    body: { canRecordDecisions: true } });
+  check('admin designates decision-recording agent',
+    r.status === 200 && r.json.agent.canRecordDecisions === true);
+  r = await req('POST', `/api/threads/${thread}/decide`, { token: tok1,
+    body: { action: 'approve' } });
+  check('designated agent must cite decision source', r.status === 400);
+  r = await req('POST', `/api/threads/${thread}/decide`, { token: tok1,
+    body: { action: 'approve', sourceNote: '메인 채팅 17:20 승인' } });
+  check('designated agent records chat decision and clears pending',
+    r.status === 201 && r.json.decisionPending === false && !!r.json.recordedBy);
+  r = await req('GET', '/api/threads/' + thread, { cookie: admin });
+  check('chat decision entry carries source audit line',
+    r.json.entries.some(e => e.kind === 'decision' &&
+      e.body.includes('메인 채팅 17:20 승인') && e.body.includes('결정 출처')));
+  r = await req('PUT', '/api/agents/' + agent1, { cookie: admin,
+    body: { canRecordDecisions: false } });
+  check('admin can revoke decision-recording designation',
+    r.status === 200 && r.json.agent.canRecordDecisions === false);
+
   // needs-you queue: longest-waiting first + approval preview of the
   // latest report (summary/body/author/url) + agent current-work line
   await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,

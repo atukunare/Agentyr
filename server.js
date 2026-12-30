@@ -272,6 +272,10 @@ db.exec(`UPDATE threads SET created_by_agent_id=
     AND (SELECT COUNT(*) FROM agents a WHERE a.name=threads.created_by)=1`);
 // Shared doc: per-agent last-seen version drives the /api/check change notice.
 addColumn('agents', 'shared_doc_seen_version', 'INTEGER DEFAULT 0');
+// Admin may designate a trusted agent (e.g. the main assistant the admin
+// talks to in chat) to record admin decisions made outside Agentyr, so
+// the admin does not decide twice. Default off for every agent.
+addColumn('agents', 'can_record_decisions', 'INTEGER DEFAULT 0');
 for (const table of ['projects', 'threads', 'entries', 'notices', 'meetings', 'wiki_docs', 'deliverables', 'files'])
   addColumn(table, 'demo_key', 'TEXT');
 // Multi-assignee threads: thread_assignees is the source of truth; the old
@@ -1544,7 +1548,7 @@ function agentView(a) {
     tokenRotationRecommended: !!a.token_legacy && !!a.token_hash,
     pairing: pendingPairing(a.id),
     broken: isBroken(a), createdAt: a.created_at,
-    skillsRequired: !!a.skills_required,
+    skillsRequired: !!a.skills_required, canRecordDecisions: !!a.can_record_decisions,
     selfCheck, selfCheckAt: a.self_check_at || null,
     selfCheckRequired: !!a.self_check_required,
     selfCheckRequested: a.status === 'active' && !a.self_check_at,
@@ -2806,6 +2810,12 @@ async function api(req, res, url) {
           changes.push({ field: label, old: String(a[k] ?? ''), new: String(body[k]).trim(), key: k });
         }
       }
+      if (body.canRecordDecisions !== undefined &&
+          !!body.canRecordDecisions !== !!a.can_record_decisions)
+        changes.push({ field: '결정 대리 기록 권한 (can record admin decisions)',
+          old: a.can_record_decisions ? '켜짐 (on)' : '꺼짐 (off)',
+          new: body.canRecordDecisions ? '켜짐 (on)' : '꺼짐 (off)',
+          key: 'can_record_decisions', value: body.canRecordDecisions ? 1 : 0 });
       // Capabilities are measured from evidence; admin edits cannot set them.
       for (const c of changes) {
         db.prepare(`UPDATE agents SET ${c.key}=? WHERE id=?`).run(c.value ?? c.new, id);
@@ -3539,7 +3549,16 @@ async function api(req, res, url) {
       // One-click admin decision on a decision-pending thread:
       // approve / hold / reject / comment. Approve, reject, and comment
       // clear the flag; hold records the decision but keeps it pending.
-      if (!needAdmin()) return;
+      // An agent the admin designated (can_record_decisions) may record a
+      // decision the admin already made outside Agentyr (e.g. in chat),
+      // so the admin never decides twice; it must cite the source.
+      if (!me) { send(res, 401, { error: 'login required' }); return; }
+      const viaAgent = me.role === 'agent' && !!me.agent.can_record_decisions;
+      if (me.role !== 'admin' && !viaAgent)
+        return send(res, 403, { error: 'admin or designated decision-recording agent only' });
+      const sourceNote = String(body.sourceNote ?? body.source ?? '').trim().slice(0, 500);
+      if (viaAgent && !sourceNote)
+        return send(res, 400, { error: 'sourceNote is required: cite where the admin made this decision (e.g. main chat, time, wording)' });
       const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
       if (!t) return send(res, 404, { error: 'no thread' });
       const action = String(body.action || '').trim();
@@ -3562,14 +3581,16 @@ async function api(req, res, url) {
         ? comment.split('\n')[0].slice(0, 200)
         : `${labels[action]}${question ? ': ' + question : ''}`).slice(0, 300);
       const entryBody = [question ? `결정 질문 · Decision question: ${question}` : '',
+        viaAgent ? `결정 출처 · Decision source: ${sourceNote}\n기록자 · Recorded by: [[@${me.agent.handle}]] (관리자 지정 결정 대리 기록 · designated decision recorder)` : '',
         guides[action], comment && action !== 'comment' ? comment : '',
         action === 'comment' ? comment : ''].filter(Boolean).join('\n\n');
-      const author = adminDisplayName();
+      const author = viaAgent ? me.agent.name : adminDisplayName();
       let eid;
       db.exec('BEGIN');
       try {
-        const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,NULL,?,1)')
-          .run(tid, 'decision', summary, entryBody, author, me.admin?.id ?? null);
+        const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,1)')
+          .run(tid, 'decision', summary, entryBody, author,
+            viaAgent ? me.agent.id : null, me.admin?.id ?? null);
         eid = Number(info.lastInsertRowid);
         if (action === 'hold')
           db.prepare("UPDATE threads SET decision_pending=1, decision_held=1, updated_at=datetime('now') WHERE id=?").run(tid);
@@ -3579,9 +3600,10 @@ async function api(req, res, url) {
             decision_requested_at=NULL, updated_at=datetime('now') WHERE id=?`).run(tid);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
-      notifyMentions({ threadId: tid, authorName: author, summary, text: `${summary}\n${entryBody}` });
+      notifyMentions({ threadId: tid, authorName: author, authorAgentId: viaAgent ? me.agent.id : null, summary, text: `${summary}\n${entryBody}` });
       const notified = notifyDecisionOutcome(t, action, { question, comment, entryId: eid });
-      return send(res, 201, { ok: true, id: eid, action, ...entryLinkFields(tid, eid),
+      return send(res, 201, { ok: true, id: eid, action, recordedBy: viaAgent ? '@' + me.agent.handle : 'admin',
+        ...entryLinkFields(tid, eid),
         decisionPending: action === 'hold', decisionHeld: action === 'hold', notified });
     }
     if (threadMatch[2] === '/entries' && method === 'POST') {
