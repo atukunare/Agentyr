@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { initBridge } from './bridge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
@@ -726,22 +727,26 @@ else if (getSetting('admin_avatar') === 'mascot' && getSetting('admin_profile_se
 // them stays empty until the admin builds teams by hand); the flag keeps
 // a deliberate delete-all from re-seeding on restart.
 const TEAM_SEED = [
-  { name: '리서치', approval: '승인 없음', leader: 'muse', slots: [
-    ['후보 발굴', 'fo'], ['자료 수집', 'keyring'],
-    ['트렌드 스캔', 'cue'], ['경쟁·시장 모니터링', 'instinct'],
-    ['취합·검증', 'muse']] },
-  { name: '영업', approval: '가격과 제안 조건', leader: 'Dot', slots: [
-    ['대상 목록 만들기', 'pally'], ['연락처 확인·제안 초안', 'kydanet'],
-    ['발송과 답장 추적', 'Dot']] },
-  { name: '콘텐츠', approval: '게시되는 것', leader: 'pickle', slots: [
-    ['소재·초안 작성', 'vooy'], ['채널별 변환', 'momo'],
-    ['이미지·영상 제작', 'pickle']] },
+  { name: '수집', approval: '승인 없음', leader: 'muse', slots: [
+    ['후보 발굴', ['fo']], ['자료 수집', ['keyring']],
+    ['트렌드 스캔', ['cue']]] },
+  { name: '분석·검증', approval: '승인 없음', leader: 'muse', slots: [
+    ['경쟁·시장 모니터링', ['instinct']], ['취합·검증', ['muse']]] },
+  { name: '영업 준비', approval: '가격과 제안 조건', leader: 'Dot', slots: [
+    ['대상 목록 만들기', ['pally', 'eazo']],
+    ['연락처 확인·제안 초안', ['kydanet', 'eazo']]] },
+  { name: '영업 실행', approval: '가격과 제안 조건', leader: 'Dot', slots: [
+    ['발송과 답장 추적', ['Dot']]] },
+  { name: '콘텐츠 글', approval: '게시되는 것', leader: 'pickle', slots: [
+    ['소재·초안 작성', ['vooy']], ['채널별 변환', ['momo']]] },
+  { name: '콘텐츠 제작', approval: '게시되는 것', leader: 'pickle', slots: [
+    ['이미지·영상 제작', ['pickle', 'Dot']]] },
 ];
 function seedTeams() {
   if (getSetting('teams_seeded') === '1') return;
   const byHandle = new Map(db.prepare('SELECT id, handle FROM agents').all()
     .map(a => [a.handle.toLowerCase(), a.id]));
-  const anyKnown = TEAM_SEED.some(t => t.slots.some(([, h]) => byHandle.has(h.toLowerCase())));
+  const anyKnown = TEAM_SEED.some(t => t.slots.some(([, hs]) => hs.some(h => byHandle.has(h.toLowerCase()))));
   if (!anyKnown) return; // retry on a later boot once agents exist
   if (db.prepare('SELECT COUNT(*) n FROM teams').get().n === 0) {
     db.exec('BEGIN');
@@ -749,12 +754,13 @@ function seedTeams() {
       TEAM_SEED.forEach((t, ti) => {
         const tid = Number(db.prepare('INSERT INTO teams(name,approval,sort_order,leader_agent_id) VALUES(?,?,?,?)')
           .run(t.name, t.approval, ti + 1, byHandle.get(t.leader.toLowerCase()) ?? null).lastInsertRowid);
-        t.slots.forEach(([title, handle], si) => {
-          const ownerId = byHandle.get(handle.toLowerCase()) ?? null;
+        t.slots.forEach(([title, handles], si) => {
+          const ownerIds = handles.map(h => byHandle.get(h.toLowerCase())).filter(Boolean);
           const slotId = Number(db.prepare('INSERT INTO team_slots(team_id,title,agent_id,sort_order) VALUES(?,?,?,?)')
-            .run(tid, title, ownerId, si + 1).lastInsertRowid);
-          if (ownerId) db.prepare('INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,0)')
-            .run(slotId, ownerId);
+            .run(tid, title, ownerIds[0] ?? null, si + 1).lastInsertRowid);
+          ownerIds.forEach((ownerId, oi) => db.prepare(
+            'INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,?)')
+            .run(slotId, ownerId, oi));
         });
       });
       db.exec('COMMIT');
@@ -1452,6 +1458,23 @@ function checkCadence(a, selfCheck) {
 // slot.agents lists every owner in assignment order; slot.agent keeps the
 // first owner for backward compatibility. memberCount counts distinct
 // assigned agents (leader included, nobody double-counted).
+// Chief (총괄): one agent above the team leaders. The admin instructs the
+// chief, the chief splits work between team leaders and aggregates their
+// reports. Stored as a setting so a fresh install simply has no chief
+// until the admin designates one; the admin can change or clear it.
+function chiefAgentId() {
+  const id = Number(getSetting('chief_agent_id'));
+  if (!Number.isInteger(id) || id <= 0) return null;
+  return db.prepare('SELECT id FROM agents WHERE id=?').get(id) ? id : null;
+}
+function chiefView() {
+  const id = chiefAgentId();
+  if (!id) return null;
+  const a = db.prepare('SELECT id,name,handle,avatar,status,last_checked_at FROM agents WHERE id=?').get(id);
+  return { id: a.id, name: a.name, handle: a.handle, avatar: a.avatar, status: a.status,
+    lastCheckedAt: a.last_checked_at, ...linkFields(agentPath(a.id)) };
+}
+function isChief(agentId) { return !!agentId && chiefAgentId() === agentId; }
 function slotAgentView(r) {
   return { id: r.agent_id, name: r.agent_name, handle: r.agent_handle,
     avatar: r.agent_avatar, status: r.agent_status,
@@ -1596,6 +1619,7 @@ function agentView(a) {
   const capState = capabilityState(a, caps);
   const selfCheck = parseSelfCheck(a);
   return { id: a.id, name: a.name, handle: a.handle, role: a.role, avatar: a.avatar,
+    isChief: isChief(a.id),
     capabilities: caps, declaredCapabilities: caps,
     verifiedCapabilities: capState.verifiedCaps,
     declaredOnlyCapabilities: capState.declaredCapsOnly,
@@ -2515,6 +2539,10 @@ function readBody(req) {
 }
 const cookie = (name, val, maxAge = 1209600) => `${name}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
 
+// Bridge agents (model-API agents run by this server; see bridge.js).
+const bridge = initBridge({ db, nowIso, recordCheck, recordEvidence,
+  requestDecision, notifyMentions });
+
 // ---------- API ----------
 async function api(req, res, url) {
   const p = url.pathname, method = req.method;
@@ -2564,6 +2592,13 @@ async function api(req, res, url) {
     }
     return true;
   };
+
+  // Bridge agents admin API (settings card; key stays server-side).
+  if (p.startsWith('/api/admin/bridges')) {
+    await bridge.handleApi({ p, method, body,
+      send: (code, obj) => send(res, code, obj), needAdmin });
+    return;
+  }
 
   if (p === '/api/version' && method === 'GET') {
     return sendRaw(res, 200, { assetVersion: currentAssetVer() }, { 'Cache-Control': 'no-store' });
@@ -3093,6 +3128,7 @@ async function api(req, res, url) {
            ORDER BY sort_order, agent_id LIMIT 1)
           WHERE agent_id=?`).run(id);
         db.prepare('UPDATE teams SET leader_agent_id=NULL WHERE leader_agent_id=?').run(id);
+        if (Number(getSetting('chief_agent_id')) === id) setSetting('chief_agent_id', '');
         db.prepare(`UPDATE threads SET assignee_agent_id=
           (SELECT agent_id FROM thread_assignees WHERE thread_id=threads.id ORDER BY assigned_at, agent_id LIMIT 1)
           WHERE assignee_agent_id=?`).run(id);
@@ -3247,7 +3283,9 @@ async function api(req, res, url) {
         leaderName: x.leader_name || null, ...linkFields(teamPath(x.team_id)) }));
     const hasNewWork = notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
       meetingMessages.length > 0 || wikiTasks.length > 0 || !!sharedDoc;
+    const chief = chiefView();
     return send(res, 200, { hasNewWork, agent: agentView(me.agent),
+      chief: { isChief: isChief(aid), chief, chiefHandle: chief?.handle || null },
       flashdrive: { enabled: flashdriveEnabled() },
       pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots },
       counts: { notices: notices.length, threads: threads.length, meetings: meetings.length,
@@ -3300,7 +3338,19 @@ async function api(req, res, url) {
   // admin edits, agents read) ---
   if (p === '/api/teams' && method === 'GET') {
     if (!needAny(true)) return;
-    return send(res, 200, { teams: teamsView() });
+    return send(res, 200, { teams: teamsView(), chief: chiefView() });
+  }
+  if (p === '/api/teams/chief' && method === 'PUT') {
+    if (!needAdmin()) return;
+    const raw = body.agentId !== undefined ? body.agentId : body.chiefAgentId;
+    if (raw === null || raw === '' || raw === undefined) {
+      setSetting('chief_agent_id', '');
+      return send(res, 200, { ok: true, chief: null });
+    }
+    const a = db.prepare('SELECT id FROM agents WHERE id=?').get(Number(raw));
+    if (!a) return send(res, 400, { error: 'no such agent' });
+    setSetting('chief_agent_id', String(a.id));
+    return send(res, 200, { ok: true, chief: chiefView() });
   }
   if (p === '/api/teams' && method === 'POST') {
     if (!needAdmin()) return;
@@ -3724,7 +3774,13 @@ async function api(req, res, url) {
       // work by slot); title/project edits stay admin-only.
       const isTeamLeader = me.role === 'agent' && t.team_id &&
         db.prepare('SELECT 1 FROM teams WHERE id=? AND leader_agent_id=?').get(t.team_id, me.agent.id);
-      const leaderAssigneeEdit = isTeamLeader && body.title === undefined && body.projectId === undefined;
+      // The chief (총괄) reassigns work the admin gave them: team tag +
+      // assignees, like a team leader but across every team. Title and
+      // project edits stay admin-only.
+      const chiefEdit = me.role === 'agent' && isChief(me.agent.id) &&
+        body.title === undefined && body.projectId === undefined;
+      const leaderAssigneeEdit = (isTeamLeader || chiefEdit) &&
+        body.title === undefined && body.projectId === undefined;
       if (wantsEdit && me.role !== 'admin' && !leaderAssigneeEdit)
         return send(res, 403, { error: 'thread edit is admin only' });
       if (body.status !== undefined && !['active', 'done', 'archived'].includes(body.status))
@@ -3733,7 +3789,7 @@ async function api(req, res, url) {
         return send(res, 400, { error: 'lane must be waiting|in_progress|done (decision is automatic)' });
       // Agents may move their own threads on the board (assignee, creator,
       // or their team leader); other agents' threads stay untouched.
-      if (body.lane !== undefined && me.role === 'agent' && !isTeamLeader &&
+      if (body.lane !== undefined && me.role === 'agent' && !isTeamLeader && !isChief(me.agent.id) &&
           t.created_by_agent_id !== me.agent.id &&
           !db.prepare('SELECT 1 FROM thread_assignees WHERE thread_id=? AND agent_id=?').get(tid, me.agent.id))
         return send(res, 403, { error: 'only assignees, the creator, or the team leader can move this thread' });
@@ -4963,7 +5019,7 @@ async function api(req, res, url) {
         done: db.prepare("SELECT COUNT(*) n FROM wiki_docs WHERE status='done'").get().n,
       };
     }
-    return send(res, 200, { agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), upcomingMeetings, wikiCounts, teamSummaries,
+    return send(res, 200, { agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), upcomingMeetings, wikiCounts, teamSummaries, chief: chiefView(),
       counts: { agents: agents.length, broken: agents.filter(a => a.broken).length,
         pendingAgents: agents.filter(a => a.status === 'pending').length,
         decisionPending: db.prepare("SELECT COUNT(*) n FROM threads WHERE decision_pending=1 AND status!='archived'").get().n,
@@ -5251,4 +5307,5 @@ const server = http.createServer(async (req, res) => {
 });
 server.listen(PORT, () => console.log(`[agentyr] http://localhost:${PORT}  data=${DATA_DIR}`));
 setInterval(() => flashdriveSyncOnce(), 30000).unref();
+bridge.start();
 setTimeout(() => flashdriveSyncOnce(), 5000).unref();

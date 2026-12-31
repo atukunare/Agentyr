@@ -41,10 +41,40 @@ const fdMock = http.createServer((req, res) => {
     : { error: { code: 'invalid_credentials', message: 'bad key' } }));
 });
 await new Promise(r => fdMock.listen(18990, '127.0.0.1', r));
+// Mock model APIs for the bridge checks (Gemini generateContent +
+// OpenAI-compatible chat/completions). Counts calls so tests can prove
+// "no new work = no model call".
+let bridgeModelCalls = 0;
+const bridgeMock = http.createServer((req, res) => {
+  let raw = '';
+  req.on('data', c => { raw += c; });
+  req.on('end', () => {
+    bridgeModelCalls++;
+    const decide = raw.includes('DECIDE_ME');
+    const report = JSON.stringify({ summary: decide ? '결정 필요 보고' : '브리지 보고 완료',
+      body: decide ? '외부 발송이 필요해 결정이 필요합니다.' : '조사 결과를 정리했습니다.',
+      needsDecision: decide,
+      decisionQuestion: decide ? '외부로 발송할까요?' : '',
+      decisionScope: decide ? '승인하면 1건 발송' : '' });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url.includes(':generateContent')) {
+      const okKey = req.headers['x-goog-api-key'] === 'gemini-test-key-7777';
+      if (!okKey) { res.writeHead(401); return res.end(JSON.stringify({ error: { message: 'bad key' } })); }
+      return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: report }] } }] }));
+    }
+    if (req.url.endsWith('/chat/completions')) {
+      const okKey = req.headers.authorization === 'Bearer openai-test-key-8888';
+      if (!okKey) { res.writeHead(401); return res.end(JSON.stringify({ error: { message: 'bad key' } })); }
+      return res.end(JSON.stringify({ choices: [{ message: { content: report } }] }));
+    }
+    res.writeHead(404); res.end('{}');
+  });
+});
+await new Promise(r => bridgeMock.listen(18991, '127.0.0.1', r));
 const server = spawn('node', ['server.js'], { cwd: root, env: { ...process.env,
   PORT: String(PORT), DATA_DIR: dataDir, ADMIN_PASSWORD: 'test-password',
   FLASHDRIVE_API_BASE: 'http://127.0.0.1:18990', FLASHDRIVE_SYNC_ALLOW_UNMOUNTED: '1',
-  FLASHDRIVE_IMPORT_MIN_AGE_MS: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  FLASHDRIVE_IMPORT_MIN_AGE_MS: '0', BRIDGE_TICK_MS: '3600000', BRIDGE_FIRST_TICK_MS: '3600000' }, stdio: ['ignore', 'pipe', 'pipe'] });
 server.stderr.on('data', d => process.stderr.write('[server] ' + d));
 try {
   for (let i = 0; i < 50; i++) {
@@ -1724,7 +1754,8 @@ try {
   // teams: departments + single-job slots (admin edits, agents read)
   r = await req('GET', '/api/teams', { cookie: admin });
   check('teams start empty on fresh DB (seed handles absent at boot)',
-    r.status === 200 && Array.isArray(r.json.teams) && r.json.teams.length === 0);
+    r.status === 200 && Array.isArray(r.json.teams) && r.json.teams.length === 0 &&
+    r.json.chief === null);
   r = await req('POST', '/api/teams', { token: tok1, body: { name: '리서치' } });
   check('agent cannot create team', r.status === 401);
   r = await req('POST', '/api/teams', { cookie: admin, body: { name: '리서치', approval: '승인 없음' } });
@@ -1758,6 +1789,48 @@ try {
     r.json.team.leader.handle === 'pickle' && r.json.team.memberCount === 1, JSON.stringify(r.json));
   r = await req('PUT', '/api/teams/' + teamId, { cookie: admin, body: { leaderAgentId: 99999 } });
   check('team leader unknown agent rejected', r.status === 400);
+  // chief (총괄): one agent above the leaders, admin-designated
+  r = await req('PUT', '/api/teams/chief', { token: tok1, body: { agentId: agent2 } });
+  check('agent cannot set chief', r.status === 401);
+  r = await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: 99999 } });
+  check('chief unknown agent rejected', r.status === 400);
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('check chief empty before designation',
+    r.json.chief.isChief === false && r.json.chief.chief === null && r.json.chief.chiefHandle === null);
+  r = await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: agent2 } });
+  check('admin sets chief', r.status === 200 && r.json.chief.handle === 'dot' &&
+    r.json.chief.path === '/#/agents/' + agent2, JSON.stringify(r.json));
+  r = await req('GET', '/api/teams', { token: tok1 });
+  check('teams list carries chief', r.json.chief.handle === 'dot' && r.json.chief.name);
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('chief sees isChief + chiefHandle in check',
+    r.json.chief.isChief === true && r.json.chief.chiefHandle === 'dot' &&
+    r.json.agent.isChief === true);
+  r = await req('GET', '/api/check', { token: tok1 });
+  check('non-chief sees chiefHandle, isChief false',
+    r.json.chief.isChief === false && r.json.chief.chiefHandle === 'dot' &&
+    r.json.agent.isChief === false);
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('dashboard carries chief', r.json.chief.handle === 'dot');
+  // admin instructs the chief only; chief reassigns to team + leader
+  r = await req('POST', '/api/threads', { cookie: admin,
+    body: { projectId: proj, title: '총괄 지시', assigneeAgentIds: [agent2] } });
+  const chiefThreadId = r.json.id;
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('chief-assigned thread appears in chief check',
+    r.json.pending.assignedThreads.some(x => x.id === chiefThreadId));
+  r = await req('PUT', '/api/threads/' + chiefThreadId,
+    { token: tok2, body: { teamId, assigneeAgentIds: [pickleId] } });
+  check('chief reassigns thread to team + leader', r.status === 200 &&
+    r.json.thread.teamId === teamId &&
+    r.json.thread.assignees.map(a => a.handle).join(',') === 'pickle', JSON.stringify(r.json));
+  r = await req('PUT', '/api/threads/' + chiefThreadId,
+    { token: tok2, body: { title: '총괄이 바꾼 제목' } });
+  check('chief cannot edit thread title (admin only)', r.status === 403);
+  r = await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: null } });
+  check('admin clears chief', r.status === 200 && r.json.chief === null);
+  r = await req('GET', '/api/teams', { cookie: admin });
+  check('chief null after clear', r.json.chief === null);
   r = await req('GET', '/api/check', { token: tok1 });
   check('check carries my team slots with leader info', r.status === 200 &&
     r.json.pending.teamSlots.some(x => x.title === '후보 수집' && x.teamName === '리서치' &&
@@ -2684,6 +2757,93 @@ try {
   r = await req('POST', '/api/ackCheck', { cookie: admin, headers: { 'x-agentyr-mode': 'agent' } });
   check('preview cannot ackCheck', r.status === 403);
 
+
+  // --- bridge agents: server-run model agents (mock model API) ---
+  r = await req('GET', '/api/admin/bridges');
+  check('bridge list requires admin login', r.status === 401);
+  r = await req('GET', '/api/admin/bridges', { cookie: admin });
+  check('fresh install has no bridge agents', r.status === 200 && r.json.bridges.length === 0,
+    JSON.stringify(r.json));
+  r = await req('POST', '/api/admin/bridges', { cookie: admin, body: {
+    name: 'Gemini', handle: 'gemini', role: '자료 조사', provider: 'gemini',
+    baseUrl: 'http://127.0.0.1:18991/v1beta', model: 'gemini-test',
+    apiKey: 'gemini-test-key-7777', intervalMinutes: 360, dailyCap: 8,
+    rolePrompt: '자료를 조사해 보고한다.' } });
+  const bridgeId = r.json.bridge?.agentId;
+  check('bridge agent created, key masked and never returned raw',
+    r.status === 201 && !!bridgeId && r.json.bridge.hasApiKey === true &&
+    r.json.bridge.apiKeyMasked === '••••7777' &&
+    !JSON.stringify(r.json).includes('gemini-test-key') &&
+    r.json.bridge.intervalMinutes === 360 && r.json.bridge.dailyCap === 8,
+    JSON.stringify(r.json));
+  r = await req('GET', '/api/agents', { cookie: admin });
+  check('bridge agent is an active agent in the roster',
+    r.json.agents.some(a => a.id === bridgeId && a.handle === 'gemini' && a.status === 'active'));
+  const callsBefore = bridgeModelCalls;
+  r = await req('POST', `/api/admin/bridges/${bridgeId}/run`, { cookie: admin });
+  check('bridge check with no new work makes no model call',
+    r.status === 200 && r.json.status === 'no_work' && r.json.called === false &&
+    bridgeModelCalls === callsBefore, JSON.stringify(r.json));
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: proj,
+    title: '브리지 조사', body: '이 주제를 조사해 보고해줘', assigneeAgentId: bridgeId } });
+  const bridgeThread = r.json.id;
+  r = await req('POST', `/api/admin/bridges/${bridgeId}/run`, { cookie: admin });
+  check('bridge calls model once for new assigned work and posts a report',
+    r.status === 200 && r.json.status === 'reported' && r.json.called === true &&
+    bridgeModelCalls === callsBefore + 1 && r.json.entryIds.length === 1,
+    JSON.stringify(r.json));
+  r = await req('GET', `/api/threads/${bridgeThread}`, { cookie: admin });
+  check('bridge report record is in the thread under the bridge agent',
+    (r.json.entries || []).some(e => e.author_agent_id === bridgeId && e.kind === 'report' &&
+      e.summary.includes('브리지 보고')), JSON.stringify(r.json).slice(0, 400));
+  r = await req('POST', `/api/admin/bridges/${bridgeId}/run`, { cookie: admin });
+  check('bridge second check with nothing new calls nothing',
+    r.json.status === 'no_work' && bridgeModelCalls === callsBefore + 1, JSON.stringify(r.json));
+  r = await req('POST', `/api/threads/${bridgeThread}/entries`, { cookie: admin,
+    body: { kind: 'instruction', summary: '발송 건', body: 'DECIDE_ME 외부로 보내야 하는 건' } });
+  r = await req('POST', `/api/admin/bridges/${bridgeId}/run`, { cookie: admin });
+  check('bridge work needing approval comes back as decision-pending',
+    r.json.status === 'decision' && bridgeModelCalls === callsBefore + 2, JSON.stringify(r.json));
+  r = await req('GET', `/api/threads/${bridgeThread}`, { cookie: admin });
+  check('decision-pending flag set by bridge with question and scope',
+    !!(r.json.thread?.decision_pending || r.json.decisionPending) &&
+    JSON.stringify(r.json).includes('외부로 발송할까요?'), JSON.stringify(r.json).slice(0, 400));
+  // daily cap: 2 calls used today, cap 2 -> next work makes no call
+  await req('PUT', `/api/admin/bridges/${bridgeId}`, { cookie: admin, body: { dailyCap: 2 } });
+  await req('POST', `/api/threads/${bridgeThread}/entries`, { cookie: admin,
+    body: { kind: 'instruction', summary: '추가 지시', body: '하나 더 조사해줘' } });
+  r = await req('POST', `/api/admin/bridges/${bridgeId}/run`, { cookie: admin });
+  check('bridge daily cap stops further model calls',
+    r.json.status === 'daily_cap' && r.json.called === false &&
+    bridgeModelCalls === callsBefore + 2, JSON.stringify(r.json));
+  // OpenAI-compatible provider + connection test
+  r = await req('POST', '/api/admin/bridges', { cookie: admin, body: {
+    name: 'Grok Bridge', handle: 'grok-bridge', provider: 'openai',
+    baseUrl: 'http://127.0.0.1:18991/v1', model: 'grok-test',
+    apiKey: 'openai-test-key-8888' } });
+  const bridge2Id = r.json.bridge?.agentId;
+  check('openai-compatible bridge created with 6h default interval',
+    r.status === 201 && r.json.bridge.intervalMinutes === 360, JSON.stringify(r.json));
+  r = await req('POST', `/api/admin/bridges/${bridge2Id}/test`, { cookie: admin });
+  check('bridge connection test succeeds against model API',
+    r.status === 200 && r.json.ok === true && r.json.status === 'connected', JSON.stringify(r.json));
+  // no key yet: work waits, nothing is called or acked away
+  r = await req('POST', '/api/admin/bridges', { cookie: admin, body: {
+    name: 'No Key', handle: 'nokey-bridge', provider: 'gemini' } });
+  const bridge3Id = r.json.bridge?.agentId;
+  await req('POST', '/api/notices', { cookie: admin,
+    body: { title: '브리지 공지', body: '확인해줘', targetAgentId: bridge3Id } });
+  r = await req('POST', `/api/admin/bridges/${bridge3Id}/run`, { cookie: admin });
+  check('bridge without API key reports no_key and calls nothing',
+    r.json.status === 'no_key' && r.json.called === false, JSON.stringify(r.json));
+  r = await req('DELETE', `/api/admin/bridges/${bridge3Id}`, { cookie: admin });
+  check('bridge delete removes config', r.status === 200 && r.json.ok === true);
+  r = await req('GET', '/api/admin/bridges', { cookie: admin });
+  check('bridge list shows remaining bridges with call counts',
+    r.json.bridges.length === 2 &&
+    r.json.bridges.find(b => b.agentId === bridgeId)?.callsToday === 2,
+    JSON.stringify(r.json).slice(0, 400));
+
   // --- settings language: demo data localizes, user data does not ---
   const startInstance = async (port, dataDir) => {
     const proc = spawn(process.execPath, [path.join(root, 'server.js')], {
@@ -2909,6 +3069,7 @@ try {
 } finally {
   server.kill();
   fdMock.close();
+  bridgeMock.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }
 console.log(`\n${pass} passed, ${fail} failed`);
