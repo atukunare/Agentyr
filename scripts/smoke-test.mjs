@@ -681,6 +681,111 @@ try {
   check('comment recorded as decision entry',
     r.json.entries.some(e => e.kind === 'decision' && e.summary === '반만 반영해주세요'));
 
+  // decision unification: one decisions row (pending|decided|cancelled),
+  // approval scope line, decision id stamped into records/notices
+  r = await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,
+    body: { question: '등재와 메일 발송을 진행할까요?', scope: '등재와 메일 발송까지만, 가격 제안 제외' } });
+  const decisionId1 = r.json.decisionId;
+  check('flag-decision returns decisionId + approval scope',
+    r.status === 200 && Number.isInteger(decisionId1) &&
+    r.json.decisionScope === '등재와 메일 발송까지만, 가격 제안 제외' &&
+    r.json.decision.status === 'pending' && r.json.decision.scope === r.json.decisionScope,
+    JSON.stringify(r.json));
+  r = await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,
+    body: { question: '등재만 먼저 진행할까요?', scope: '등재까지만' } });
+  check('re-flag updates the same pending decision (no duplicate card)',
+    r.json.decisionId === decisionId1 && r.json.decisionQuestion === '등재만 먼저 진행할까요?' &&
+    r.json.decisionScope === '등재까지만');
+  r = await req('GET', `/api/threads/${thread}/decisions`, { token: tok1 });
+  check('thread decisions: one pending, history kept',
+    r.json.pendingDecision?.id === decisionId1 &&
+    r.json.decisions.filter(d => d.status === 'pending').length === 1 &&
+    r.json.decisions.some(d => d.status === 'decided' && d.outcome === 'comment') &&
+    r.json.decisionScope === '등재까지만', JSON.stringify(r.json).slice(0, 400));
+  r = await req('GET', '/api/decisions?status=pending', { cookie: admin });
+  check('decision inbox lists pending with scope, oldest first',
+    r.json.decisions.some(d => d.id === decisionId1 && d.scope === '등재까지만' &&
+      d.threadId === thread && !!d.threadTitle) &&
+    r.json.decisions.every((d, i, a) => i === 0 ||
+      String(a[i - 1].requestedAt) <= String(d.requestedAt)));
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('dashboard decision card carries decisionId + decisionScope',
+    r.json.decisionThreads.some(t => t.id === thread &&
+      t.decisionId === decisionId1 && t.decisionScope === '등재까지만'));
+  r = await req('GET', '/api/board', { cookie: admin });
+  check('board decision lane carries decisionId + decisionScope',
+    r.json.lanes.find(l => l.key === 'decision').threads.some(t => t.id === thread &&
+      t.decisionId === decisionId1 && t.decisionScope === '등재까지만'));
+  r = await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'hold' } });
+  check('hold keeps same decision pending + held',
+    r.json.decisionId === decisionId1 && r.json.decisionPending === true &&
+    r.json.decision.status === 'pending' && r.json.decision.held === true);
+  r = await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'approve' } });
+  const approveEntryId = r.json.id;
+  check('approve closes decision as decided with outcome + entry link',
+    r.json.decisionId === decisionId1 && r.json.decision.status === 'decided' &&
+    r.json.decision.outcome === 'approve' && r.json.decision.decisionEntryId === approveEntryId &&
+    !!r.json.decision.decidedAt && !!r.json.decision.decidedBy);
+  r = await req('GET', '/api/threads/' + thread, { cookie: admin });
+  check('decision record stamped with decision ID + approval scope; mirror cleared',
+    r.json.thread.decision_pending === 0 && !r.json.thread.decisionId &&
+    !r.json.thread.decisionScope &&
+    r.json.entries.some(e => e.id === approveEntryId &&
+      e.body.includes(`결정 ID · Decision ID: ${decisionId1}`) &&
+      e.body.includes('승인 범위 · Approval scope: 등재까지만')) &&
+    r.json.decisions.some(d => d.id === decisionId1 && d.status === 'decided'),
+    JSON.stringify(r.json.thread).slice(0, 300));
+  r = await req('GET', '/api/notices', { token: tok1 });
+  check('approve notice carries decision ID + approval scope',
+    r.json.notices.some(n => n.kind === 'decision' &&
+      n.body.includes(`결정 ID (decision ID): ${decisionId1}`) &&
+      n.body.includes('승인 범위 (approval scope): 등재까지만')));
+  // report-attached scope, then cancel: other agent cannot, requester can
+  r = await req('POST', `/api/threads/${thread}/entries`, { token: tok1, body: {
+    kind: 'report', summary: '취소 테스트 보고', body: '상세',
+    decisionQuestion: '이것도 진행할까요?', decisionScope: '보고서 제출까지만' } });
+  const decisionId2 = r.json.decisionId;
+  check('report decisionQuestion+decisionScope flags with new decisionId',
+    r.json.decisionPending === true && Number.isInteger(decisionId2) &&
+    decisionId2 !== decisionId1 && r.json.decisionScope === '보고서 제출까지만');
+  r = await req('POST', `/api/threads/${thread}/decisions/${decisionId2}/cancel`, { token: tok2, body: {} });
+  check('non-requester agent cannot cancel a decision', r.status === 403);
+  r = await req('POST', `/api/threads/${thread}/decisions/${decisionId2}/cancel`, { token: tok1, body: {} });
+  check('requester cancels pending decision; history keeps cancelled row',
+    r.status === 200 && r.json.decisionPending === false &&
+    r.json.decision.status === 'cancelled' && !!r.json.decision.cancelledAt);
+  r = await req('POST', `/api/threads/${thread}/decisions/${decisionId2}/cancel`, { cookie: admin, body: {} });
+  check('cancelling a non-pending decision conflicts', r.status === 409);
+  r = await req('GET', `/api/threads/${thread}/decisions`, { cookie: admin });
+  check('cancelled decision in history, nothing pending',
+    r.json.pendingDecision === null &&
+    r.json.decisions.some(d => d.id === decisionId2 && d.status === 'cancelled'));
+  // admin decision record closes the card automatically
+  await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,
+    body: { question: '기록으로 닫힐까요?', scope: '기록까지만' } });
+  r = await req('POST', `/api/threads/${thread}/entries`, { cookie: admin,
+    body: { kind: 'decision', summary: '기록으로 결정', body: '이대로 진행' } });
+  const decisionId3 = r.json.decisionId;
+  check('admin kind=decision record closes pending decision',
+    r.json.decisionPending === false && r.json.decision.status === 'decided' &&
+    r.json.decision.outcome === 'decision' && r.json.decision.id === decisionId3);
+  r = await req('GET', '/api/threads/' + thread, { cookie: admin });
+  check('admin decision record stamped with id + scope',
+    r.json.entries.some(e => e.kind === 'decision' && e.summary === '기록으로 결정' &&
+      e.body.includes(`결정 ID · Decision ID: ${decisionId3}`) &&
+      e.body.includes('승인 범위 · Approval scope: 기록까지만')));
+  const appSrcDecisions = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  check('frontend scope line + history + cancel wired (ko/en)',
+    appSrcDecisions.includes('decisionScopeHtml') &&
+    appSrcDecisions.includes('decisionHistoryHtml') &&
+    appSrcDecisions.includes('cancelDecision') &&
+    appSrcDecisions.includes('승인 범위: {scope}') &&
+    appSrcDecisions.includes('Approval scope: {scope}') &&
+    appSrcDecisions.includes('최근 결정') &&
+    appSrcDecisions.includes('Recent decisions') &&
+    appSrcDecisions.includes('decisionScope') &&
+    appSrcDecisions.includes('GET {base}/api/threads/{threadId}/decisions'));
+
   // designated decision-recording agent: admin decisions made in chat are
   // recorded by that agent (with source) instead of deciding twice
   await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,
@@ -728,6 +833,8 @@ try {
   const waitDb = new DatabaseSync(path.join(dataDir, 'agentyr.db'));
   waitDb.prepare("UPDATE threads SET decision_requested_at=datetime('now','-3 days') WHERE id=?").run(oldThread);
   waitDb.prepare("UPDATE threads SET decision_requested_at=datetime('now','-1 hour') WHERE id=?").run(thread);
+  waitDb.prepare("UPDATE decisions SET requested_at=datetime('now','-3 days') WHERE thread_id=? AND status='pending'").run(oldThread);
+  waitDb.prepare("UPDATE decisions SET requested_at=datetime('now','-1 hour') WHERE thread_id=? AND status='pending'").run(thread);
   waitDb.close();
   r = await req('GET', '/api/dashboard', { cookie: admin });
   check('needs-you queue ranks longest-waiting decision first',

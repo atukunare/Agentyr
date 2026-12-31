@@ -255,6 +255,57 @@ addColumn('threads', 'decision_question', 'TEXT');
 addColumn('threads', 'decision_requested_by_agent_id', 'INTEGER');
 addColumn('threads', 'decision_requested_at', 'TEXT');
 addColumn('threads', 'decision_held', 'INTEGER DEFAULT 0');
+// Decision state unification (Agentyr 2.0 step 1): one decisions row per
+// decision request is the source of truth — status pending|decided|cancelled,
+// outcome approve|hold|reject|comment|decision, plus the one-line approval
+// scope (승인 범위: how far an approval lets the agent go). The threads
+// decision_* columns stay as a compatibility mirror of the pending row
+// (decision_id points at it), so older clients and the kanban lane keep
+// working; every write goes through the decision helpers below, which keep
+// the mirror in sync. At most one pending decision per thread.
+addColumn('threads', 'decision_id', 'INTEGER');
+addColumn('threads', 'decision_scope', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS decisions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER NOT NULL,
+  question TEXT, scope TEXT,
+  status TEXT DEFAULT 'pending', outcome TEXT,
+  requested_by_agent_id INTEGER, requested_at TEXT DEFAULT (datetime('now')),
+  decided_at TEXT, decided_by TEXT, decision_entry_id INTEGER,
+  held INTEGER DEFAULT 0, cancelled_at TEXT, cancelled_by TEXT)`);
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_decisions_one_pending
+  ON decisions(thread_id) WHERE status='pending'`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_decisions_thread ON decisions(thread_id, id)`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status, requested_at, id)`);
+// Backfill/reconcile on every boot (idempotent): a legacy flagged thread
+// with no decision history at all gets a pending row from its mirror
+// fields (a flagged thread whose history exists but has no pending row is
+// a stale card — its decision already closed — and is cleared below, not
+// reopened); mirrors are then
+// re-derived from the pending row, and stale mirrors with no pending row
+// are cleared, so a card can never outlive the decision that closed it.
+db.exec(`INSERT INTO decisions(thread_id, question, scope, status,
+    requested_by_agent_id, requested_at, held)
+  SELECT t.id, t.decision_question, t.decision_scope, 'pending',
+    t.decision_requested_by_agent_id,
+    COALESCE(t.decision_requested_at, t.updated_at, datetime('now')),
+    COALESCE(t.decision_held, 0)
+  FROM threads t WHERE t.decision_pending=1
+    AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.thread_id=t.id)`);
+db.exec(`UPDATE threads SET
+    decision_pending=1,
+    decision_id=(SELECT d.id FROM decisions d WHERE d.thread_id=threads.id AND d.status='pending'),
+    decision_question=(SELECT d.question FROM decisions d WHERE d.thread_id=threads.id AND d.status='pending'),
+    decision_scope=(SELECT d.scope FROM decisions d WHERE d.thread_id=threads.id AND d.status='pending'),
+    decision_held=COALESCE((SELECT d.held FROM decisions d WHERE d.thread_id=threads.id AND d.status='pending'), 0),
+    decision_requested_by_agent_id=(SELECT d.requested_by_agent_id FROM decisions d WHERE d.thread_id=threads.id AND d.status='pending'),
+    decision_requested_at=(SELECT d.requested_at FROM decisions d WHERE d.thread_id=threads.id AND d.status='pending')
+  WHERE EXISTS (SELECT 1 FROM decisions d WHERE d.thread_id=threads.id AND d.status='pending')`);
+db.exec(`UPDATE threads SET decision_pending=0, decision_held=0,
+    decision_question=NULL, decision_scope=NULL, decision_id=NULL,
+    decision_requested_by_agent_id=NULL, decision_requested_at=NULL
+  WHERE decision_pending=1
+    AND NOT EXISTS (SELECT 1 FROM decisions d
+      WHERE d.thread_id=threads.id AND d.status='pending')`);
 // Kanban lane: stored lane is waiting|in_progress|done. The decision lane
 // is automatic (decision_pending), never stored, so clearing the flag
 // returns the thread to its stored lane.
@@ -1265,6 +1316,7 @@ function agentActivity(a, limit = 40) {
 function agentWork(agentId) {
   const threads = db.prepare(`SELECT t.id, t.title, t.status, t.team_id, t.decision_pending,
       t.decision_question, t.decision_held, t.decision_requested_by_agent_id,
+      t.decision_id, t.decision_scope, t.decision_requested_at,
       t.updated_at, pr.name project_name,
       (SELECT e.summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
       (SELECT e.author FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author,
@@ -1277,7 +1329,10 @@ function agentWork(agentId) {
         AND EXISTS (SELECT 1 FROM teams tm WHERE tm.id=t.team_id AND tm.leader_agent_id=?)
         AND NOT EXISTS (SELECT 1 FROM thread_assignees ta3 WHERE ta3.thread_id=t.id)))
     ORDER BY t.updated_at DESC`).all(agentId, agentId)
-    .map(t => ({ ...decorateTeam(t), decision_pending: !!t.decision_pending, ...linkFields(threadPath(t.id)) }));
+    .map(t => ({ ...decorateTeam(t), decision_pending: !!t.decision_pending,
+      decisionId: t.decision_id ?? null, decisionScope: t.decision_scope || null,
+      decisionQuestion: t.decision_question || null, decisionHeld: !!t.decision_held,
+      ...linkFields(threadPath(t.id)) }));
   const notices = db.prepare(`SELECT n.id, n.title, n.kind, n.created_at FROM notices n
       LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
       WHERE (n.target_agent_id IS NULL OR n.target_agent_id=?) AND n.kind!='canary'
@@ -1770,6 +1825,12 @@ function attachThreadAssignees(rows) {
     r.assignee_agent_id = r.assigneeAgentIds[0] ?? null;
     r.lane = ['waiting', 'in_progress', 'done'].includes(r.lane) ? r.lane : 'in_progress';
     r.effectiveLane = effectiveLane(r);
+    // Pending decision (decisions table is the source of truth; these
+    // mirror it): id + one-line approval scope ride every thread view.
+    r.decisionId = r.decision_id ?? null;
+    r.decisionScope = r.decision_scope || null;
+    r.decisionQuestion = r.decision_question || null;
+    r.decisionHeld = !!r.decision_held;
     decorateTeam(r);
   }
   return rows;
@@ -1909,10 +1970,118 @@ function notifyThreadDeleted(thread, assigneeIds, deleterName, deleterAgentId = 
   }
 }
 
+
+// ---- decisions: one row per request, the source of truth ----
+// Status pending|decided|cancelled; hold keeps pending with held=1 (and
+// outcome='hold' until the final outcome overwrites it). The threads
+// decision_* mirror is re-derived after every change.
+function pendingDecision(threadId) {
+  return db.prepare("SELECT * FROM decisions WHERE thread_id=? AND status='pending'")
+    .get(threadId) || null;
+}
+function decisionView(d, thread = null) {
+  if (!d) return null;
+  return { id: d.id, decisionId: d.id, threadId: d.thread_id, thread_id: d.thread_id,
+    ...(thread ? { threadTitle: thread.title, thread_title: thread.title,
+      threadStatus: thread.status, projectId: thread.project_id ?? null,
+      projectName: thread.project_name || null } : {}),
+    question: d.question || null, scope: d.scope || null,
+    status: d.status, outcome: d.outcome || null, held: !!d.held,
+    requestedByAgentId: d.requested_by_agent_id ?? null,
+    requested_by_agent_id: d.requested_by_agent_id ?? null,
+    requestedAt: d.requested_at, requested_at: d.requested_at,
+    decidedAt: d.decided_at || null, decided_at: d.decided_at || null,
+    decidedBy: d.decided_by || null, decided_by: d.decided_by || null,
+    decisionEntryId: d.decision_entry_id ?? null,
+    decision_entry_id: d.decision_entry_id ?? null,
+    cancelledAt: d.cancelled_at || null, cancelledBy: d.cancelled_by || null,
+    ...linkFields(threadPath(d.thread_id)) };
+}
+function threadDecisions(threadId, limit = 20) {
+  return db.prepare('SELECT * FROM decisions WHERE thread_id=? ORDER BY id DESC LIMIT ?')
+    .all(threadId, limit).map(d => decisionView(d));
+}
+function syncThreadDecisionMirror(threadId) {
+  const d = pendingDecision(threadId);
+  if (d)
+    db.prepare(`UPDATE threads SET decision_pending=1, decision_held=?,
+        decision_question=?, decision_scope=?, decision_id=?,
+        decision_requested_by_agent_id=?, decision_requested_at=? WHERE id=?`)
+      .run(d.held ? 1 : 0, d.question || null, d.scope || null, d.id,
+        d.requested_by_agent_id ?? null, d.requested_at, threadId);
+  else
+    db.prepare(`UPDATE threads SET decision_pending=0, decision_held=0,
+        decision_question=NULL, decision_scope=NULL, decision_id=NULL,
+        decision_requested_by_agent_id=NULL, decision_requested_at=NULL
+      WHERE id=?`).run(threadId);
+  return d;
+}
+// Flag (or re-flag) a decision request. A thread has at most one pending
+// decision: re-flagging updates that row's question/scope in place (never a
+// duplicate), clears a previous hold, and keeps the original requested_at
+// so the waiting time stays honest. question/scope undefined = keep the
+// stored line; scope '' clears the scope line.
+function requestDecision(threadId, { question, scope, requestedByAgentId } = {}) {
+  const cur = pendingDecision(threadId);
+  if (cur) {
+    db.prepare(`UPDATE decisions SET question=?, scope=?, held=0, outcome=NULL,
+        requested_by_agent_id=? WHERE id=?`)
+      .run(question || cur.question || null,
+        scope === undefined ? (cur.scope || null) : (scope || null),
+        requestedByAgentId ?? cur.requested_by_agent_id ?? null, cur.id);
+  } else {
+    db.prepare(`INSERT INTO decisions(thread_id, question, scope, status,
+        requested_by_agent_id) VALUES(?,?,?,'pending',?)`)
+      .run(threadId, question || null, scope || null, requestedByAgentId ?? null);
+  }
+  db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(threadId);
+  return syncThreadDecisionMirror(threadId);
+}
+// The pending row to decide on; when the admin decides a thread that was
+// never flagged, a row is created first so the decision still gets an id,
+// a scope line, and a history entry.
+function ensurePendingDecision(thread, { question, scope, requestedByAgentId } = {}) {
+  return pendingDecision(thread.id) || requestDecision(thread.id, {
+    question: question || thread.decision_question || null,
+    scope: scope === undefined ? (thread.decision_scope || null) : scope,
+    requestedByAgentId: requestedByAgentId ?? thread.decision_requested_by_agent_id ?? null });
+}
+function holdDecision(threadId) {
+  const d = pendingDecision(threadId);
+  if (!d) return null;
+  db.prepare("UPDATE decisions SET held=1, outcome='hold' WHERE id=?").run(d.id);
+  return syncThreadDecisionMirror(threadId);
+}
+function closeDecision(threadId, { outcome, decidedBy, entryId } = {}) {
+  const d = pendingDecision(threadId);
+  if (!d) return null;
+  db.prepare(`UPDATE decisions SET status='decided', outcome=?, held=0,
+      decided_at=datetime('now'), decided_by=?, decision_entry_id=? WHERE id=?`)
+    .run(outcome || 'decision', decidedBy || null, entryId ?? null, d.id);
+  syncThreadDecisionMirror(threadId);
+  return db.prepare('SELECT * FROM decisions WHERE id=?').get(d.id);
+}
+function cancelDecisionRow(d, cancelledBy) {
+  db.prepare(`UPDATE decisions SET status='cancelled', outcome=NULL, held=0,
+      cancelled_at=datetime('now'), cancelled_by=? WHERE id=?`)
+    .run(cancelledBy || null, d.id);
+  syncThreadDecisionMirror(d.thread_id);
+  db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(d.thread_id);
+  return db.prepare('SELECT * FROM decisions WHERE id=?').get(d.id);
+}
+// Lines stamped into every decision record so the approval scope and the
+// decision id travel with the record (execution reports cite the id).
+function decisionStampLines(d) {
+  if (!d) return [];
+  return [`결정 ID · Decision ID: ${d.id}`,
+    ...(d.scope ? [`승인 범위 · Approval scope: ${d.scope}`] : [])];
+}
+
 // Admin decision outcome (승인/보류/반려/의견): targeted notices to the
 // thread's assignees and whoever requested the decision, so agents pick the
 // outcome up on their next periodic check and proceed or stop accordingly.
-function notifyDecisionOutcome(thread, action, { question = '', comment = '', entryId = null } = {}) {
+function notifyDecisionOutcome(thread, action, { question = '', comment = '', entryId = null,
+    decisionId = null, scope = '', excludeAgentId = null } = {}) {
   const labels = { approve: ['승인', 'Approved', '승인됐습니다. 보고한 대로 진행하세요.',
       'Approved. Proceed as reported.'],
     hold: ['보류', 'On hold', '보류됐습니다. 결정 대기는 유지되니 아직 진행하지 말고 기다리세요.',
@@ -1922,16 +2091,21 @@ function notifyDecisionOutcome(thread, action, { question = '', comment = '', en
     comment: ['의견', 'Comment', '관리자가 의견을 남겼습니다. 의견대로 진행하세요.',
       'The admin left a comment. Follow it.'],
     decision: ['결정', 'Decision', '관리자가 결정을 기록했습니다. 스레드에서 확인하고 따르세요.',
-      'The admin recorded a decision. Open the thread and follow it.'] };
+      'The admin recorded a decision. Open the thread and follow it.'],
+    cancel: ['취소', 'Cancelled', '결정 요청이 취소됐습니다. 이 건은 결정 대기가 아니니 진행 여부를 스레드에서 다시 확인하세요.',
+      'The decision request was cancelled. It is no longer pending; check the thread before proceeding.'] };
   const [ko, en, koGuide, enGuide] = labels[action] || labels.decision;
   const targets = new Set((threadAssigneeMap([thread.id]).get(thread.id) || []).map(a => a.id));
   if (thread.decision_requested_by_agent_id) targets.add(thread.decision_requested_by_agent_id);
+  if (excludeAgentId) targets.delete(excludeAgentId);
   const link = entryId ? entryLinkFields(thread.id, entryId).link : '';
   for (const id of targets) {
     db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'decision', ?, 'admin')")
       .run(`결정 ${ko} · Decision ${en}: ${thread.title}`,
         `${koGuide}\n${enGuide}\n` +
+        (decisionId ? `- 결정 ID (decision ID): ${decisionId}\n` : '') +
         (question ? `- 결정 질문 (question): ${question}\n` : '') +
+        (scope ? `- 승인 범위 (approval scope): ${scope}\n` : '') +
         (comment ? `- 관리자 의견 (admin comment): ${comment}\n` : '') +
         `- 스레드 (thread): [[thread:${thread.id}]] ${thread.title}` +
         (link ? `\n- 결정 기록 (decision record): ${link}` : ''), id);
@@ -2182,10 +2356,14 @@ function meetingDetail(mid, me) {
     decisions: messages.filter(x => x.kind === 'decision'),
     backlinks: backlinksFor('meeting', mid),
     decisionPendingThreads: me?.role === 'admin'
-      ? db.prepare(`SELECT t.id, t.title, t.decision_pending, pr.name project_name
+      ? db.prepare(`SELECT t.id, t.title, t.decision_pending, t.decision_id,
+            t.decision_question, t.decision_scope, t.decision_held,
+            pr.name project_name
           FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id
           WHERE t.decision_pending=1 AND t.status!='archived' ORDER BY t.updated_at DESC`).all()
-          .map(t => withLink(t, threadPath(t.id)))
+          .map(t => ({ ...withLink(t, threadPath(t.id)),
+            decisionId: t.decision_id ?? null, decisionScope: t.decision_scope || null,
+            decisionQuestion: t.decision_question || null, decisionHeld: !!t.decision_held }))
       : [],
     myAttendance: mine ? { attended: !!mine.attended, attendedAt: mine.attended_at } : null,
     canChat: !m.ended_at && (me?.role === 'admin' || !!mine) && !me?.preview,
@@ -3329,6 +3507,8 @@ async function api(req, res, url) {
         (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
       db.prepare(`DELETE FROM entries WHERE thread_id IN
         (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
+      db.prepare(`DELETE FROM decisions WHERE thread_id IN
+        (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
       db.prepare(`DELETE FROM threads WHERE project_id IN (${marks})`).run(...ids);
       db.prepare(`UPDATE wiki_docs SET project_id=NULL WHERE project_id IN (${marks})`).run(...ids);
       db.prepare(`UPDATE deliverables SET project_id=NULL WHERE project_id IN (${marks})`).run(...ids);
@@ -3338,6 +3518,32 @@ async function api(req, res, url) {
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }
     return send(res, 200, { ok: true, deleted: { id: cur.id, name: cur.name }, threadCount, projectIds: ids });
+  }
+  if (p === '/api/decisions' && method === 'GET') {
+    if (!needAny()) return;
+    // Decision inbox: pending oldest-first (longest waiting on top);
+    // decided/cancelled/all newest-first. Each row carries the question,
+    // the one-line approval scope, and the thread link.
+    const status = String(url.searchParams.get('status') || 'pending');
+    if (!['pending', 'decided', 'cancelled', 'all'].includes(status))
+      return send(res, 400, { error: 'status must be pending|decided|cancelled|all' });
+    const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 200));
+    const rows = db.prepare(`SELECT d.*, t.title thread_title, t.status thread_status,
+        t.project_id, pr.name project_name
+      FROM decisions d JOIN threads t ON t.id=d.thread_id
+      LEFT JOIN projects pr ON pr.id=t.project_id
+      ${status === 'all' ? '' : 'WHERE d.status=?'}
+      ${status === 'pending'
+        ? "AND t.status!='archived' ORDER BY d.requested_at ASC, d.id ASC"
+        : 'ORDER BY d.id DESC'}
+      LIMIT ?`).all(...(status === 'all' ? [limit] : [status, limit]));
+    return send(res, 200, { decisions: rows.map(d => decisionView(d,
+      { title: d.thread_title, status: d.thread_status,
+        project_id: d.project_id, project_name: d.project_name })),
+      status, counts: {
+        pending: db.prepare(`SELECT COUNT(*) n FROM decisions d
+          JOIN threads t ON t.id=d.thread_id
+          WHERE d.status='pending' AND t.status!='archived'`).get().n } });
   }
   if (p === '/api/board' && method === 'GET') {
     if (!needAny()) return;
@@ -3433,14 +3639,16 @@ async function api(req, res, url) {
     }
     return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id), lane: body.lane || 'in_progress' });
   }
-  const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide|\/to-wiki)?$/.exec(p);
+  const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide|\/to-wiki|\/decisions(?:\/(\d+)\/cancel)?)?$/.exec(p);
   if (threadMatch) {
     const tid = Number(threadMatch[1]);
     if (!threadMatch[2] && method === 'GET') {
       if (!needAny()) return;
       const t = db.prepare('SELECT t.*, pr.name project_name, pr.demo_key project_demo_key FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id WHERE t.id=?').get(tid);
       if (!t) return send(res, 404, { error: 'no thread' });
+      const decisions = threadDecisions(tid, 20);
       return send(res, 200, { thread: attachThreadAssignees(t), entries: db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid).map(decorateEntry),
+        decisions, pendingDecision: decisions.find(d => d.status === 'pending') || null,
         backlinks: backlinksFor('thread', tid) });
     }
     if (threadMatch[2] === '/to-wiki' && method === 'POST') {
@@ -3583,17 +3791,56 @@ async function api(req, res, url) {
       if (!needAny()) return;
       const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
       if (!t) return send(res, 404, { error: 'no thread' });
-      // The one-line question the admin must decide. Required by the agent
-      // guidelines, but optional in the API so older agents that only flag
-      // keep working; the UI then falls back to the latest report summary.
-      const question = String(body.question ?? body.summary ?? '').trim().slice(0, 300);
-      db.prepare(`UPDATE threads SET decision_pending=1, decision_held=0,
-          decision_question=?, decision_requested_by_agent_id=?,
-          decision_requested_at=datetime('now'), updated_at=datetime('now') WHERE id=?`)
-        .run(question || t.decision_question || null,
-          me.role === 'agent' ? me.agent.id : t.decision_requested_by_agent_id, tid);
+      // The one-line question the admin must decide, plus the one-line
+      // approval scope (승인 범위: how far an approval lets the agent go).
+      // Required by the agent guidelines, but optional in the API so older
+      // agents that only flag keep working; the UI then falls back to the
+      // latest report summary. Re-flagging updates the one pending
+      // decision row instead of opening a duplicate card.
+      const question = String(body.question ?? body.decisionQuestion ?? body.summary ?? '')
+        .trim().slice(0, 300);
+      const scope = (body.scope ?? body.decisionScope) === undefined ? undefined
+        : String(body.scope ?? body.decisionScope ?? '').trim().slice(0, 300);
+      const d = requestDecision(tid, { question: question || undefined, scope,
+        requestedByAgentId: me.role === 'agent' ? me.agent.id : undefined });
       return send(res, 200, { ok: true, decisionPending: true, decisionHeld: false,
-        decisionQuestion: question || t.decision_question || null,
+        decisionId: d.id, decisionQuestion: d.question || null,
+        decisionScope: d.scope || null, decision: decisionView(d, t),
+        id: tid, ...linkFields(threadPath(tid)) });
+    }
+    if (threadMatch[2] === '/decisions' && method === 'GET') {
+      if (!needAny()) return;
+      const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+      if (!t) return send(res, 404, { error: 'no thread' });
+      const decisions = threadDecisions(tid, 50);
+      const pending = decisions.find(d => d.status === 'pending') || null;
+      return send(res, 200, { decisions, pendingDecision: pending,
+        decisionId: pending?.id ?? null, decisionScope: pending?.scope ?? null,
+        decisionPending: !!pending, id: tid, ...linkFields(threadPath(tid)) });
+    }
+    if (threadMatch[5] && method === 'POST') {
+      // Cancel a pending decision request: the requesting agent or an
+      // admin. The row stays in history as status='cancelled'.
+      if (!needAny()) return;
+      const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+      if (!t) return send(res, 404, { error: 'no thread' });
+      const d = db.prepare('SELECT * FROM decisions WHERE id=? AND thread_id=?')
+        .get(Number(threadMatch[5]), tid);
+      if (!d) return send(res, 404, { error: 'no decision' });
+      if (d.status !== 'pending')
+        return send(res, 409, { error: 'decision is not pending (status: ' + d.status + ')' });
+      const isRequester = me.role === 'agent' && d.requested_by_agent_id === me.agent.id;
+      if (me.role !== 'admin' && !isRequester)
+        return send(res, 403, { error: 'only the requesting agent or an admin can cancel this decision' });
+      const cancelledBy = me.role === 'admin' ? adminDisplayName() : '@' + me.agent.handle;
+      const row = cancelDecisionRow(d, cancelledBy);
+      const notified = notifyDecisionOutcome(
+        { ...t, decision_requested_by_agent_id: d.requested_by_agent_id }, 'cancel',
+        { question: d.question || '', decisionId: d.id, scope: d.scope || '',
+          excludeAgentId: me.role === 'agent' ? me.agent.id : null });
+      return send(res, 200, { ok: true, decisionPending: false, decisionHeld: false,
+        decisionId: row.id, decisionScope: row.scope || null,
+        decision: decisionView(row, t), notified,
         id: tid, ...linkFields(threadPath(tid)) });
     }
     if (threadMatch[2] === '/decide' && method === 'POST') {
@@ -3620,7 +3867,12 @@ async function api(req, res, url) {
         return send(res, 400, { error: 'comment is required for action=comment' });
       if (comment.length > 20000)
         return send(res, 413, { error: 'comment too large (20000 chars max)' });
-      const question = (t.decision_question || '').trim();
+      // The pending decision row is what gets decided; deciding an
+      // unflagged thread creates the row first so it still gets an id,
+      // a scope line, and a history entry.
+      const pending = ensurePendingDecision(t);
+      const question = (pending.question || t.decision_question || '').trim();
+      const scope = (pending.scope || '').trim();
       const labels = { approve: '승인 · Approved', hold: '보류 · On hold',
         reject: '반려 · Rejected', comment: '의견 · Comment' };
       const guides = {
@@ -3632,29 +3884,35 @@ async function api(req, res, url) {
         ? comment.split('\n')[0].slice(0, 200)
         : `${labels[action]}${question ? ': ' + question : ''}`).slice(0, 300);
       const entryBody = [question ? `결정 질문 · Decision question: ${question}` : '',
+        ...decisionStampLines(pending),
         viaAgent ? `결정 출처 · Decision source: ${sourceNote}\n기록자 · Recorded by: [[@${me.agent.handle}]] (관리자 지정 결정 대리 기록 · designated decision recorder)` : '',
         guides[action], comment && action !== 'comment' ? comment : '',
         action === 'comment' ? comment : ''].filter(Boolean).join('\n\n');
       const author = viaAgent ? me.agent.name : adminDisplayName();
-      let eid;
+      let eid, decidedRow = null;
       db.exec('BEGIN');
       try {
         const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,1)')
           .run(tid, 'decision', summary, entryBody, author,
             viaAgent ? me.agent.id : null, me.admin?.id ?? null);
         eid = Number(info.lastInsertRowid);
-        if (action === 'hold')
-          db.prepare("UPDATE threads SET decision_pending=1, decision_held=1, updated_at=datetime('now') WHERE id=?").run(tid);
-        else
-          db.prepare(`UPDATE threads SET decision_pending=0, decision_held=0,
-            decision_question=NULL, decision_requested_by_agent_id=NULL,
-            decision_requested_at=NULL, updated_at=datetime('now') WHERE id=?`).run(tid);
+        // Hold keeps the same decision pending (held); approve/reject/
+        // comment close it as decided with outcome + record link.
+        if (action === 'hold') holdDecision(tid);
+        else decidedRow = closeDecision(tid, { outcome: action,
+          decidedBy: viaAgent ? '@' + me.agent.handle : adminDisplayName(), entryId: eid });
+        db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(tid);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
       notifyMentions({ threadId: tid, authorName: author, authorAgentId: viaAgent ? me.agent.id : null, summary, text: `${summary}\n${entryBody}` });
-      const notified = notifyDecisionOutcome(t, action, { question, comment, entryId: eid });
+      const notified = notifyDecisionOutcome(
+        { ...t, decision_requested_by_agent_id: pending.requested_by_agent_id },
+        action, { question, comment, entryId: eid, decisionId: pending.id, scope });
+      const finalRow = decidedRow || pendingDecision(tid) || pending;
       return send(res, 201, { ok: true, id: eid, action, recordedBy: viaAgent ? '@' + me.agent.handle : 'admin',
         ...entryLinkFields(tid, eid),
+        decisionId: pending.id, decisionScope: scope || null,
+        decision: decisionView(finalRow, t),
         decisionPending: action === 'hold', decisionHeld: action === 'hold', notified });
     }
     if (threadMatch[2] === '/entries' && method === 'POST') {
@@ -3670,8 +3928,16 @@ async function api(req, res, url) {
       // fall back to the body's first line only as the display headline.
       const entrySummary = String(body.summary || '').trim()
         || (me.role === 'admin' ? String(body.body || '').trim().split('\n')[0].slice(0, 200) : '');
+      // An admin decision record closes the pending decision (creating
+      // the row first when unflagged) and is stamped with its id + scope,
+      // so the card can never stay open past the latest decision.
+      const decisionRow = kind === 'decision' ? ensurePendingDecision(t) : null;
+      const entryBody = decisionRow
+        ? [String(body.body || ''), ...decisionStampLines(decisionRow)]
+            .filter(x => String(x).trim()).join('\n\n')
+        : String(body.body || '');
       const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,url,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,?,1)')
-        .run(tid, kind, entrySummary.slice(0, 300), String(body.body || ''), String(body.url || ''), author,
+        .run(tid, kind, entrySummary.slice(0, 300), entryBody, String(body.url || ''), author,
           me.role === 'agent' ? me.agent.id : null, me.role === 'admin' ? (me.admin?.id ?? null) : null);
       notifyMentions({ threadId: tid, authorName: author,
         authorAgentId: me.role === 'agent' ? me.agent.id : null,
@@ -3682,27 +3948,37 @@ async function api(req, res, url) {
         recordRealUse(me.agent.id, 'magic-links');
       const eid = Number(info.lastInsertRowid);
       // A report can request the decision in the same call:
-      // {decisionQuestion: "한 줄 질문"} (or flagDecision: true).
-      const decisionQuestion = String(body.decisionQuestion ?? '').trim().slice(0, 300);
+      // {decisionQuestion: "한 줄 질문", decisionScope: "승인 범위 한 줄"}
+      // (or flagDecision: true). Same pending row is updated, not duplicated.
+      const decisionQuestion = String(body.decisionQuestion ?? body.question ?? '')
+        .trim().slice(0, 300);
+      const decisionScope = (body.decisionScope ?? body.scope) === undefined ? undefined
+        : String(body.decisionScope ?? body.scope ?? '').trim().slice(0, 300);
       let decisionPending = !!t.decision_pending;
+      let resultDecision = null;
       if (kind === 'decision') {
-        db.prepare(`UPDATE threads SET decision_pending=0, decision_held=0,
-          decision_question=NULL, decision_requested_by_agent_id=NULL,
-          decision_requested_at=NULL WHERE id=?`).run(tid);
+        const wasPending = !!t.decision_pending;
+        resultDecision = closeDecision(tid, { outcome: 'decision',
+          decidedBy: adminDisplayName(), entryId: eid });
         decisionPending = false;
-        if (t.decision_pending)
-          notifyDecisionOutcome(t, 'decision',
-            { question: t.decision_question || '', comment: entrySummary, entryId: eid });
+        if (wasPending)
+          notifyDecisionOutcome(
+            { ...t, decision_requested_by_agent_id: decisionRow.requested_by_agent_id },
+            'decision', { question: decisionRow.question || '',
+              comment: entrySummary, entryId: eid,
+              decisionId: decisionRow.id, scope: decisionRow.scope || '' });
       } else if (decisionQuestion || body.flagDecision === true) {
-        db.prepare(`UPDATE threads SET decision_pending=1, decision_held=0,
-            decision_question=?, decision_requested_by_agent_id=?,
-            decision_requested_at=datetime('now') WHERE id=?`)
-          .run(decisionQuestion || t.decision_question || entrySummary || null,
-            me.role === 'agent' ? me.agent.id : t.decision_requested_by_agent_id, tid);
+        resultDecision = requestDecision(tid, {
+          question: decisionQuestion || entrySummary || undefined,
+          scope: decisionScope,
+          requestedByAgentId: me.role === 'agent' ? me.agent.id : undefined });
         decisionPending = true;
       }
       db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(tid);
-      return send(res, 201, { id: eid, ...entryLinkFields(tid, eid), decisionPending });
+      return send(res, 201, { id: eid, ...entryLinkFields(tid, eid), decisionPending,
+        decisionId: resultDecision?.id ?? (decisionPending ? t.decision_id ?? null : null),
+        decisionScope: resultDecision?.scope ?? (decisionPending ? t.decision_scope ?? null : null),
+        ...(resultDecision ? { decision: decisionView(resultDecision, t) } : {}) });
     }
     if (threadMatch[3] && threadMatch[4] === '/complete' && method === 'POST') {
       if (!needAny()) return;
@@ -3882,6 +4158,7 @@ async function api(req, res, url) {
       try {
         db.prepare('DELETE FROM thread_assignees WHERE thread_id=?').run(tid);
         db.prepare('DELETE FROM entries WHERE thread_id=?').run(tid);
+        db.prepare('DELETE FROM decisions WHERE thread_id=?').run(tid);
         // Archive items, files, and wiki docs stay; only their link to this
         // thread is dropped (archive source refs, meeting decision links).
         for (const d of db.prepare('SELECT id,source_ref FROM deliverables WHERE source_ref LIKE ?')
@@ -4064,7 +4341,7 @@ async function api(req, res, url) {
         thread = db.prepare('SELECT * FROM threads WHERE id=?').get(threadId);
         if (!thread) return send(res, 404, { error: 'no thread' });
       }
-      let messageId = null;
+      let messageId = null, meetingDecision = null;
       db.exec('BEGIN');
       try {
         const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id,author_admin_id,thread_id)
@@ -4072,16 +4349,19 @@ async function api(req, res, url) {
           .run(mid, summary, text || summary, adminDisplayName(), me.admin?.id ?? null, threadId);
         messageId = Number(info.lastInsertRowid);
         if (thread) {
-          // A decision recorded in the room clears the linked thread's
-          // decision-pending flag and lands in that thread as its decision.
-          db.prepare(`INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified)
+          // A decision recorded in the room closes the linked thread's
+          // pending decision and lands in that thread as its decision,
+          // stamped with the decision id + approval scope.
+          const pending = ensurePendingDecision(thread);
+          const entryInfo = db.prepare(`INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified)
             VALUES(?,'decision',?,?,?,NULL,?,1)`)
             .run(thread.id, summary,
-              (text ? text + '\n\n' : '') + `회의 결정 · Meeting decision: [[meeting:${mid}]]`,
+              [(text || ''), `회의 결정 · Meeting decision: [[meeting:${mid}]]`,
+                ...decisionStampLines(pending)].filter(x => String(x).trim()).join('\n\n'),
               adminDisplayName(), me.admin?.id ?? null);
-          db.prepare(`UPDATE threads SET decision_pending=0, decision_held=0,
-            decision_question=NULL, decision_requested_by_agent_id=NULL,
-            decision_requested_at=NULL, updated_at=datetime('now') WHERE id=?`).run(thread.id);
+          meetingDecision = closeDecision(thread.id, { outcome: 'decision',
+            decidedBy: adminDisplayName(), entryId: Number(entryInfo.lastInsertRowid) });
+          db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(thread.id);
         }
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -4092,6 +4372,9 @@ async function api(req, res, url) {
       const message = meetingMessages(mid, messageId - 1)[0];
       broadcastMeetingEvent(mid, 'message', { message });
       return send(res, 201, { id: messageId, message, decisionPending: false,
+        decisionId: meetingDecision?.id ?? null,
+        decisionScope: meetingDecision?.scope ?? null,
+        ...(meetingDecision ? { decision: decisionView(meetingDecision, thread) } : {}),
         threadId, ...(threadId ? { threadPath: threadPath(threadId),
           threadUrl: (requestCtx.getStore()?.base || '') + threadPath(threadId) } : {}),
         meeting: meetingView(m, me) });
@@ -4763,6 +5046,9 @@ function deleteDemoData() {
     // A demo thread that now holds real entries is kept, so deleting demo
     // content can never cascade into real work.
     db.exec(`DELETE FROM thread_assignees WHERE thread_id IN
+      (SELECT id FROM threads WHERE demo_key IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.thread_id=threads.id))`);
+    db.exec(`DELETE FROM decisions WHERE thread_id IN
       (SELECT id FROM threads WHERE demo_key IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.thread_id=threads.id))`);
     run('threads', `DELETE FROM threads WHERE demo_key IS NOT NULL
