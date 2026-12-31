@@ -993,8 +993,40 @@ try {
     appSrcNeeds.includes('Only what needs a person') &&
     cssSrcNeeds.includes('.needs-you.has-items') && cssSrcNeeds.includes('.decision-preview') &&
     cssSrcNeeds.includes('.current-work'));
+  // Step 3 decision inbox: active zone excludes decision-pending threads,
+  // recent zone records closed decisions; rail is 4 menus + 더보기 and the
+  // thread screen is three-pane — all without changing any hash route.
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('inbox active zone excludes decision-pending threads',
+    Array.isArray(r.json.activeThreads) &&
+    !r.json.activeThreads.some(x => x.id === oldThread || x.id === thread) &&
+    r.json.activeThreads.every(x => x.status === 'active' && !x.decision_pending),
+    JSON.stringify((r.json.activeThreads || []).map(x => x.id)));
+  check('inbox recent zone is an array before approvals close',
+    Array.isArray(r.json.recentDecisions));
+  check('frontend inbox tabs + 4-menu rail + three-pane thread + measured presence wired',
+    appSrcNeeds.includes('inboxTabDecision') && appSrcNeeds.includes('inboxTabActive') &&
+    appSrcNeeds.includes('inboxTabRecent') && appSrcNeeds.includes("menuDashboard: '받은함'") &&
+    appSrcNeeds.includes("menuWiki: '지식'") &&
+    appSrcNeeds.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
+    appSrcNeeds.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
+    appSrcNeeds.includes('thread-panes') && appSrcNeeds.includes('threadPaneFilter') &&
+    appSrcNeeds.includes('agentCheckState') && appSrcNeeds.includes('agentPresenceUnknown') &&
+    appSrcNeeds.includes('searchNoResults') &&
+    cssSrcNeeds.includes('.inbox-tab') && cssSrcNeeds.includes('.thread-panes') &&
+    cssSrcNeeds.includes('.rail-badge') && cssSrcNeeds.includes(':focus-visible'));
   await req('POST', `/api/threads/${oldThread}/decide`, { cookie: admin, body: { action: 'approve' } });
   await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'approve' } });
+  r = await req('GET', '/api/dashboard', { cookie: admin });
+  check('inbox recent zone carries closed decisions with thread + scope fields',
+    r.json.recentDecisions.some(x => x.threadId === oldThread && x.outcome === 'approve' &&
+      x.threadTitle === '오래된 결정' && typeof x.id === 'number' && !!x.decidedAt) &&
+    r.json.recentDecisions.some(x => x.threadId === thread && x.outcome === 'approve'),
+    JSON.stringify(r.json.recentDecisions).slice(0, 400));
+  check('approved threads return to the inbox active zone',
+    r.json.activeThreads.some(x => x.id === oldThread) ||
+    r.json.counts.activeThreads > r.json.activeThreads.length,
+    JSON.stringify(r.json.activeThreads.map(x => x.id)));
   // keep later unused-archive counts unchanged
   await req('PUT', '/api/archive/' + previewArchiveId, { cookie: admin, body: { status: 'used' } });
   r = await req('POST', `/api/threads/${thread}/entries`, { cookie: admin,
@@ -2543,7 +2575,7 @@ try {
     r.text.includes('topbar') && r.text.includes('rail-btn') && r.text.includes('contextHtml') &&
     !r.text.includes('<aside class="context">') && r.text.includes('dash-overview') &&
     r.text.includes('openSearch') && r.text.includes('openCreate') && r.text.includes('decisionModal') &&
-    r.text.includes('에이전트들의 센터 · 결정과 기록'));
+    r.text.includes('결정이 이어지는 작업실'));
   check('app.js has first-run onboarding + pairing instruction copy',
     r.text.includes('vOnboarding') && r.text.includes('pairingText') &&
     r.text.includes('Welcome to Agentyr') && r.text.includes('Agentyr에 오신 것을 환영합니다'));
@@ -2620,8 +2652,10 @@ try {
     r.text.includes('padding:12px 4px') && r.text.includes('overflow-x:hidden') &&
     r.text.includes('.rail-btn span{max-width:100%;font-size:10px;letter-spacing:-.7px}'));
   check('app.js shell has confirmed rail order, memo, account avatar, status bar',
-    appJs.includes("['dashboard', t('menuDashboard')], ['board', t('railBoard')], ['threads', t('railThreads')]") &&
-    appJs.includes("['files', t('menuFiles')], ['archive', t('menuArchive')], ['agents', t('menuAgents')]") &&
+    appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
+    appJs.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
+    appJs.includes("['board', t('railBoard')], ['meetings', t('railMeetings')]") &&
+    appJs.includes("['files', t('menuFiles')], ['archive', t('menuArchive')]") &&
     appJs.includes('toggleRailMore') && appJs.includes('vBoard') &&
     appJs.includes('openMemo') && appJs.includes('/api/admin/memo') && appJs.includes('rail-account') &&
     appJs.includes('statusbar') && appJs.includes('statusNoticeUnacked') &&

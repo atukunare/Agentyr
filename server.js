@@ -486,13 +486,15 @@ function demoFieldUnchanged(key, field, value, row = {}) {
   const candidates = [
     ['projects', 'name', 'project-launch', ''],
     ['projects', 'name', 'project-marketing', ''],
-    ['threads', 'title', 'thread-first', "AND created_by='admin'"],
-    ['deliverables', 'title', 'archive-social', "AND created_by='admin'"],
-    ['deliverables', 'title', 'archive-article', "AND created_by='admin'"],
-    ['wiki_docs', 'title', 'wiki-document', "AND created_by='admin'"],
+    // created_by carries the admin display name ('Admin' by default) on
+    // API-created rows and 'admin' on seeded rows; accept both.
+    ['threads', 'title', 'thread-first', "AND created_by IN ('admin', COALESCE((SELECT v FROM settings WHERE k='admin_name'), 'Admin'))"],
+    ['deliverables', 'title', 'archive-social', "AND created_by IN ('admin', COALESCE((SELECT v FROM settings WHERE k='admin_name'), 'Admin'))"],
+    ['deliverables', 'title', 'archive-article', "AND created_by IN ('admin', COALESCE((SELECT v FROM settings WHERE k='admin_name'), 'Admin'))"],
+    ['wiki_docs', 'title', 'wiki-document', "AND created_by IN ('admin', COALESCE((SELECT v FROM settings WHERE k='admin_name'), 'Admin'))"],
     ['entries', 'summary', 'entry-instruction', "AND author='admin'"],
     ['entries', 'summary', 'entry-report', "AND author='admin'"],
-    ['notices', 'title', 'notice-welcome', "AND created_by='admin'"],
+    ['notices', 'title', 'notice-welcome', "AND created_by IN ('admin', COALESCE((SELECT v FROM settings WHERE k='admin_name'), 'Admin'))"],
     ['meetings', 'title', 'meeting-weekly', ''],
   ].map(([table, field, key, extra]) => {
     const titleField = Object.keys(DEMO_CONTENT[key])[0];
@@ -5190,6 +5192,7 @@ async function api(req, res, url) {
     // (notices, decisions, meetings, wiki) opens after pairing completes.
     const canSeeBoard = me.role === 'admin' || me.agent.status === 'active';
     let projects = [], notices = [], decisionThreads = [], upcomingMeetings = [], teamSummaries = [];
+    let activeThreads = [], recentDecisions = [];
     let wikiCounts = { fresh: 0, assigned: 0, done: 0 };
     if (canSeeBoard) {
       projects = db.prepare(`SELECT pr.*,
@@ -5217,7 +5220,37 @@ async function api(req, res, url) {
           (SELECT author_agent_id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author_agent_id
         FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id
         WHERE t.decision_pending=1 AND t.status!='archived'
-        ORDER BY COALESCE(t.decision_requested_at, t.updated_at) ASC, t.id ASC LIMIT 10`).all();
+        ORDER BY COALESCE(t.decision_requested_at, t.updated_at) ASC, t.id ASC LIMIT 10`).all()
+        .map(x => decorateTeam(x));
+      // Decision inbox home (Agentyr 2.0 step 3): the other two inbox
+      // zones ride the same payload — work still moving (active, not
+      // waiting on a decision) and the latest closed decisions, so the
+      // first screen answers "what needs me / what is moving / what was
+      // decided" without extra requests. Additive fields only.
+      activeThreads = db.prepare(`SELECT t.*, pr.name project_name, pr.demo_key project_demo_key,
+          (SELECT summary FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_summary,
+          (SELECT author FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author,
+          (SELECT created_at FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_at,
+          (SELECT demo_key FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_demo_key,
+          (SELECT author_agent_id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_author_agent_id
+        FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id
+        WHERE t.status='active' AND t.decision_pending=0
+        ORDER BY t.updated_at DESC, t.id DESC LIMIT 8`).all()
+        .map(x => decorateTeam(x));
+      recentDecisions = db.prepare(`SELECT d.*, t.title thread_title, t.status thread_status,
+          t.demo_key thread_demo_key, t.project_id, pr.name project_name,
+          pr.demo_key project_demo_key, ra.name requested_by_name, ra.handle requested_by_handle
+        FROM decisions d JOIN threads t ON t.id=d.thread_id
+        LEFT JOIN projects pr ON pr.id=t.project_id
+        LEFT JOIN agents ra ON ra.id=d.requested_by_agent_id
+        WHERE d.status IN ('decided','cancelled')
+        ORDER BY COALESCE(d.decided_at, d.cancelled_at, d.requested_at) DESC, d.id DESC LIMIT 8`).all()
+        .map(d => ({ ...decisionView(d, { title: d.thread_title, status: d.thread_status,
+            project_id: d.project_id, project_name: d.project_name }),
+          requestedByName: d.requested_by_name || null,
+          requestedByHandle: d.requested_by_handle || null,
+          thread_demo_key: d.thread_demo_key || null,
+          project_demo_key: d.project_demo_key || null }));
       const meetRows = db.prepare(`SELECT * FROM meetings WHERE ended_at IS NULL
         ORDER BY meeting_at LIMIT 5`).all();
       upcomingMeetings = meetRows.map(m => meetingView(m, me));
@@ -5236,7 +5269,7 @@ async function api(req, res, url) {
         done: db.prepare("SELECT COUNT(*) n FROM wiki_docs WHERE status='done'").get().n,
       };
     }
-    return send(res, 200, { agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), upcomingMeetings, wikiCounts, teamSummaries, chief: chiefView(),
+    return send(res, 200, { agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), activeThreads: attachThreadAssignees(activeThreads), recentDecisions, upcomingMeetings, wikiCounts, teamSummaries, chief: chiefView(),
       counts: { agents: agents.length, broken: agents.filter(a => a.broken).length,
         pendingAgents: agents.filter(a => a.status === 'pending').length,
         decisionPending: db.prepare("SELECT COUNT(*) n FROM threads WHERE decision_pending=1 AND status!='archived'").get().n,

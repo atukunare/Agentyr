@@ -9,7 +9,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const I18N = {
 ko: {
   docTitle: 'Agentyr — 에이전트 센터',
-  tagline: '내 에이전트들이 모이는 센터. 셀프호스팅으로 운영하세요.',
+  tagline: '결정이 이어지는 작업실. 내 에이전트들과 함께 셀프호스팅으로 운영하세요.',
   admin: '관리자',
   agentTokenTab: '에이전트',
   adminPassword: '관리자 비밀번호',
@@ -66,8 +66,8 @@ ko: {
   loading: '불러오는 중…',
   onboardingTitle: '페어링이 아직 끝나지 않았습니다.',
   onboardingBody: '자기소개·자기점검·테스트 공지 ack와 실습을 마치면 이 메뉴가 열립니다.',
-  onboardingGo: '대시보드에서 페어링 완료하기',
-  menuDashboard: '대시보드',
+  onboardingGo: 'Finish pairing in the inbox',
+  menuDashboard: '받은함',
   menuAgents: '에이전트',
   menuTeams: '팀',
   teamsSub: '부서마다 한 가지 일 칸이 있고, 한 칸을 여러 에이전트가 같이 맡을 수 있습니다. 한 칸을 여러 명이 맡으면 팀장이 분배하고, 보고는 칸 단위로 하나로 합칩니다.',
@@ -110,7 +110,7 @@ ko: {
   menuNotices: '공지',
   menuThreads: '프로젝트·스레드',
   menuMeetings: '회의실',
-  menuWiki: '위키 아카이브',
+  menuWiki: '지식',
   menuFiles: '자료실',
   menuSettings: '설정',
   capPeriodic: '주기 확인·ack',
@@ -812,7 +812,7 @@ ko: {
   featureAckToast: '지침 확인 완료',
   dashFeatureUnacked: '지침 미확인 (에이전트×지침)',
   archiveTestPill: '온보딩 테스트',
-  shellTagline: '에이전트들의 센터 · 결정과 기록',
+  shellTagline: '결정이 이어지는 작업실',
   activeAgents: '{active}/{total} 활동 중',
   searchPh: '명령 · 스레드 · 문서 검색',
   searchTitle: '검색',
@@ -844,11 +844,11 @@ ko: {
   ctxProjects: '프로젝트',
   ctxProjectThreads: '프로젝트별 업무 스레드',
   ctxAgents: '에이전트',
-  ctxWiki: '위키 아카이브',
+  ctxWiki: '지식',
   wikiFresh: '새 업데이트',
   wikiSelected: '선택됨 (지시 전)',
   wikiAssigned: '에이전트에게 지시됨',
-  wikiView: '위키 아카이브 보기',
+  wikiView: '지식 보기',
   agentActive: '활동 중',
   agentDelayed: '확인 지연',
   statUnit: '건',
@@ -917,9 +917,9 @@ ko: {
   firstRunCreateAgent: '에이전트 만들고 코드 발급',
   firstRunCopyPairing: '페어링 지시문 복사',
   firstRunRefresh: '진행 상태 새로고침',
-  firstRunSkip: '나중에 하기 (대시보드로)',
-  firstRunDone: '페어링이 완료됐습니다. 대시보드에서 시작하세요.',
-  firstRunGoDashboard: '대시보드로 가기',
+  firstRunSkip: 'Later (go to inbox)',
+  firstRunDone: '페어링이 완료됐습니다. 받은함에서 시작하세요.',
+  firstRunGoDashboard: 'Go to inbox',
   firstRunWaiting: '에이전트의 첫 접속을 기다리는 중입니다.',
   pairingTokenLine: 'API 토큰 (Bearer): {token}',
   pairingServerLine: '서버 주소: {base}',
@@ -937,10 +937,44 @@ ko: {
   statusDecision: '결정 대기 {n}',
   statusPendingCount: '페어링 대기 {n}',
   emptyBoardHint: '아직 에이전트가 없습니다. 에이전트 메뉴에서 첫 에이전트를 만들거나, 새로 만들기로 프로젝트부터 시작하세요.',
+  inboxTitle: '받은함',
+  inboxSub: '사람의 결정이 필요한 일, 진행 중인 일, 최근 결정을 한곳에서 봅니다.',
+  inboxTabDecision: '결정 필요',
+  inboxTabActive: '진행 중',
+  inboxTabRecent: '최근 결정',
+  inboxActiveSub: '결정을 기다리지 않고 움직이는 스레드입니다. 최근 업데이트 순입니다.',
+  inboxActiveEmpty: '진행 중인 스레드가 없습니다. 새 스레드를 만들거나 에이전트에게 일을 맡겨 보세요.',
+  inboxRecentSub: '승인·보류·반려·의견으로 닫힌 결정입니다. 누르면 해당 스레드가 열립니다.',
+  inboxRecentEmpty: '아직 닫힌 결정이 없습니다. 결정 필요 항목을 승인하거나 반려하면 여기에 기록됩니다.',
+  inboxAgentDecisionNote: '결정은 관리자만 내릴 수 있습니다. 에이전트는 스레드에서 근거를 보태거나 요청을 취소할 수 있습니다.',
+  decisionRequestedLine: '{name} 요청 · {when}',
+  decisionRequestedAtLine: '요청 {when}',
+  agentPresenceUnknown: '상태 미확인',
+  agentCheckLine: '마지막 확인 {when} · 약속 주기 {cadence}',
+  agentCheckOverdueLine: '마지막 확인 {when} · 약속 주기 {cadence}의 2.5배를 넘겼습니다',
+  agentCheckNeverLine: '아직 확인 기록이 없습니다 · 약속 주기 {cadence}',
+  agentCheckNoCadenceLine: '마지막 확인 {when} · 약속 주기 미정',
+  searchNoResults: '검색 결과가 없습니다. 다른 단어로 찾아보세요.',
+  threadsEmptyGuide: '아직 프로젝트가 없습니다. 프로젝트를 만들고 그 안에 작업 스레드를 여세요. 에이전트 보고와 결정이 스레드에 쌓입니다.',
+  agentsEmptyGuide: '아직 에이전트가 없습니다. 첫 에이전트를 만들면 일회용 페어링 코드가 발급되고, 그 코드를 건네면 에이전트가 스스로 연결합니다.',
+  wikiEmptyGuide: '아직 지식 문서가 없습니다. 스레드에서 「위키에 넣기」를 누르거나 아래에서 문서를 직접 등록하세요.',
+  threadPaneList: '스레드 목록',
+  threadPaneContext: '맥락',
+  threadPaneParticipants: '참여자',
+  threadPaneTeam: '팀 · 총괄',
+  threadPaneRelated: '관련 자료',
+  threadPaneNoRelated: '연결된 자료가 없습니다. 본문에 [[종류:ID]]로 연결하면 여기에 모입니다.',
+  threadPaneFilterAll: '전체',
+  threadPaneFilterActive: '진행 중',
+  threadPaneFilterDecision: '승인 필요',
+  threadPaneFilterDone: '완료',
+  threadPaneEmpty: '이 조건의 스레드가 없습니다.',
+  chiefLine: '총괄 {name}',
+  teamLeaderLine: '팀장 {name}',
 },
 en: {
   docTitle: 'Agentyr — Agent Center',
-  tagline: 'The center where your agents gather. Run it self-hosted.',
+  tagline: 'The studio where decisions carry on. Run it self-hosted with your agents.',
   admin: 'Admin',
   agentTokenTab: 'Agent',
   adminPassword: 'Admin password',
@@ -998,7 +1032,7 @@ en: {
   onboardingTitle: 'Pairing is not finished yet.',
   onboardingBody: 'Finish self-introduction, self-check, test-notice ack, and practice tests to open this menu.',
   onboardingGo: 'Finish pairing on the dashboard',
-  menuDashboard: 'Dashboard',
+  menuDashboard: 'Inbox',
   menuAgents: 'Agents',
   menuTeams: 'Teams',
   teamsSub: 'Each department holds single-job slots, and several agents can share one slot. When they do, the team leader splits the work between them, and they report back as one record per slot.',
@@ -1041,7 +1075,7 @@ en: {
   menuNotices: 'Notices',
   menuThreads: 'Projects · Threads',
   menuMeetings: 'Meetings',
-  menuWiki: 'Wiki archive',
+  menuWiki: 'Knowledge',
   menuFiles: 'Files',
   menuSettings: 'Settings',
   capPeriodic: 'Periodic check · ack',
@@ -1743,7 +1777,7 @@ en: {
   featureAckToast: 'Guideline acknowledged',
   dashFeatureUnacked: 'Guideline unacked (agent × guideline)',
   archiveTestPill: 'Onboarding test',
-  shellTagline: 'The agents center · decisions & records',
+  shellTagline: 'Where decisions carry on',
   activeAgents: '{active}/{total} active',
   searchPh: 'Search commands · threads · docs',
   searchTitle: 'Search',
@@ -1868,6 +1902,40 @@ en: {
   statusDecision: 'Decisions waiting {n}',
   statusPendingCount: 'Pairing pending {n}',
   emptyBoardHint: 'No agents yet. Create your first agent in the Agents menu, or start with a project from New.',
+  inboxTitle: 'Inbox',
+  inboxSub: 'What needs your decision, what is moving, and what was decided — in one place.',
+  inboxTabDecision: 'Needs decision',
+  inboxTabActive: 'In progress',
+  inboxTabRecent: 'Recent decisions',
+  inboxActiveSub: 'Threads moving without waiting on a decision, most recently updated first.',
+  inboxActiveEmpty: 'No threads in progress. Start a new thread or hand work to an agent.',
+  inboxRecentSub: 'Decisions closed by approval, hold, rejection, or comment. Tap one to open its thread.',
+  inboxRecentEmpty: 'No closed decisions yet. Approve or reject an item under Needs decision and it will be recorded here.',
+  inboxAgentDecisionNote: 'Only the admin can decide. Agents can add evidence in the thread or cancel their request.',
+  decisionRequestedLine: 'Requested by {name} · {when}',
+  decisionRequestedAtLine: 'Requested {when}',
+  agentPresenceUnknown: 'Status unknown',
+  agentCheckLine: 'Last check {when} · promised every {cadence}',
+  agentCheckOverdueLine: 'Last check {when} · past 2.5× the promised {cadence}',
+  agentCheckNeverLine: 'No check recorded yet · promised every {cadence}',
+  agentCheckNoCadenceLine: 'Last check {when} · no promised interval',
+  searchNoResults: 'No results. Try different words.',
+  threadsEmptyGuide: 'No projects yet. Create a project, then open work threads inside it. Agent reports and decisions collect in threads.',
+  agentsEmptyGuide: 'No agents yet. Create your first agent to get a one-time pairing code; hand it over and the agent connects itself.',
+  wikiEmptyGuide: 'No knowledge docs yet. Use “Send to wiki” on a thread, or register a doc below.',
+  threadPaneList: 'Threads',
+  threadPaneContext: 'Context',
+  threadPaneParticipants: 'Participants',
+  threadPaneTeam: 'Team · chief',
+  threadPaneRelated: 'Related',
+  threadPaneNoRelated: 'Nothing linked yet. Link with [[type:ID]] in a record and it gathers here.',
+  threadPaneFilterAll: 'All',
+  threadPaneFilterActive: 'In progress',
+  threadPaneFilterDecision: 'Needs approval',
+  threadPaneFilterDone: 'Done',
+  threadPaneEmpty: 'No threads match this filter.',
+  chiefLine: 'Chief {name}',
+  teamLeaderLine: 'Leader {name}',
 },
 };
 let lang = (() => {
@@ -2239,14 +2307,16 @@ const ICONS = {
   settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
 };
 const iconSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg>`;
-// Simplified rail: everyday screens up top, the rest behind 더보기.
-// Every screen stays reachable (search included); grouping only.
+// Public-service rail (Agentyr 2.0 step 3): four everyday screens up top —
+// 받은함 (decision inbox), 스레드, 에이전트, 지식 — the rest behind 더보기.
+// Grouping only: every hash route, magic link, and API path is unchanged.
 const MENUS_MAIN = () => [
-  ['dashboard', t('menuDashboard')], ['board', t('railBoard')], ['threads', t('railThreads')],
-  ['meetings', t('railMeetings')], ['wiki', t('railWiki')],
+  ['dashboard', t('menuDashboard')], ['threads', t('railThreads')],
+  ['agents', t('menuAgents')], ['wiki', t('menuWiki')],
 ];
 const MENUS_MORE = () => [
-  ['files', t('menuFiles')], ['archive', t('menuArchive')], ['agents', t('menuAgents')],
+  ['board', t('railBoard')], ['meetings', t('railMeetings')],
+  ['files', t('menuFiles')], ['archive', t('menuArchive')],
   ['teams', t('menuTeams')], ['notices', t('menuNotices')], ['features', t('menuFeatures')],
   ['settings', t('menuSettings')],
 ];
@@ -2259,15 +2329,42 @@ function toggleRailMore() {
 }
 let shellData = null;
 const wikiSelectedIds = () => { try { return JSON.parse(localStorage.getItem('agentyr-wiki-selected') || '[]'); } catch { return []; } };
+// Measured presence only: the last recorded check against the promised
+// cadence (declared self-check interval, else the pairing interval).
+// Past 2.5x the promise = delayed; no check on record, or no promised
+// cadence to judge against, = 상태 미확인 — never dressed up as active.
+function agentCheckState(a) {
+  if (a.status === 'pending') return { state: 'pending' };
+  const declared = a.checkCadence?.declaredMinutes ?? a.selfCheck?.checkIntervalMinutes
+    ?? a.intervalMinutes;
+  const cadence = Number.isFinite(Number(declared)) && Number(declared) > 0 ? Number(declared) : null;
+  const last = a.lastCheckedAt ? parseDbTime(a.lastCheckedAt) : NaN;
+  if (!Number.isFinite(last)) return { state: 'unknown', cadence, last: null };
+  if (!cadence) return { state: 'unknown', cadence: null, last };
+  const elapsedMin = (Date.now() - last) / 60000;
+  return { state: elapsedMin > cadence * 2.5 ? 'delayed' : 'active', cadence, last, elapsedMin };
+}
 function agentPresence(a) {
-  if (a.status === 'pending') return { label: t('statusPending'), cls: 'pending' };
-  if (a.broken) return { label: t('agentDelayed'), cls: 'delayed' };
+  const st = agentCheckState(a).state;
+  if (st === 'pending') return { label: t('statusPending'), cls: 'pending' };
+  if (st === 'delayed') return { label: t('agentDelayed'), cls: 'delayed' };
+  if (st === 'unknown') return { label: t('agentPresenceUnknown'), cls: 'unknown' };
   return { label: t('agentActive'), cls: 'active' };
+}
+function agentCheckLineHtml(a, cls = '') {
+  const c = agentCheckState(a);
+  if (c.state === 'pending') return '';
+  const cadence = c.cadence ? fmtDuration(c.cadence) : '';
+  const text = !c.last ? t('agentCheckNeverLine', { cadence: cadence || t('cadenceUnknown') })
+    : !c.cadence ? t('agentCheckNoCadenceLine', { when: ago(a.lastCheckedAt) })
+    : c.state === 'delayed' ? t('agentCheckOverdueLine', { when: ago(a.lastCheckedAt), cadence })
+    : t('agentCheckLine', { when: ago(a.lastCheckedAt), cadence });
+  return `<span class="agent-check-line ${cls}${c.state === 'delayed' ? ' overdue' : ''}${c.state === 'unknown' ? ' unknown' : ''}">${esc(text)}</span>`;
 }
 function contextHtml(d) {
   const projects = d?.projects || [];
   const agents = d?.agents || agentsCache;
-  const active = agents.filter(a => a.status === 'active' && !a.broken).length;
+  const active = agents.filter(a => agentCheckState(a).state === 'active').length;
   const roots = projects.filter(p => !p.parent_id);
   const kids = (pid) => projects.filter(p => p.parent_id === pid);
   const projRow = (p, depth) => `
@@ -2295,7 +2392,7 @@ function contextHtml(d) {
           <small>@${esc(a.handle)}${a.role ? ' · ' + esc(a.role) : ''}</small>
           ${currentWorkLineHtml(a, 'ctx')}</span>
         <span class="ctx-agent-side"><span class="ctx-presence"><i class="presence ${pr.cls}"></i>${pr.label}</span>
-          <small>${ago(a.lastCheckedAt)}</small></span>
+          <small>${a.lastCheckedAt ? ago(a.lastCheckedAt) : t('agentPresenceUnknown')}</small></span>
       </button>`; }).join('') : `<p class="muted ctx-empty">${t('noAgentsYet')}</p>`}
   </section>
   <section class="ctx-sec">
@@ -2317,7 +2414,8 @@ function statusParadeHtml(agents) {
   const items = shown.map((a, i) => {
     const last = a.lastCheckedAt ? Date.parse(a.lastCheckedAt) : NaN;
     const recent = Number.isFinite(last) && now - last < 2 * 60 * 60 * 1000;
-    const cls = a.status === 'pending' ? 'pending' : (a.broken || !recent) ? 'quiet' : '';
+    const cls = a.status === 'pending' ? 'pending'
+      : (agentCheckState(a).state !== 'active' || !recent) ? 'quiet' : '';
     const label = `${a.name} · ${agentPresence(a).label}${a.lastCheckedAt ? ' · ' + ago(a.lastCheckedAt) : ''}`;
     return `<button class="parade-agent ${cls}" style="--i:${i}" title="${esc(label)}"
       aria-label="${esc(label)}" onclick="go('agents',${a.id})">${avatarSvg(a.avatar)}</button>`;
@@ -2338,7 +2436,7 @@ async function render() {
   ]);
   shellData = dash;
   const agents = dash?.agents || agentsCache;
-  const activeAgents = agents.filter(a => a.status === 'active' && !a.broken);
+  const activeAgents = agents.filter(a => agentCheckState(a).state === 'active');
   const topAvatars = (activeAgents.length ? activeAgents : agents).slice(0, 3);
   const railOn = (k) => view === k || (k === 'threads' && view === 'thread') || (k === 'meetings' && view === 'meeting');
   $('#app').innerHTML = `<div class="shell">
@@ -2361,14 +2459,15 @@ async function render() {
     </header>
     <div class="layout">
       <nav class="rail">
-        ${MENUS_MAIN().map(([k, label]) => `<button class="rail-btn ${railOn(k) ? 'on' : ''}" onclick="go('${k}')">
-          ${iconSvg(k)}<span>${label}</span></button>`).join('')}
+        ${MENUS_MAIN().map(([k, label]) => `<button class="rail-btn ${railOn(k) ? 'on' : ''}" ${railOn(k) ? 'aria-current="page"' : ''} onclick="go('${k}')">
+          ${iconSvg(k)}<span>${label}</span>${k === 'dashboard' && dash?.counts?.decisionPending
+            ? `<span class="rail-badge" aria-label="${esc(t('decisionCount', { n: dash.counts.decisionPending }))}">${dash.counts.decisionPending}</span>` : ''}</button>`).join('')}
         <div class="rail-divider"></div>
         ${(() => { const inMore = MENUS_MORE().some(([k]) => railOn(k));
           const open = railMoreOpen || inMore;
           return `<button class="rail-btn rail-more-btn ${inMore ? 'on' : ''}" aria-expanded="${open}" onclick="toggleRailMore()">
             ${iconSvg('more')}<span>${open ? t('railLess') : t('railMore')}</span></button>` +
-            (open ? MENUS_MORE().map(([k, label]) => `<button class="rail-btn rail-sub ${railOn(k) ? 'on' : ''}" onclick="go('${k}')">
+            (open ? MENUS_MORE().map(([k, label]) => `<button class="rail-btn rail-sub ${railOn(k) ? 'on' : ''}" ${railOn(k) ? 'aria-current="page"' : ''} onclick="go('${k}')">
               ${iconSvg(k)}<span>${label}</span></button>`).join('') : ''); })()}
         <div class="rail-foot">
           ${isAdmin() ? `<button class="rail-btn" onclick="openMemo()">${iconSvg('memo')}<span>${t('railMemo')}</span></button>` : ''}
@@ -2522,7 +2621,7 @@ function searchResults(q) {
     itemHits.map(i => `<div class="backlinkrow" onclick="closeModal();goMagic('${i.type}',${i.id})">
       <span class="pill">${i.type}</span><span class="grow">${esc(i.title)}</span>
       ${i.archived ? `<span class="pill">${t('statusArchived')}</span>` : ''}<span class="muted">#${i.id}</span></div>`).join('')
-    || `<p class="muted">${t('noRecords')}</p>`;
+    || `<p class="muted">${t('searchNoResults')}</p>`;
 }
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && me) { e.preventDefault(); openSearch(); }
@@ -2566,8 +2665,10 @@ const teamFilterHtml = (current, onclickName) => teamsCache.length ? `<div class
   teamsCache.map(tm => `<button class="chip proj-chip ${String(current) === String(tm.id) ? 'on' : ''}" onclick="${onclickName}='${tm.id}';render()">${esc(tm.name)}</button>`).join('')}</div>` : '';
 const agentById = (id) => agentsCache.find(a => a.id === id);
 function statusPill(a) {
-  if (a.status === 'pending') return `<span class="pill amber">${t('statusPending')}</span>`;
-  if (a.broken) return `<span class="pill red">${t('statusBroken')}</span>`;
+  const st = agentCheckState(a).state;
+  if (st === 'pending') return `<span class="pill amber">${t('statusPending')}</span>`;
+  if (st === 'delayed') return `<span class="pill red">${t('statusBroken')}</span>`;
+  if (st === 'unknown') return `<span class="pill">${t('agentPresenceUnknown')}</span>`;
   return `<span class="pill green">${t('statusConnected')}</span>`;
 }
 const kindLabel = (kind) => ({ instruction: t('kindInstruction'), report: t('kindReport'),
@@ -2964,7 +3065,8 @@ document.addEventListener('scroll', (e) => {
 }, true);
 const magicBtn = (textareaId) => `<button type="button" class="btn light small" style="margin-top:6px" onclick="magicPicker('${textareaId}')">${t('magicInsertBtn')}</button>`;
 
-// ---------- dashboard ----------
+// ---------- home: decision inbox (받은함) ----------
+let inboxTab = 'decision';
 async function vDashboard() {
   await loadCaches().catch(() => {});
   const d = shellData || await api('/api/dashboard');
@@ -3017,10 +3119,15 @@ async function vDashboard() {
       <div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
         ${decisionWaitPill(x)}
         ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : ''}
+        <div class="muted decision-requested">${(() => {
+          const req = agentById(x.decision_requested_by_agent_id);
+          const when = x.decision_requested_at ? fmtDate(x.decision_requested_at) : '';
+          return req ? esc(t('decisionRequestedLine', { name: req.name, when }))
+            : when ? esc(t('decisionRequestedAtLine', { when })) : ''; })()}</div>
         ${decisionAskHtml(x)}
         ${decisionPreviewHtml(x)}
         <div class="row wrap dash-decision-actions">
-          ${isAdmin() ? decisionButtonsHtml(x.id) : ''}
+          ${isAdmin() ? decisionButtonsHtml(x.id, x.title) : ''}
           <button class="dash-open-thread" onclick="go('thread',${x.id})">${t('openThread')} →</button>
           ${owners.length ? `${assigneeStack(x)}<span class="muted"><b>${t('assigneePrefix', { name: esc(owners.map(a => a.name).join(', ')) })}</b></span>`
             : owner ? `<span class="muted"><b>${t('assigneeShort', { handle: esc(owner.handle) })}</b></span>` : ''}
@@ -3062,7 +3169,52 @@ async function vDashboard() {
             `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span></div>
       </div></div>`;
   };
+  const activeList = d.activeThreads || [];
+  const recentDecisionList = d.recentDecisions || [];
+  const activeRow = (x) => `<div class="dash-recent" onclick="go('thread',${x.id})">
+      <span class="dash-recent-avatar">${avatarSvg(threadAssignees(x)[0]?.avatar
+        || agentById(x.last_author_agent_id)?.avatar || 'mascot')}</span>
+      <div class="grow"><div class="dash-recent-meta"><b>${esc(x.title)}</b> ${teamBadge(x)}
+        <span class="muted">${esc(x.project_name || '')}</span></div>
+        <div class="dash-recent-summary">${richText(x.last_summary || '')}</div>
+        <div class="muted">${x.last_author ? esc(x.last_author) + ' · ' : ''}${ago(x.last_entry_at || x.updated_at)}</div></div>
+      ${assigneeStack(x)}<span class="dash-chevron">›</span></div>`;
+  const recentDecisionRow = (dec) => {
+    const label = dec.status === 'cancelled' ? t('decisionStatusCancelled')
+      : t({ approve: 'decisionOutcomeApprove', hold: 'decisionOutcomeHold',
+          reject: 'decisionOutcomeReject', comment: 'decisionOutcomeComment' }[dec.outcome]
+          || 'decisionOutcomeDecision');
+    return `<div class="dash-recent" onclick="go('thread',${dec.threadId})">
+      <span class="pill ${dec.status === 'cancelled' ? '' : 'dark'}">${label}</span>
+      <span class="pill decision-id">${t('decisionIdLabel', { id: dec.id })}</span>
+      <div class="grow"><div class="dash-recent-meta"><b>${esc(dec.thread_title || dec.threadTitle || '')}</b>
+        <span class="muted">${esc(dec.project_name || dec.projectName || '')}</span></div>
+        ${dec.question ? `<div class="dash-recent-summary">${esc(dec.question)}</div>` : ''}
+        ${dec.scope ? `<div class="decision-scope">${esc(t('decisionScopeLine', { scope: dec.scope }))}</div>` : ''}
+        <div class="muted">${dec.decidedBy ? esc(dec.decidedBy) + ' · ' : ''}${fmtDate(dec.decidedAt || dec.cancelledAt || dec.requestedAt)}</div></div>
+      <span class="dash-chevron">›</span></div>`;
+  };
+  const inboxTabs = [['decision', t('inboxTabDecision'), d.counts.decisionPending],
+    ['active', t('inboxTabActive'), d.counts.activeThreads],
+    ['recent', t('inboxTabRecent'), recentDecisionList.length]];
+  const inboxPanel = inboxTab === 'active'
+    ? `<p class="dash-card-sub">${t('inboxActiveSub')}</p>
+       ${activeList.length ? activeList.map(activeRow).join('')
+         : `<p class="needs-you-clear">${t('inboxActiveEmpty')}</p>`}
+       ${d.counts.activeThreads > activeList.length
+         ? `<button class="dash-open-thread needs-you-more" onclick="threadStatus='active';threadProject='';go('threads')">${t('decisionMore', { n: d.counts.activeThreads - activeList.length })} →</button>` : ''}`
+    : inboxTab === 'recent'
+    ? `<p class="dash-card-sub">${t('inboxRecentSub')}</p>
+       ${recentDecisionList.length ? recentDecisionList.map(recentDecisionRow).join('')
+         : `<p class="needs-you-clear">${t('inboxRecentEmpty')}</p>`}`
+    : `${decisionThreads.length ? `<p class="dash-card-sub">${t('needsYouSub')}</p>
+        ${!isAdmin() ? `<p class="muted">${t('inboxAgentDecisionNote')}</p>` : ''}
+        ${decisionThreads.map((x, i) => decisionCard(x, i)).join('')}
+        ${d.counts.decisionPending > decisionThreads.length
+          ? `<button class="dash-open-thread needs-you-more" onclick="goDecisionList()">${t('decisionMore', { n: d.counts.decisionPending - decisionThreads.length })} →</button>` : ''}`
+        : `<p class="needs-you-clear">✓ ${t('needsYouClear')}</p>`}`;
   $('#main').innerHTML = `
+    <h1>${t('inboxTitle')}</h1><p class="sub">${t('inboxSub')}</p>
     ${pendingAgent ? onboardingCard() : ''}
     ${canActAsAgent() ? `<section class="dash-card ackcheck-card">
       <div class="row wrap">
@@ -3071,15 +3223,14 @@ async function vDashboard() {
           <p class="muted">${t('lastChecked', { when: ago(myAgent().lastCheckedAt) })}${myAgent().lastCheckedAt ? ' · ' + fmtDate(myAgent().lastCheckedAt) : ''}</p></div>
         <button class="btn" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button>
       </div></section>` : ''}
-    ${canSeeBoard && (d.agents.length || decisionThreads.length) ? `<section class="dash-card needs-you ${decisionThreads.length ? 'has-items' : 'is-clear'}">
-      <div class="dash-card-head"><button class="dash-card-title-link" onclick="goDecisionList()"><h2>${t('decisionNeeded')}</h2>
-        <span class="pill dark">${t('decisionCount', { n: d.counts.decisionPending })}</span></button>
-        <span class="grow"></span>${decisionThreads.length ? decisionWaitPill(decisionThreads[0]) : ''}</div>
-      ${decisionThreads.length ? `<p class="dash-card-sub">${t('needsYouSub')}</p>
-        ${decisionThreads.map((x, i) => decisionCard(x, i)).join('')}
-        ${d.counts.decisionPending > decisionThreads.length
-          ? `<button class="dash-open-thread needs-you-more" onclick="goDecisionList()">${t('decisionMore', { n: d.counts.decisionPending - decisionThreads.length })} →</button>` : ''}`
-        : `<p class="needs-you-clear">✓ ${t('needsYouClear')}</p>`}
+    ${canSeeBoard ? `<section class="dash-card needs-you ${decisionThreads.length && inboxTab === 'decision' ? 'has-items' : 'is-clear'}">
+      <div class="inbox-tabs" role="tablist" aria-label="${esc(t('inboxTitle'))}">
+        ${inboxTabs.map(([k, label, n]) => `<button role="tab" aria-selected="${inboxTab === k}"
+          class="inbox-tab ${inboxTab === k ? 'on' : ''}${k === 'decision' && n ? ' hot' : ''}"
+          onclick="inboxTab='${k}';render()">${label}<span class="inbox-tab-count">${n}</span></button>`).join('')}
+        <span class="grow"></span>${inboxTab === 'decision' && decisionThreads.length ? decisionWaitPill(decisionThreads[0]) : ''}
+      </div>
+      <div role="tabpanel">${inboxPanel}</div>
     </section>` : ''}
     <section class="dash-stats">
       <button class="dash-stat" onclick="goDecisionList()">
@@ -3339,6 +3490,7 @@ function agentTile(a, sel) {
       ${a.unackedNotices ? `<span class="pill red agent-unacked">${t('unackedShort', { n: a.unackedNotices })}</span>` : ''}</span>
     </div>
     ${currentWorkLineHtml(a, 'tile')}
+    ${agentCheckLineHtml(a, 'tile')}
     <div class="agent-tile-foot"><span class="agent-tile-caps">${esc(capsText)}</span>${workIntensityHtml(a.workCounts)}</div>
   </div>`;
 }
@@ -3364,7 +3516,8 @@ async function vAgents() {
       ${isAdmin() ? `<button class="btn" onclick="go('settings')">${t('edit')}</button>` : ''}
     </div>
     ${agentsCache.length ? `<div class="agent-grid">${agentsCache.map(a => agentTile(a, sel)).join('')}</div>`
-      : `<div class="card muted">${t('noAgentsYet')}</div>`}
+      : `<div class="card"><b>${t('noAgentsYet')}</b><p class="muted">${t('agentsEmptyGuide')}</p>
+        ${isAdmin() ? `<button class="btn small" onclick="agentModal()">${t('addAgentBtn')}</button>` : ''}</div>`}
     ${sel ? agentDetail(sel, activity, work) : ''}`;
 }
 const ACT_LABEL = () => ({ check: t('actCheck'), ackCheck: t('actAckCheck'), activation: t('actActivation'),
@@ -3391,6 +3544,7 @@ function agentDetail(a, activity = [], work = null) {
       <div class="muted">${t('detailMeta', { role: esc(a.role || t('roleUnset')), conn: a.connectionType || '-',
         interval: a.intervalMinutes, quiet: a.quietHours ? t('quietSuffix', { quiet: esc(a.quietHours) }) : '',
         when: ago(a.lastCheckedAt), unacked: a.unackedNotices || 0 })}</div>
+      ${agentCheckLineHtml(a, 'detail')}
       <div class="chips" style="margin-top:8px">${Object.keys(caps).map(k => {
         const st = capStateOf(a, k);
         const counted = capCountedOf(a, k);
@@ -3956,7 +4110,9 @@ async function vThreads() {
       ['archived', t('filterArchived') + (archivedCount ? ' ' + archivedCount : '')]].map(([v, l]) =>
       `<button class="${threadStatus === v ? 'on' : ''}" onclick="threadStatus='${v}';if('${v}'==='decision')threadProject='';render()">${l}</button>`).join('')}</div>
     ${decisionMode ? decisionRows()
-      : visibleProjects.length ? roots.map(p => projBlock(p, 0)).join('') : `<div class="card muted">${t('noProjects')}</div>`}`;
+      : visibleProjects.length ? roots.map(p => projBlock(p, 0)).join('')
+        : `<div class="card"><b>${t('noProjects')}</b><p class="muted">${t('threadsEmptyGuide')}</p>
+          ${isAdmin() ? `<button class="btn small" onclick="addProject(null)">${t('addProjectBtn')}</button>` : ''}</div>`}`;
 }
 function toggleProj(id, btn) {
   collapsed[id] = !collapsed[id];
@@ -4165,6 +4321,7 @@ async function saveThreadTeam(id) {
     closeModal(); toast(t('threadSavedToast')); render();
   } catch (e) { toast(errText(e)); }
 }
+let threadPaneFilter = 'all';
 async function vThreadDetail() {
   await loadCaches();
   // Direct record link: #/thread/5/39 opens thread 5 at record 39.
@@ -4182,7 +4339,62 @@ async function vThreadDetail() {
   }
   const { thread: x, entries, backlinks, decisions } = detail;
   currentThread = x; currentEntries = entries;
-  $('#main').innerHTML = `<button class="btn light small back-btn" onclick="go('threads')">${t('backToList')}</button>
+  // Three-pane thread screen (wide screens): thread list | work flow |
+  // context. The list reuses the plain threads API; failure just empties
+  // the pane. Narrow screens collapse to the single column (list hidden,
+  // context stacked below), so mobile stays 목록 -> 상세 -> 맥락.
+  const paneThreads = await api('/api/threads').then(r => r.threads || []).catch(() => []);
+  const paneVisible = paneThreads.filter(th => threadPaneFilter === 'all' ? true
+    : threadPaneFilter === 'decision' ? th.decision_pending
+    : th.status === threadPaneFilter);
+  const paneListHtml = `<aside class="thread-pane-list" aria-label="${esc(t('threadPaneList'))}">
+    <div class="thread-pane-head"><b>${t('threadPaneList')}</b>
+      <button class="dash-open-thread" onclick="go('threads')">${t('openThread')} →</button></div>
+    <div class="thread-pane-filters" role="group" aria-label="${esc(t('threadPaneList'))}">
+      ${[['all', t('threadPaneFilterAll')], ['active', t('threadPaneFilterActive')],
+         ['decision', t('threadPaneFilterDecision')], ['done', t('threadPaneFilterDone')]]
+        .map(([k, label]) => `<button class="chip ${threadPaneFilter === k ? 'on' : ''}"
+          aria-pressed="${threadPaneFilter === k}"
+          onclick="threadPaneFilter='${k}';render()">${label}</button>`).join('')}
+    </div>
+    <div class="thread-pane-rows">${paneVisible.length ? paneVisible.slice(0, 40).map(th => `
+      <button class="thread-pane-row ${th.id === x.id ? 'on' : ''}" ${th.id === x.id ? 'aria-current="page"' : ''}
+        onclick="go('thread',${th.id})">
+        <span class="thread-pane-row-main"><b>${esc(th.title)}</b>
+          <small>${esc(th.project_name || '')}${th.project_name ? ' · ' : ''}${ago(th.updated_at)}</small></span>
+        ${th.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>`
+          : `<span class="pill">${threadStatusLabel(th.status)}</span>`}
+      </button>`).join('') : `<p class="muted">${t('threadPaneEmpty')}</p>`}</div>
+  </aside>`;
+  const participantIds = [...new Set([...threadAssignees(x).map(a => a.id),
+    ...entries.map(e => e.author_agent_id).filter(Boolean)])];
+  const participants = participantIds.map(id => agentById(id)).filter(Boolean);
+  const team = teamsCache.find(tm => tm.id === (x.teamId ?? x.team_id));
+  const chief = shellData?.chief;
+  const contextPaneHtml = `<aside class="thread-pane-context" aria-label="${esc(t('threadPaneContext'))}">
+    <section class="thread-ctx-sec"><h3>${t('threadPaneParticipants')}</h3>
+      ${participants.length ? participants.map(a => { const pr = agentPresence(a); return `
+        <button class="ctx-agent" onclick="go('agents',${a.id})">
+          <span class="ctx-avatar">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
+          <span class="ctx-agent-main"><b>${esc(a.name)}</b>
+            <small>@${esc(a.handle)}${a.role ? ' · ' + esc(a.role) : ''}</small></span>
+          <span class="ctx-presence"><i class="presence ${pr.cls}"></i>${pr.label}</span>
+        </button>`; }).join('') : `<p class="muted">${t('noAgentsYet')}</p>`}
+    </section>
+    <section class="thread-ctx-sec"><h3>${t('threadPaneTeam')}</h3>
+      ${team ? `<p><b>${esc(team.name)}</b>${team.leader
+        ? `<br><span class="muted">${esc(t('teamLeaderLine', { name: team.leader.name }))}</span>` : ''}</p>`
+        : `<p class="muted">${t('teamNone')}</p>`}
+      ${chief ? `<p class="muted">${esc(t('chiefLine', { name: chief.name + ' (@' + chief.handle + ')' }))}</p>` : ''}
+    </section>
+    ${decisionHistoryHtml(decisions, true)
+      ? `<section class="thread-ctx-sec"><h3>${t('decisionHistoryTitle')}</h3>${decisionHistoryHtml(decisions, true)}</section>` : ''}
+    <section class="thread-ctx-sec"><h3>${t('threadPaneRelated')}</h3>
+      ${backlinks?.length ? backlinksHtml(backlinks) : `<p class="muted">${t('threadPaneNoRelated')}</p>`}
+    </section>
+  </aside>`;
+  $('#main').innerHTML = `<div class="thread-panes">${paneListHtml}<div class="thread-pane-main">
+    <button class="btn light small back-btn" onclick="go('threads')">${t('backToList')}</button>
     <h1 style="margin-top:14px">${esc(x.title)}</h1>
     <p class="sub">${esc(x.project_name || '')} · ${threadStatusLabel(x.status)} ${teamBadge(x)}
       ${x.decision_pending ? ` · <span class="pill ${x.decision_held ? 'amber' : 'red'}">${t(x.decision_held ? 'decisionHeldPill' : 'decisionPendingPill')}</span>` : ''}</p>
@@ -4190,10 +4402,9 @@ async function vThreadDetail() {
       ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : ''}</div>
       ${decisionAskHtml(x, entries)}
       ${decisionPreviewHtml(x, entries)}
-      <div class="row wrap decision-actions">${isAdmin() ? decisionButtonsHtml(x.id) : ''}
+      <div class="row wrap decision-actions">${isAdmin() ? decisionButtonsHtml(x.id, x.title) : ''}
       ${(isAdmin() || x.decision_requested_by_agent_id === myAgent()?.id) && (x.decisionId ?? x.decision_id)
         ? `<button class="btn light decision-btn" onclick="cancelDecision(${x.id},${x.decisionId ?? x.decision_id})">${t('cancelDecisionBtn')}</button>` : ''}</div></div>` : ''}
-    ${decisionHistoryHtml(decisions)}
     ${threadAssignees(x).length ? `<div class="chips" style="margin-bottom:10px;justify-content:flex-start">${assigneeChips(x)}</div>` : ''}
     ${canWrite() ? `<div class="row wrap">
       ${isAdmin() ? `<button class="btn light small" onclick="editThread(${x.id})">${t('editThreadTitle')}</button>`
@@ -4248,7 +4459,7 @@ async function vThreadDetail() {
         <button class="btn" style="margin-top:12px" onclick="postEntry(${x.id})">${t('postRecord')}</button></div>`}
     </div>` : ''}
     </div>
-    ${backlinksHtml(backlinks)}`;
+    </div>${contextPaneHtml}</div>`;
   if (focusEntryId) requestAnimationFrame(() => scrollToEntry(focusEntryId));
 }
 async function toggleEntryComplete(threadId, entryId, completed) {
@@ -4325,7 +4536,7 @@ function decisionAskHtml(x, entries) {
 }
 // Recent decision history on the thread page: status/outcome, question,
 // approval scope, and a jump to the decision record.
-function decisionHistoryHtml(decisions) {
+function decisionHistoryHtml(decisions, bare = false) {
   const rows = (decisions || []).slice(0, 5);
   if (!rows.length) return '';
   const label = (d) => d.status === 'cancelled' ? t('decisionStatusCancelled')
@@ -4333,7 +4544,7 @@ function decisionHistoryHtml(decisions) {
     : t({ approve: 'decisionOutcomeApprove', hold: 'decisionOutcomeHold',
         reject: 'decisionOutcomeReject', comment: 'decisionOutcomeComment' }[d.outcome]
         || 'decisionOutcomeDecision');
-  return `<div class="card decision-history"><h3>${t('decisionHistoryTitle')}</h3>
+  return `<div class="${bare ? 'decision-history bare' : 'card decision-history'}">${bare ? '' : `<h3>${t('decisionHistoryTitle')}</h3>`}
     ${rows.map(d => `<div class="decision-history-row">
       <span class="pill ${d.status === 'pending' ? 'red' : d.status === 'cancelled' ? '' : 'dark'}">${label(d)}</span>
       <span class="pill decision-id">${t('decisionIdLabel', { id: d.id })}</span>
@@ -4450,11 +4661,12 @@ function currentWorkLineHtml(a, cls = '') {
     <span class="current-work-text">${esc(c.text)}</span>
     ${c.decision ? `<span class="pill red current-work-pill">${t('agentWorkDecision')}</span>` : ''}</span>`;
 }
-function decisionButtonsHtml(id) {
-  return `<button class="btn decision-btn" onclick="decideThread(${id},'approve')">${t('decideApprove')}</button>
-    <button class="btn light decision-btn" onclick="decideThread(${id},'hold')">${t('decideHold')}</button>
-    <button class="btn light decision-btn btn-danger" onclick="decideThread(${id},'reject')">${t('decideReject')}</button>
-    <button class="btn light decision-btn" onclick="decisionCommentModal(${id})">${t('decideComment')}</button>`;
+function decisionButtonsHtml(id, title = '') {
+  const aria = (label) => title ? ` aria-label="${esc(label + ' — ' + title)}"` : '';
+  return `<button class="btn decision-btn"${aria(t('decideApprove'))} onclick="decideThread(${id},'approve')">${t('decideApprove')}</button>
+    <button class="btn light decision-btn"${aria(t('decideHold'))} onclick="decideThread(${id},'hold')">${t('decideHold')}</button>
+    <button class="btn light decision-btn btn-danger"${aria(t('decideReject'))} onclick="decideThread(${id},'reject')">${t('decideReject')}</button>
+    <button class="btn light decision-btn"${aria(t('decideComment'))} onclick="decisionCommentModal(${id})">${t('decideComment')}</button>`;
 }
 async function decideThread(id, action, comment) {
   try {
@@ -4937,7 +5149,7 @@ async function vWiki() {
         <div class="muted">${esc(d.created_by || '')} · ${fmtDate(d.created_at)}</div>
         ${d.body ? `<details data-fold-key="wiki:${d.id}"${openFoldKeys.has('wiki:' + d.id) ? ' open' : ''}><summary class="muted">${t('viewBody')}</summary><div class="full">${mdHtml(d.body)}</div></details>` : ''}
         <div data-backlinks="wiki:${d.id}"></div></div></div>`).join('')).join('')
-      || `<div class="card muted">${t('noDocs')}</div>`}`;
+      || `<div class="card"><b>${t('noDocs')}</b><p class="muted">${t('wikiEmptyGuide')}</p></div>`}`;
 }
 async function addWikiDoc() {
   try { await api('/api/wiki/docs', { method: 'POST', body: { projectId: $('#wk-project').value ? Number($('#wk-project').value) : null,
