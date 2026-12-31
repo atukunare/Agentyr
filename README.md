@@ -239,6 +239,9 @@ password) in onboarding, and add more admins later in Settings — only an
 existing admin can create accounts; there is no self-registration.
 Existing single-password installs migrate automatically: the old password
 becomes the first admin account (username `admin`).
+An account created for someone else, or a password set by another admin,
+starts as a temporary password: logging in with it opens a
+change-your-password screen first, and nothing else opens until it is changed.
 Forgot an admin password? An existing admin can issue a one-time reset
 link in Settings (Admin accounts → Reset link; valid 1 hour, single use).
 If nobody can log in, the server operator issues one from the shell:

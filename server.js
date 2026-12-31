@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS web_sessions(
 CREATE TABLE IF NOT EXISTS admins(
   id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL, avatar TEXT DEFAULT 'person', password_hash TEXT NOT NULL,
+  must_change_password INTEGER DEFAULT 0,
   active INTEGER DEFAULT 1, created_by_admin_id INTEGER,
   last_login_at TEXT, created_at TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS admin_password_resets(
@@ -261,6 +262,11 @@ addColumn('threads', 'lane', "TEXT DEFAULT 'in_progress'");
 // Admin accounts: sessions and records carry which admin acted, so several
 // admins can share one tower and authorship stays unambiguous.
 addColumn('web_sessions', 'admin_id', 'INTEGER');
+// Temporary admin passwords (set by another admin, or by the operator):
+// the account must choose its own password at next login before anything
+// else opens. Existing accounts default to 0, so nobody is locked out by
+// the upgrade itself.
+addColumn('admins', 'must_change_password', 'INTEGER DEFAULT 0');
 addColumn('entries', 'author_admin_id', 'INTEGER');
 addColumn('threads', 'created_by_admin_id', 'INTEGER');
 addColumn('meeting_messages', 'author_admin_id', 'INTEGER');
@@ -1051,7 +1057,8 @@ const adminCount = () => db.prepare('SELECT COUNT(*) n FROM admins').get().n;
 function adminView(a, meAdminId = null) {
   if (!a) return null;
   return { id: a.id, username: a.username, name: a.name, avatar: a.avatar || 'person',
-    active: !!a.active, isMe: meAdminId != null && a.id === meAdminId,
+    active: !!a.active, mustChangePassword: !!a.must_change_password,
+    isMe: meAdminId != null && a.id === meAdminId,
     createdAt: a.created_at, lastLoginAt: a.last_login_at || null };
 }
 // The acting admin for this request (set in api()), for author display.
@@ -1099,7 +1106,9 @@ function redeemAdminPasswordReset(token, password) {
     .run(found.row.id);
   if (!claim.changes)
     return { status: 401, error: 'invalid or already used reset link. Ask an admin to issue a new one.' };
-  db.prepare('UPDATE admins SET password_hash=? WHERE id=?')
+  // Redeeming a reset link means the admin chose this password
+  // themselves, so no forced change follows.
+  db.prepare('UPDATE admins SET password_hash=?, must_change_password=0 WHERE id=?')
     .run(hashLoginPassword(password), found.account.id);
   db.prepare("DELETE FROM web_sessions WHERE role='admin' AND admin_id=?").run(found.account.id);
   db.prepare('DELETE FROM admin_password_resets WHERE admin_id=? AND used_at IS NULL').run(found.account.id);
@@ -2337,6 +2346,24 @@ async function api(req, res, url) {
   const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await readBody(req) : {};
   const me = auth(req);
   if (requestCtx.getStore()) requestCtx.getStore().me = me;
+  // Forced password change: an admin whose password was set for them
+  // (temporary password) can only see who they are, log out, and change
+  // their own password. Everything else — including the agent preview
+  // that rides on the admin session — stays closed until they do.
+  const mustChangeAdmin = (me?.role === 'admin' && me.admin?.must_change_password)
+    ? me.admin
+    : (me?.preview && sessionState(req).adminAccount?.must_change_password)
+      ? sessionState(req).adminAccount : null;
+  if (mustChangeAdmin) {
+    const ownChange = me.role === 'admin' && method === 'PUT'
+      && p === `/api/admin/accounts/${mustChangeAdmin.id}`
+      && Object.keys(body).every(k => k === 'password' || k === 'currentPassword');
+    const allowed = ownChange
+      || (method === 'GET' && (p === '/api/me' || p === '/api/version'))
+      || (method === 'POST' && (p === '/api/logout' || p === '/api/admin/login'));
+    if (!allowed)
+      return send(res, 403, { error: 'password change required', code: 'must_change_password' });
+  }
   // Agent preview (admin viewing as agent) can read everything an agent
   // sees but must never mutate as that agent.
   if (me?.preview && ((method !== 'GET' && p !== '/api/logout') ||
@@ -2414,9 +2441,13 @@ async function api(req, res, url) {
     if (password.length < 8) return send(res, 400, { error: 'password must be at least 8 characters' });
     if (db.prepare('SELECT 1 FROM admins WHERE lower(username)=lower(?)').get(username))
       return send(res, 409, { error: 'username already taken' });
-    const info = db.prepare('INSERT INTO admins(username,name,avatar,password_hash,created_by_admin_id) VALUES(?,?,?,?,?)')
+    // The first account is created by its owner in onboarding. Accounts
+    // created for someone else start on a temporary password: that admin
+    // must choose their own at first login.
+    const mustChange = adminCount() > 0 ? 1 : 0;
+    const info = db.prepare('INSERT INTO admins(username,name,avatar,password_hash,created_by_admin_id,must_change_password) VALUES(?,?,?,?,?,?)')
       .run(username, name, String(body.avatar || 'person').slice(0, 40),
-        hashLoginPassword(password), me.admin?.id || null);
+        hashLoginPassword(password), me.admin?.id || null, mustChange);
     const account = adminById(Number(info.lastInsertRowid));
     setSetting('admin_profile_set', '1');
     // First account created during onboarding: upgrade this session to it.
@@ -2459,7 +2490,13 @@ async function api(req, res, url) {
       // resetting it does not.
       if (isSelf && !verifyLoginPassword(String(body.currentPassword || ''), target.password_hash))
         return send(res, 401, { error: 'current password does not match' });
+      if (isSelf && target.must_change_password
+          && verifyLoginPassword(password, target.password_hash))
+        return send(res, 400, { error: 'new password must be different from the current password' });
       updates.push('password_hash=?'); params.push(hashLoginPassword(password));
+      // Choosing your own password clears the forced change; another
+      // admin setting it makes it temporary again.
+      updates.push('must_change_password=?'); params.push(isSelf ? 0 : 1);
       passwordChanged = true;
     }
     let deactivated = false;

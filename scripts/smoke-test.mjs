@@ -81,6 +81,7 @@ try {
   admin = r.setCookie.split(';')[0];
   r = await req('GET', '/api/me', { cookie: admin });
   check('me carries admin account', r.json.admin?.username === 'park' && r.json.name === 'Park' && r.json.onboarding.adminAccount === true);
+  check('first admin account needs no forced password change', r.json.admin.mustChangePassword === false);
   r = await req('POST', '/api/admin/login', { body: { password: 'test-password' } });
   check('env password no longer logs in once account exists', r.status === 401);
   r = await req('POST', '/api/admin/login', { body: { username: 'park', password: 'wrong-pass-1' } });
@@ -95,6 +96,24 @@ try {
   r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-1' } });
   const secondAdmin = r.setCookie.split(';')[0];
   check('second admin logs in', r.status === 200);
+  // temporary password: forced change before anything else opens
+  check('account created by another admin must change password',
+    r.json.admin.mustChangePassword === true, JSON.stringify(r.json));
+  r = await req('GET', '/api/me', { cookie: secondAdmin });
+  check('me reports the forced password change', r.status === 200 && r.json.admin.mustChangePassword === true);
+  r = await req('GET', '/api/dashboard', { cookie: secondAdmin });
+  check('forced change blocks other screens', r.status === 403 && r.json.code === 'must_change_password');
+  r = await req('GET', '/api/admin/accounts', { cookie: secondAdmin });
+  check('forced change blocks the account list', r.status === 403 && r.json.code === 'must_change_password');
+  r = await req('GET', '/api/dashboard', { cookie: secondAdmin, headers: { 'x-agentyr-mode': 'agent' } });
+  check('forced change blocks the agent preview too', r.status === 403 && r.json.code === 'must_change_password');
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { name: 'Sneaky' } });
+  check('forced change allows only the password change', r.status === 403 && r.json.code === 'must_change_password');
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { currentPassword: 'second-pass-1', password: 'second-pass-1' } });
+  check('forced change rejects keeping the temporary password', r.status === 400);
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { currentPassword: 'second-pass-1', password: 'second-pass-1b' } });
+  check('forced password change succeeds and clears the flag',
+    r.status === 200 && r.json.account.mustChangePassword === false, JSON.stringify(r.json));
   r = await req('GET', '/api/admin/accounts', { cookie: secondAdmin });
   check('admin account list shows both, marks self',
     r.json.accounts.length === 2 && r.json.accounts.find(a => a.username === 'second')?.isMe === true &&
@@ -114,7 +133,7 @@ try {
   // password change rules
   r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { password: 'second-pass-2' } });
   check('own password change requires current password', r.status === 401);
-  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { currentPassword: 'second-pass-1', password: 'second-pass-2' } });
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { currentPassword: 'second-pass-1b', password: 'second-pass-2' } });
   check('own password change with current password', r.status === 200);
   r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondAdmin, body: { active: false } });
   check('cannot deactivate own account', r.status === 400);
@@ -182,7 +201,17 @@ try {
     check('shell-issued reset link redeems', r.status === 200);
     r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-pass-4' } });
     check('login works after shell-issued reset', r.status === 200);
+    check('reset-link password needs no forced change', r.json.admin.mustChangePassword === false);
   }
+  // another admin setting a password makes it temporary again
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: admin, body: { password: 'second-temp-1' } });
+  check('admin-set password is marked temporary', r.status === 200 && r.json.account.mustChangePassword === true);
+  r = await req('POST', '/api/admin/login', { body: { username: 'second', password: 'second-temp-1' } });
+  check('temporary password login demands a change', r.status === 200 && r.json.admin.mustChangePassword === true);
+  const secondTemp = r.setCookie.split(';')[0];
+  r = await req('PUT', `/api/admin/accounts/${secondId}`, { cookie: secondTemp, body: { currentPassword: 'second-temp-1', password: 'second-pass-5' } });
+  check('choosing own password clears the temporary mark',
+    r.status === 200 && r.json.account.mustChangePassword === false);
 
   // admin memo (rail bottom, admin-only)
   r = await req('GET', '/api/admin/memo', { cookie: admin });

@@ -31,6 +31,14 @@ ko: {
   adminAccountLastLogin: '최근 로그인 {date}',
   adminAccountNeverLogin: '로그인 기록 없음',
   adminAccountCreatedToast: '관리자 계정을 만들었습니다',
+  adminMustChangeTitle: '비밀번호를 바꿔주세요',
+  adminMustChangeBody: '지금 비밀번호는 임시 비밀번호입니다. 새 비밀번호를 정해야 다른 화면이 열립니다.',
+  adminMustChangeNew: '새 비밀번호 (8자 이상)',
+  adminMustChangeConfirm: '새 비밀번호 확인',
+  adminMustChangeButton: '비밀번호 바꾸고 시작하기',
+  adminMustChangeMismatch: '새 비밀번호가 서로 다릅니다',
+  adminMustChangeDoneToast: '비밀번호를 바꿨습니다',
+  adminMustChangePill: '비밀번호 변경 필요',
   adminResetLink: '재설정 링크',
   adminResetLinkTitle: '비밀번호 재설정 링크',
   adminResetLinkBody: '이 링크를 열면 새 비밀번호를 직접 정할 수 있습니다. 1시간 안에 한 번만 쓸 수 있고, 바꾸면 기존 로그인은 모두 종료됩니다. 링크는 비공개로 전달하세요.',
@@ -890,6 +898,14 @@ en: {
   adminAccountLastLogin: 'Last login {date}',
   adminAccountNeverLogin: 'Never logged in',
   adminAccountCreatedToast: 'Admin account created',
+  adminMustChangeTitle: 'Change your password',
+  adminMustChangeBody: 'Your current password is temporary. Choose a new password to open the rest of the tower.',
+  adminMustChangeNew: 'New password (8+ characters)',
+  adminMustChangeConfirm: 'Confirm new password',
+  adminMustChangeButton: 'Change password and continue',
+  adminMustChangeMismatch: 'The new passwords do not match',
+  adminMustChangeDoneToast: 'Password changed',
+  adminMustChangePill: 'Password change required',
   adminResetLink: 'Reset link',
   adminResetLinkTitle: 'Password reset link',
   adminResetLinkBody: 'Opening this link lets the admin choose a new password. It works once within 1 hour, and changing the password ends every existing login. Share it privately.',
@@ -1758,6 +1774,9 @@ const ERR_KO = {
   'invalid handle or password': '아이디 또는 비밀번호가 틀렸습니다',
   'too many failed login attempts. Try again later.': '로그인 실패가 너무 많습니다. 잠시 후 다시 시도하세요.',
   'password must be at least 8 characters': '비밀번호는 8자 이상이어야 합니다',
+  'password change required': '비밀번호를 먼저 바꿔주세요',
+  'current password does not match': '현재 비밀번호가 틀렸습니다',
+  'new password must be different from the current password': '새 비밀번호는 지금 비밀번호와 달라야 합니다',
   'invalid token': '유효하지 않은 토큰입니다',
   'pairing code required': '페어링 코드를 입력하세요',
   'invalid or already used pairing code. Ask the admin to issue a new code.': '유효하지 않거나 이미 사용된 페어링 코드입니다. 관리자에게 새 코드 발급을 요청하세요.',
@@ -2032,6 +2051,37 @@ async function doAdminLogin() { try { setViewMode('admin');
 async function doAgentLogin() { try { setViewMode('agent'); await api('/api/agent/login', { method: 'POST', body: { token: $('#tk').value.trim() } }); await boot(); } catch (e) { toast(errText(e)); } }
 async function doPairLogin() { try { setViewMode('agent'); await api('/api/agent/pair-login', { method: 'POST', body: { code: $('#pc').value.trim() } }); await boot(); } catch (e) { toast(errText(e)); } }
 async function doPasswordLogin() { try { setViewMode('agent'); await api('/api/agent/password-login', { method: 'POST', body: { handle: $('#login-id').value.trim(), password: $('#login-pw').value } }); await boot(); } catch (e) { toast(errText(e)); } }
+// Forced password change: a temporary admin password opens nothing else.
+// The server enforces the same rule, so this screen is not just cosmetic.
+const mustChangePassword = () => !!(isAdmin() && me.admin?.mustChangePassword);
+function renderMustChangePassword() {
+  $('#app').innerHTML = `<div class="login">${logoHtml}
+    <h2 style="margin:18px 0 6px">${t('adminMustChangeTitle')}</h2>
+    <p class="muted">${t('adminMustChangeBody')}</p>
+    <form method="post" onsubmit="event.preventDefault();doMustChangePassword()">
+      <label style="text-align:left" for="mc-current">${t('adminAccountCurrentPassword')}</label>
+      <input id="mc-current" name="current-password" type="password" autocomplete="current-password">
+      <label style="text-align:left" for="mc-new">${t('adminMustChangeNew')}</label>
+      <input id="mc-new" name="new-password" type="password" autocomplete="new-password">
+      <label style="text-align:left" for="mc-confirm">${t('adminMustChangeConfirm')}</label>
+      <input id="mc-confirm" name="confirm-password" type="password" autocomplete="new-password">
+      <button class="btn" type="submit" style="width:100%;margin-top:14px">${t('adminMustChangeButton')}</button></form>
+    <button class="btn light" style="width:100%;margin-top:10px" onclick="logout()">${t('logout')}</button>
+    <div style="margin-top:22px;display:flex;justify-content:center">${langToggleHtml()}</div>
+  </div>`;
+  setTimeout(() => $('#mc-current')?.focus(), 50);
+}
+async function doMustChangePassword() {
+  const next = $('#mc-new').value;
+  if (next !== $('#mc-confirm').value) { toast(t('adminMustChangeMismatch')); return; }
+  try {
+    await api(`/api/admin/accounts/${me.admin.id}`, { method: 'PUT',
+      body: { currentPassword: $('#mc-current').value, password: next } });
+    syncMe(await api('/api/me'));
+    toast(t('adminMustChangeDoneToast'));
+    view = 'dashboard'; viewArg = null; render();
+  } catch (e) { toast(errText(e)); }
+}
 async function logout() {
   // Explicit logout clears only the real session behind the current view
   // (preview is backed by the admin session); the other login survives.
@@ -2149,6 +2199,7 @@ function statusParadeHtml(agents) {
 }
 async function render() {
   stopMeetingRoomTimers();
+  if (mustChangePassword()) { renderMustChangePassword(); return; }
   replaceRoute();
   const who = isAdmin() ? { name: me.name, avatar: me.avatar, sub: t('admin') }
     : { name: me.agent.name, avatar: me.agent.avatar, sub: '@' + me.agent.handle + ' · Lv.' + me.agent.level + (me.preview ? ' · ' + t('previewMode') : '') };
@@ -2306,6 +2357,7 @@ async function switchMode(mode) {
   // (or the real agent session when one exists); agent -> admin returns
   // without re-login when the admin session exists, otherwise it asks for
   // the admin password while keeping the agent session alive.
+  if (mustChangePassword()) { renderMustChangePassword(); return; }
   if (me && (mode === 'admin') === isAdmin()) return;
   if (mode === 'admin' && !sessions.admin) { renderLogin('admin'); return; }
   setViewMode(mode);
@@ -5293,7 +5345,7 @@ async function vSettings() {
     ${adminAccounts ? `<div class="card"><b>${t('adminAccounts')}</b><p class="muted">${t('adminAccountsBody')}</p>
       ${adminAccounts.map(a => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
         <span class="ctx-avatar">${avatarSvg(a.avatar)}</span>
-        <div class="grow"><b>${esc(a.name)}</b>${a.isMe ? ` <span class="pill">${t('adminAccountMe')}</span>` : ''}${a.active ? '' : ` <span class="pill red">${t('adminAccountInactive')}</span>`}
+        <div class="grow"><b>${esc(a.name)}</b>${a.isMe ? ` <span class="pill">${t('adminAccountMe')}</span>` : ''}${a.active ? '' : ` <span class="pill red">${t('adminAccountInactive')}</span>`}${a.mustChangePassword ? ` <span class="pill">${t('adminMustChangePill')}</span>` : ''}
           <div class="muted">@${esc(a.username)} · ${a.lastLoginAt ? esc(t('adminAccountLastLogin', { date: fmtDate(a.lastLoginAt) })) : t('adminAccountNeverLogin')}</div></div>
         ${a.active ? `<button class="btn light small" onclick="adminPasswordResetLink(${a.id})">${t('adminResetLink')}</button>` : ''}
         <button class="btn light small" onclick="adminAccountModal(${a.id})">${t('edit')}</button></div>`).join('')}
