@@ -2084,6 +2084,190 @@ try {
   check('admin clears chief', r.status === 200 && r.json.chief === null);
   r = await req('GET', '/api/teams', { cookie: admin });
   check('chief null after clear', r.json.chief === null);
+
+  // Ywiky approval sync (2.0 step 5): propose -> diff -> approve appends
+  // to the project canonical doc -> export -> local reflection report.
+  r = await req('POST', '/api/projects', { cookie: admin, body: { name: '동기화 프로젝트' } });
+  const syncProj = r.json.id;
+  r = await req('POST', '/api/wiki/docs', { cookie: admin,
+    body: { projectId: syncProj, title: '동기화 대표 문서', body: '# 대표 문서\n\n기존 내용입니다.' } });
+  const syncDocId = r.json.id;
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: syncProj,
+    title: '동기화 스레드', body: '동기화할 스레드', assigneeAgentId: agent1 } });
+  const syncThreadId = r.json.id;
+  r = await req('POST', `/api/threads/${syncThreadId}/entries`, { cookie: admin,
+    body: { kind: 'decision', summary: '동기화 결정', body: '이 결정을 위키에 남깁니다.' } });
+  const syncDecisionEntry = r.json.id;
+  r = await req('POST', `/api/threads/${syncThreadId}/entries`, { token: tok1,
+    body: { kind: 'report', summary: '동기화 완료 보고', body: '작업이 끝났습니다.' } });
+  const syncReportEntry = r.json.id;
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok2,
+    body: { threadId: syncThreadId, entryIds: [syncDecisionEntry] } });
+  check('outsider agent cannot propose wiki sync', r.status === 403, JSON.stringify(r.json));
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: syncThreadId, entryIds: [] } });
+  check('wiki sync requires selected entries', r.status === 400);
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: syncThreadId, entryIds: [syncDecisionEntry, syncReportEntry] } });
+  const syncProposalId = r.json.proposal?.id;
+  check('assignee proposes sync against project canonical doc with diff + sources',
+    r.status === 201 && r.json.proposal.status === 'pending' &&
+    r.json.proposal.wikiDocId === syncDocId &&
+    r.json.proposal.sources.length === 2 &&
+    r.json.proposal.sources[0].link.includes(`/#/thread/${syncThreadId}/${syncDecisionEntry}`) &&
+    r.json.proposal.diff.addedLines.some(l => l.includes('동기화 결정')) &&
+    r.json.proposal.diff.contextLines.some(l => l.includes('기존 내용입니다')) &&
+    r.json.proposal.diff.removedCount === 0 &&
+    r.json.proposal.canApprove === false,
+    JSON.stringify(r.json).slice(0, 400));
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: syncThreadId, entryIds: [syncDecisionEntry] } });
+  check('same entry cannot be proposed twice (dedupe by record ID)', r.status === 409);
+  r = await req('GET', `/api/wiki/sync-proposals/${syncProposalId}/export`, { token: tok1 });
+  check('pending proposal cannot be exported as approved', r.status === 409);
+  r = await req('POST', `/api/wiki/sync-proposals/${syncProposalId}/approve`,
+    { token: tok1, body: {} });
+  check('non-chief agent cannot approve wiki sync', r.status === 403);
+  await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: agent2 } });
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('chief check carries wiki sync awaiting approval',
+    r.json.pending.wikiSync?.some(x => x.id === syncProposalId && x.status === 'pending') &&
+    r.json.counts.wikiSync >= 1, JSON.stringify(r.json.counts));
+  const syncCursor = r.json.cursor;
+  r = await req('POST', `/api/wiki/sync-proposals/${syncProposalId}/approve`,
+    { token: tok2, body: {} });
+  check('chief approves: appended, queued for local reflection',
+    r.status === 200 && r.json.proposal.status === 'approved' &&
+    r.json.proposal.awaitingLocal === true && r.json.proposal.decidedBy,
+    JSON.stringify(r.json).slice(0, 300));
+  r = await req('GET', '/api/wiki', { cookie: admin });
+  let syncDoc = r.json.docs.find(d => d.id === syncDocId);
+  check('approval appends to canonical doc with marker + source links, old content kept',
+    syncDoc.body.includes('기존 내용입니다') &&
+    syncDoc.body.includes(`<!-- agentyr-sync proposal:${syncProposalId} -->`) &&
+    syncDoc.body.includes(`[[thread:${syncThreadId}]] 기록 #${syncDecisionEntry}`) &&
+    syncDoc.sync_canonical === 1 &&
+    r.json.syncProposals.some(x => x.id === syncProposalId && x.status === 'approved'));
+  r = await req('POST', `/api/wiki/sync-proposals/${syncProposalId}/approve`,
+    { cookie: admin, body: {} });
+  check('re-approve is idempotent (already)', r.status === 200 && r.json.already === true);
+  r = await req('GET', '/api/wiki', { cookie: admin });
+  syncDoc = r.json.docs.find(d => d.id === syncDocId);
+  check('idempotent approve does not append twice',
+    syncDoc.body.split(`agentyr-sync proposal:${syncProposalId}`).length === 2);
+  r = await req('GET', `/api/wiki/sync-proposals/${syncProposalId}/export`, { token: tok1 });
+  check('approved proposal exports Markdown for local Ywiky',
+    r.status === 200 && r.text.includes('로컬 위키에 추가할 내용') &&
+    r.text.includes(`agentyr-sync proposal:${syncProposalId}`) &&
+    r.text.includes(`/api/wiki/sync-proposals/${syncProposalId}/applied`));
+  r = await req('GET', '/api/wiki/sync-proposals/export', { token: tok2 });
+  check('bulk export carries the approved queue',
+    r.status === 200 && r.text.includes(`위키 동기화 제안 #${syncProposalId}`));
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(syncCursor), { token: tok2 });
+  check('delta carries approved wiki sync awaiting local reflection',
+    r.json.delta.wikiSync?.some(x => x.id === syncProposalId && x.status === 'approved'));
+  r = await req('POST', `/api/wiki/sync-proposals/${syncProposalId}/applied`,
+    { token: tok1, body: { note: '로컬 Ywiky 반영 완료' } });
+  check('proposer reports local reflection done',
+    r.status === 200 && r.json.proposal.status === 'applied' &&
+    r.json.proposal.appliedNote === '로컬 Ywiky 반영 완료');
+  r = await req('POST', `/api/wiki/sync-proposals/${syncProposalId}/applied`,
+    { token: tok1, body: {} });
+  check('applied report is idempotent', r.status === 200 && r.json.already === true);
+  // conflict: target changed after proposal -> parked, never overwritten
+  r = await req('POST', `/api/threads/${syncThreadId}/entries`, { token: tok1,
+    body: { kind: 'report', summary: '충돌 테스트 보고', body: '충돌 제안 본문' } });
+  const conflictEntry = r.json.id;
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: syncThreadId, entryIds: [conflictEntry] } });
+  const conflictProposalId = r.json.proposal?.id;
+  check('second proposal targets same canonical doc',
+    r.status === 201 && r.json.proposal.wikiDocId === syncDocId);
+  r = await req('GET', '/api/wiki', { cookie: admin });
+  const docBeforeConflict = r.json.docs.find(d => d.id === syncDocId).body;
+  await req('PUT', '/api/wiki/docs/' + syncDocId, { cookie: admin,
+    body: { body: docBeforeConflict + '\n\n관리자가 직접 고친 줄' } });
+  r = await req('POST', `/api/wiki/sync-proposals/${conflictProposalId}/approve`,
+    { cookie: admin, body: {} });
+  check('approve after target change parks as conflict (409, no overwrite)',
+    r.status === 409 && r.json.conflict === true &&
+    r.json.proposal.status === 'conflict', JSON.stringify(r.json).slice(0, 300));
+  r = await req('GET', '/api/wiki', { cookie: admin });
+  syncDoc = r.json.docs.find(d => d.id === syncDocId);
+  check('conflict leaves target doc untouched by the proposal',
+    syncDoc.body.includes('관리자가 직접 고친 줄') &&
+    !syncDoc.body.includes(`agentyr-sync proposal:${conflictProposalId}`));
+  r = await req('POST', `/api/wiki/sync-proposals/${conflictProposalId}/rebase`,
+    { token: tok1, body: {} });
+  check('non-chief cannot rebase a conflicted proposal', r.status === 403);
+  r = await req('POST', `/api/wiki/sync-proposals/${conflictProposalId}/rebase`,
+    { cookie: admin, body: {} });
+  check('admin rebases conflict onto current doc for re-review',
+    r.status === 200 && r.json.proposal.status === 'pending' &&
+    r.json.proposal.diff.targetChanged === false);
+  r = await req('POST', `/api/wiki/sync-proposals/${conflictProposalId}/approve`,
+    { cookie: admin, body: {} });
+  check('rebased proposal approves and appends',
+    r.status === 200 && r.json.proposal.status === 'approved');
+  // reject frees the source entry for a fresh proposal
+  r = await req('POST', `/api/threads/${syncThreadId}/entries`, { token: tok1,
+    body: { kind: 'report', summary: '반려 테스트 보고', body: '반려될 제안' } });
+  const rejectEntry = r.json.id;
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: syncThreadId, entryIds: [rejectEntry] } });
+  const rejectProposalId = r.json.proposal?.id;
+  r = await req('POST', `/api/wiki/sync-proposals/${rejectProposalId}/reject`,
+    { token: tok2, body: { note: '아직 이릅니다' } });
+  check('chief rejects a proposal', r.status === 200 && r.json.proposal.status === 'rejected');
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: syncThreadId, entryIds: [rejectEntry] } });
+  check('rejected entry can be proposed again', r.status === 201);
+  const reproposalId = r.json.proposal?.id;
+  await req('POST', `/api/wiki/sync-proposals/${reproposalId}/reject`, { cookie: admin, body: {} });
+  // team leader can propose for a team thread they lead
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: syncProj,
+    title: '팀 동기화 스레드', body: '팀 스레드', teamId, assigneeAgentId: agent2 } });
+  const teamSyncThreadId = r.json.id;
+  r = await req('POST', `/api/threads/${teamSyncThreadId}/entries`, { token: tok2,
+    body: { kind: 'report', summary: '팀 완료 보고', body: '팀 작업 완료' } });
+  const teamSyncEntry = r.json.id;
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: teamSyncThreadId, entryIds: [teamSyncEntry] } });
+  check('team leader proposes sync for a team thread',
+    r.status === 201 && r.json.proposal.status === 'pending', JSON.stringify(r.json).slice(0, 200));
+  const teamProposalId = r.json.proposal?.id;
+  await req('POST', `/api/wiki/sync-proposals/${teamProposalId}/reject`, { cookie: admin, body: {} });
+  // no canonical doc yet: approval creates it and flags it canonical
+  r = await req('POST', '/api/projects', { cookie: admin, body: { name: '문서 없는 프로젝트' } });
+  const syncProj2 = r.json.id;
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: syncProj2,
+    title: '첫 동기화 스레드', body: '첫 스레드', assigneeAgentId: agent1 } });
+  const syncThread2Id = r.json.id;
+  r = await req('POST', `/api/threads/${syncThread2Id}/entries`, { token: tok1,
+    body: { kind: 'report', summary: '첫 완료 보고', body: '대표 문서가 생깁니다' } });
+  const syncEntry2 = r.json.id;
+  r = await req('POST', '/api/wiki/sync-proposals', { token: tok1,
+    body: { threadId: syncThread2Id, entryIds: [syncEntry2] } });
+  const syncProposal2Id = r.json.proposal?.id;
+  check('proposal without existing doc has no target yet',
+    r.status === 201 && r.json.proposal.wikiDocId === null);
+  r = await req('POST', `/api/wiki/sync-proposals/${syncProposal2Id}/approve`,
+    { cookie: admin, body: {} });
+  check('approval creates the canonical doc',
+    r.status === 200 && r.json.proposal.wikiDocId > 0 &&
+    r.json.proposal.wikiDoc.canonical === true &&
+    r.json.proposal.wikiDoc.title.includes('문서 없는 프로젝트'));
+  r = await req('GET', '/api/wiki/sync-proposals?status=approved', { cookie: admin });
+  check('sync proposal list filters by status with counts',
+    r.status === 200 && r.json.proposals.every(x => x.status === 'approved') &&
+    r.json.counts.applied >= 1 && r.json.counts.rejected >= 2);
+  const appSrcSync = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  check('frontend wiki sync wired (list/diff/approve/export/modal, ko/en)',
+    appSrcSync.includes('wikiSyncHtml') && appSrcSync.includes('wikiSyncModal') &&
+    appSrcSync.includes('wikiSyncDiffHtml') && appSrcSync.includes('sync-proposals') &&
+    appSrcSync.includes('위키 동기화 제안') && appSrcSync.includes('Wiki sync proposals') &&
+    appSrcSync.includes('pending.wikiSync'));
+  await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: null } });
   r = await req('GET', '/api/check', { token: tok1 });
   check('check carries my team slots with leader info', r.status === 200 &&
     r.json.pending.teamSlots.some(x => x.title === '후보 수집' && x.teamName === '리서치' &&

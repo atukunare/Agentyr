@@ -294,6 +294,40 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_standing_orders_thread
   ON standing_orders(thread_id, status, id)`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_standing_orders_agent
   ON standing_orders(agent_id, status, next_run_at, id)`);
+// Ywiky approval sync (Agentyr 2.0 step 5): selected thread records become
+// a change proposal against ONE canonical wiki doc per project. Nothing
+// lands in the doc until the admin (or chief) approves the diff preview;
+// approval appends (never overwrites) with source links, and the same
+// source entry can never be reflected twice (wiki_sync_sources + an
+// in-body marker). If the target doc changed since the proposal was made,
+// approval parks it as 'conflict' for re-review instead of appending.
+// Approved proposals then wait in a queue for the local Ywiky reflection:
+// the server cannot write a local wiki, so the approved addition is
+// downloadable as Markdown export and the agent who reflected it locally
+// reports completion (status 'applied'). No Ywiky = the export is the
+// deliverable; unreflected proposals simply stay queued ('approved').
+addColumn('wiki_docs', 'sync_canonical', 'INTEGER DEFAULT 0');
+db.exec(`CREATE TABLE IF NOT EXISTS wiki_sync_proposals(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER, wiki_doc_id INTEGER,
+  thread_id INTEGER, title TEXT NOT NULL, body TEXT NOT NULL,
+  base_hash TEXT DEFAULT '', base_tail TEXT DEFAULT '',
+  status TEXT DEFAULT 'pending',
+  created_by TEXT, created_by_agent_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now')),
+  decided_by TEXT, decided_by_agent_id INTEGER, decided_at TEXT,
+  decision_note TEXT DEFAULT '',
+  exported_at TEXT,
+  applied_by TEXT, applied_by_agent_id INTEGER, applied_at TEXT,
+  applied_note TEXT DEFAULT '')`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_wiki_sync_status
+  ON wiki_sync_proposals(status, id)`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_wiki_sync_project
+  ON wiki_sync_proposals(project_id, status, id)`);
+db.exec(`CREATE TABLE IF NOT EXISTS wiki_sync_sources(
+  proposal_id INTEGER NOT NULL, entry_id INTEGER NOT NULL,
+  thread_id INTEGER, PRIMARY KEY(proposal_id, entry_id))`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_wiki_sync_sources_entry
+  ON wiki_sync_sources(entry_id)`);
 // Backfill/reconcile on every boot (idempotent): a legacy flagged thread
 // with no decision history at all gets a pending row from its mirror
 // fields (a flagged thread whose history exists but has no pending row is
@@ -2004,6 +2038,184 @@ function standingOrderStopHint(threadId) {
     ...entryLinkFields(threadId, last.id) };
 }
 
+
+// ---- Ywiky approval sync (Agentyr 2.0 step 5) ----
+// Statuses: pending (awaiting approval) -> conflict (target changed,
+// parked for re-review, never overwritten) -> approved (appended to the
+// canonical Agentyr wiki doc, waiting for local Ywiky reflection /
+// Markdown export) -> applied (local reflection reported). rejected is
+// terminal and frees its source entries for a new proposal.
+const WIKI_SYNC_STATUSES = ['pending', 'conflict', 'approved', 'applied', 'rejected'];
+const wikiSyncHash = (text) => crypto.createHash('sha256')
+  .update(String(text || ''), 'utf8').digest('hex');
+const wikiSyncTail = (text) => String(text || '').replace(/\r\n?/g, '\n')
+  .split('\n').filter(l => l.trim()).slice(-5).join('\n');
+const wikiSyncMarker = (proposalId) => `<!-- agentyr-sync proposal:${proposalId} -->`;
+// The one canonical doc a project's sync accumulates into: the flagged
+// doc, else the earliest doc of the project (deterministic), else null
+// (approval then creates it and flags it canonical).
+function canonicalWikiDoc(projectId) {
+  const where = projectId ? 'project_id=?' : 'project_id IS NULL';
+  const args = projectId ? [projectId] : [];
+  return db.prepare(`SELECT * FROM wiki_docs WHERE ${where}
+    ORDER BY COALESCE(sync_canonical,0) DESC, id ASC LIMIT 1`).get(...args) || null;
+}
+function wikiSyncSources(proposalId) {
+  return db.prepare(`SELECT s.entry_id, s.thread_id, e.kind, e.summary, e.author,
+      e.created_at, t.title thread_title
+    FROM wiki_sync_sources s
+    LEFT JOIN entries e ON e.id=s.entry_id
+    LEFT JOIN threads t ON t.id=s.thread_id
+    WHERE s.proposal_id=? ORDER BY s.entry_id`).all(proposalId)
+    .map(r => ({ entryId: r.entry_id, threadId: r.thread_id,
+      kind: r.kind || null, summary: r.summary || '',
+      author: r.author || null, createdAt: r.created_at || null,
+      threadTitle: r.thread_title || null,
+      ...(r.thread_id ? entryLinkFields(r.thread_id, r.entry_id) : {}) }));
+}
+// Entries already claimed by a live (non-rejected) proposal. This is the
+// dedupe guard: a record ID is reflected at most once, ever.
+function wikiSyncClaimedEntries(entryIds, exceptProposalId = null) {
+  if (!entryIds.length) return [];
+  const marks = entryIds.map(() => '?').join(',');
+  return db.prepare(`SELECT s.entry_id, s.proposal_id, p.status
+    FROM wiki_sync_sources s JOIN wiki_sync_proposals p ON p.id=s.proposal_id
+    WHERE s.entry_id IN (${marks}) AND p.status!='rejected'
+      AND (? IS NULL OR p.id!=?)`).all(...entryIds, exceptProposalId, exceptProposalId);
+}
+// Create: admin, chief, the leader of the source thread's team, or a
+// thread assignee (담당). Approve/reject/rebase: admin or chief only.
+function canCreateWikiSync(me, thread) {
+  if (!me) return false;
+  if (me.role === 'admin') return true;
+  if (me.role !== 'agent' || !me.agent) return false;
+  if (isChief(me.agent.id)) return true;
+  if (!thread) return false;
+  if (thread.team_id && db.prepare(
+      'SELECT 1 FROM teams WHERE id=? AND leader_agent_id=?')
+      .get(thread.team_id, me.agent.id)) return true;
+  return !!db.prepare('SELECT 1 FROM thread_assignees WHERE thread_id=? AND agent_id=?')
+    .get(thread.id, me.agent.id);
+}
+function canApproveWikiSync(me) {
+  return !!me && (me.role === 'admin' ||
+    (me.role === 'agent' && me.agent && isChief(me.agent.id)));
+}
+// Local-reflection completion: admin, chief, the proposer, the source
+// thread's team leader, or a thread assignee (whoever did the local work).
+function canApplyWikiSync(me, proposal, thread) {
+  if (canApproveWikiSync(me)) return true;
+  if (!me || me.role !== 'agent' || !me.agent) return false;
+  if (proposal.created_by_agent_id === me.agent.id) return true;
+  return canCreateWikiSync(me, thread);
+}
+function wikiSyncDiff(proposal, doc) {
+  const addedLines = String(proposal.body || '').replace(/\r\n?/g, '\n').split('\n');
+  const contextLines = proposal.base_tail
+    ? proposal.base_tail.split('\n') : [];
+  const currentHash = doc ? wikiSyncHash(doc.body) : '';
+  return {
+    // Append-only change: context tail of the target as it was when the
+    // proposal was made, then every added line. Nothing is removed.
+    contextLines, addedLines, removedLines: [],
+    addedCount: addedLines.filter(l => l.trim()).length, removedCount: 0,
+    baseHash: proposal.base_hash || '', currentHash,
+    targetChanged: (proposal.base_hash || '') !== currentHash,
+    text: [...contextLines.map(l => '  ' + l),
+      ...addedLines.map(l => '+ ' + l)].join('\n'),
+  };
+}
+function wikiSyncView(r, me = null) {
+  if (!r) return null;
+  const doc = r.wiki_doc_id
+    ? db.prepare('SELECT id,title,project_id,body,updated_at,sync_canonical FROM wiki_docs WHERE id=?')
+        .get(r.wiki_doc_id) : null;
+  const project = r.project_id
+    ? db.prepare('SELECT id,name FROM projects WHERE id=?').get(r.project_id) : null;
+  const thread = r.thread_id
+    ? db.prepare('SELECT id,title,team_id,project_id FROM threads WHERE id=?').get(r.thread_id) : null;
+  const diff = wikiSyncDiff(r, doc);
+  return { id: r.id, projectId: r.project_id ?? null, project_id: r.project_id ?? null,
+    project: project ? { ...project, ...linkFields(projectPath(project.id)) } : null,
+    wikiDocId: r.wiki_doc_id ?? null, wiki_doc_id: r.wiki_doc_id ?? null,
+    wikiDoc: doc ? { id: doc.id, title: doc.title, projectId: doc.project_id ?? null,
+      canonical: !!doc.sync_canonical, updatedAt: doc.updated_at,
+      ...linkFields(wikiDocPath(doc.id)) } : null,
+    threadId: r.thread_id ?? null, thread_id: r.thread_id ?? null,
+    thread: thread ? { id: thread.id, title: thread.title,
+      ...linkFields(threadPath(thread.id)) } : null,
+    title: r.title, body: r.body, status: r.status,
+    sources: wikiSyncSources(r.id),
+    diff, conflict: r.status === 'conflict' || (r.status === 'pending' && diff.targetChanged),
+    createdBy: r.created_by || null, created_by: r.created_by || null,
+    createdByAgentId: r.created_by_agent_id ?? null,
+    createdAt: r.created_at, created_at: r.created_at,
+    decidedBy: r.decided_by || null, decidedAt: r.decided_at || null,
+    decisionNote: r.decision_note || '',
+    exportedAt: r.exported_at || null,
+    appliedBy: r.applied_by || null, appliedAt: r.applied_at || null,
+    appliedNote: r.applied_note || '',
+    awaitingLocal: r.status === 'approved',
+    canApprove: me ? canApproveWikiSync(me) : false,
+    canApply: me ? canApplyWikiSync(me, r, thread) : false,
+    ...linkFields('/#/wiki') };
+}
+// What this agent must act on, cursor-independent like pending decisions:
+// the chief sees proposals awaiting approval (incl. conflicts); the
+// chief/proposer sees approved ones still waiting for local reflection.
+function myWikiSync(agentId) {
+  const chief = isChief(agentId);
+  const rows = db.prepare(`SELECT * FROM wiki_sync_proposals
+    WHERE status IN ('pending','conflict','approved')
+      AND ((? AND status IN ('pending','conflict','approved'))
+        OR (status='approved' AND created_by_agent_id=?))
+    ORDER BY id`).all(chief ? 1 : 0, agentId);
+  return rows.map(r => wikiSyncView(r, { role: 'agent', agent: { id: agentId } }));
+}
+// Compose the addition from the selected records when the proposer did
+// not write their own body: headline + full record text, source kept.
+function composeWikiSyncBody(entries) {
+  return entries.map(e => {
+    const headline = String(e.summary || '').trim() ||
+      String(e.body || '').split('\n').find(x => x.trim()) || `기록 #${e.id}`;
+    const body = String(e.body || '').trim();
+    return `### ${headline}\n\n${body && body !== headline ? body + '\n\n' : ''}` +
+      `- 출처 기록: [[thread:${e.thread_id}]] 기록 #${e.id} · ${e.author || '-'} · ${String(e.created_at || '').slice(0, 16)}`;
+  }).join('\n\n');
+}
+// Markdown export of an approved proposal: what to append to the local
+// Ywiky doc (or keep as the deliverable when there is no Ywiky).
+function wikiSyncExportMarkdown(r) {
+  const view = wikiSyncView(r);
+  const lines = [
+    `# 위키 동기화 제안 #${r.id} · Wiki sync proposal #${r.id}`,
+    '',
+    `- 제목 (title): ${r.title}`,
+    `- 프로젝트 (project): ${view.project ? view.project.name : '-'}`,
+    `- 대상 문서 (target doc): ${view.wikiDoc ? `${view.wikiDoc.title} [[wiki:${view.wikiDoc.id}]]` : '(승인 시 생성)'}`,
+    `- 상태 (status): ${r.status}`,
+    `- 제안 (proposed by): ${r.created_by || '-'} · ${r.created_at || ''}`,
+    `- 승인 (approved by): ${r.decided_by || '-'} · ${r.decided_at || ''}`,
+    '- 출처 기록 (source records):',
+    ...view.sources.map(s => `  - 기록 #${s.entryId} · [[thread:${s.threadId}]] ${s.threadTitle || ''} · ${s.summary || ''}${s.link ? ' · ' + s.link : ''}`),
+    '',
+    '## 로컬 위키에 추가할 내용 · Append to the local wiki doc',
+    '',
+    wikiSyncMarker(r.id),
+    '',
+    r.body,
+    '',
+    `- 출처 (source): ${view.sources.map(s => `[[thread:${s.threadId}]] 기록 #${s.entryId}`).join(', ')} · 동기화 제안 #${r.id} · 승인 ${r.decided_by || '-'} ${r.decided_at || ''}`,
+    '',
+    '반영 후 Agentyr에 완료를 보고하세요: ' +
+      `POST /api/wiki/sync-proposals/${r.id}/applied`,
+    'After reflecting locally, report completion: ' +
+      `POST /api/wiki/sync-proposals/${r.id}/applied`,
+    '',
+  ];
+  return lines.join('\n');
+}
+
 // Mention calling: [[@handle]] / [[agent:@handle]] in a thread record is a
 // call, not just a link — each mentioned agent gets a targeted notice so it
 // can pick the work up on its periodic check even when it is not an assignee.
@@ -2435,7 +2647,11 @@ function deltaCheck(agent, boundary) {
   // pending decisions) so a paused/ended order is noticed on the next
   // check instead of running on from a stale schedule.
   const standingOrders = myActiveStandingOrders(aid);
-  return { threads, mentions, notices, decisions, meetings, standingOrders,
+  // Wiki sync queue rides every delta too (cursor-independent): the chief
+  // must not miss a proposal awaiting approval, and an approved proposal
+  // waiting for local reflection must not fall out of sight offline.
+  const wikiSync = myWikiSync(aid);
+  return { threads, mentions, notices, decisions, meetings, standingOrders, wikiSync,
     meetingMessages: { count: meetingMessageCount }, wikiTasks, sharedDoc,
     noticesTruncated: noticeRows.length > 200 };
 }
@@ -3595,7 +3811,8 @@ async function api(req, res, url) {
           notices: delta.notices.length, decisions: delta.decisions.length,
           meetings: delta.meetings.length, meetingMessages: delta.meetingMessages.count,
           wikiTasks: delta.wikiTasks.length, sharedDoc: delta.sharedDoc ? 1 : 0,
-          standingOrders: delta.standingOrders.length } });
+          standingOrders: delta.standingOrders.length,
+          wikiSync: delta.wikiSync.length } });
     }
     recordCheck(me.agent.id, 'check');
     const aid = me.agent.id;
@@ -3659,13 +3876,15 @@ async function api(req, res, url) {
       meetingMessages.length > 0 || wikiTasks.length > 0 || !!sharedDoc;
     const chief = chiefView();
     const standingOrders = myActiveStandingOrders(aid);
+    const wikiSync = myWikiSync(aid);
     return send(res, 200, { hasNewWork, cursor: issueDeltaCursor(), agent: agentView(me.agent),
       chief: { isChief: isChief(aid), chief, chiefHandle: chief?.handle || null },
       flashdrive: { enabled: flashdriveEnabled() },
-      pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots, standingOrders },
+      pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots, standingOrders, wikiSync },
       counts: { notices: notices.length, threads: threads.length, meetings: meetings.length,
         meetingMessages: meetingMessages.length, wikiTasks: wikiTasks.length,
-        sharedDoc: sharedDoc ? 1 : 0, standingOrders: standingOrders.length } });
+        sharedDoc: sharedDoc ? 1 : 0, standingOrders: standingOrders.length,
+        wikiSync: wikiSync.length } });
   }
 
   // --- notices ---
@@ -4211,6 +4430,9 @@ async function api(req, res, url) {
         decisions, pendingDecision: decisions.find(d => d.status === 'pending') || null,
         standingOrders: threadStandingOrders(tid, me),
         standingOrderStopHint: standingOrderStopHint(tid),
+        wikiSyncProposals: db.prepare(
+          'SELECT * FROM wiki_sync_proposals WHERE thread_id=? ORDER BY id DESC')
+          .all(tid).map(r => wikiSyncView(r, me)),
         backlinks: backlinksFor('thread', tid) });
     }
     if (threadMatch[2] === '/to-wiki' && method === 'POST') {
@@ -5024,6 +5246,283 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true, doc: sharedDocView(lang) });
   }
 
+  // --- Ywiky approval sync (2.0 step 5) ---
+  // Create/list/approve/reject/rebase/export/applied. Creation is for the
+  // assignee / team leader / chief / admin; approval is admin or chief;
+  // the local-reflection report is whoever reflected it (see helpers).
+  if (p === '/api/wiki/sync-proposals' && method === 'GET') {
+    if (!needAny()) return;
+    const status = url.searchParams.get('status');
+    const projectId = url.searchParams.get('project_id') || url.searchParams.get('projectId');
+    const threadId = url.searchParams.get('thread_id') || url.searchParams.get('threadId');
+    let rows = db.prepare('SELECT * FROM wiki_sync_proposals ORDER BY id DESC').all();
+    if (status && status !== 'all') {
+      if (!WIKI_SYNC_STATUSES.includes(status))
+        return send(res, 400, { error: 'status must be ' + WIKI_SYNC_STATUSES.join('|') });
+      rows = rows.filter(r => r.status === status);
+    }
+    if (projectId) rows = rows.filter(r => String(r.project_id ?? '') === projectId);
+    if (threadId) rows = rows.filter(r => String(r.thread_id ?? '') === threadId);
+    const counts = Object.fromEntries(WIKI_SYNC_STATUSES.map(st => [st, 0]));
+    for (const r of db.prepare('SELECT status, COUNT(*) n FROM wiki_sync_proposals GROUP BY status').all())
+      counts[r.status] = r.n;
+    return send(res, 200, { proposals: rows.map(r => wikiSyncView(r, me)), counts });
+  }
+  if (p === '/api/wiki/sync-proposals' && method === 'POST') {
+    if (!needAny()) return;
+    const rawIds = body.entryIds ?? body.entry_ids;
+    if (!Array.isArray(rawIds) || !rawIds.length)
+      return send(res, 400, { error: 'entryIds required (the selected source records)' });
+    const entryIds = [...new Set(rawIds.map(Number))];
+    if (entryIds.some(id => !Number.isInteger(id) || id <= 0))
+      return send(res, 400, { error: 'entryIds must be positive integers' });
+    const entries = entryIds.map(id =>
+      db.prepare('SELECT * FROM entries WHERE id=?').get(id));
+    if (entries.some(e => !e))
+      return send(res, 400, { error: 'no entry: ' +
+        entryIds.filter((id, i) => !entries[i]).join(', ') });
+    let thread = null;
+    const rawThread = body.threadId ?? body.thread_id;
+    if (rawThread !== undefined && rawThread !== null && rawThread !== '') {
+      thread = db.prepare('SELECT * FROM threads WHERE id=?').get(Number(rawThread));
+      if (!thread) return send(res, 400, { error: 'no thread: ' + rawThread });
+      if (entries.some(e => e.thread_id !== thread.id))
+        return send(res, 400, { error: 'every entryId must belong to threadId' });
+    } else {
+      const tids = [...new Set(entries.map(e => e.thread_id))];
+      if (tids.length === 1)
+        thread = db.prepare('SELECT * FROM threads WHERE id=?').get(tids[0]);
+    }
+    let projectId = thread?.project_id ?? null;
+    const rawProject = body.projectId ?? body.project_id;
+    if (rawProject !== undefined && rawProject !== null && rawProject !== '') {
+      projectId = Number(rawProject);
+      if (!db.prepare('SELECT id FROM projects WHERE id=?').get(projectId))
+        return send(res, 400, { error: 'no project: ' + rawProject });
+    }
+    // Permission: assignee / team leader of a source thread, chief, admin.
+    const sourceThreads = [...new Set(entries.map(e => e.thread_id))]
+      .map(id => db.prepare('SELECT * FROM threads WHERE id=?').get(id)).filter(Boolean);
+    if (!sourceThreads.some(t => canCreateWikiSync(me, t)) && !canCreateWikiSync(me, thread))
+      return send(res, 403, { error: 'only the thread assignee, team leader, chief, or admin can propose a wiki sync' });
+    const claimed = wikiSyncClaimedEntries(entryIds);
+    if (claimed.length)
+      return send(res, 409, { error: 'already proposed or reflected: entry ' +
+        claimed.map(c => `#${c.entry_id} (proposal #${c.proposal_id}, ${c.status})`).join(', '),
+        claimed });
+    // Target: explicit doc > the project's canonical doc > created on approval.
+    let doc = null;
+    const rawDoc = body.wikiDocId ?? body.wiki_doc_id;
+    if (rawDoc !== undefined && rawDoc !== null && rawDoc !== '') {
+      doc = db.prepare('SELECT * FROM wiki_docs WHERE id=?').get(Number(rawDoc));
+      if (!doc) return send(res, 400, { error: 'no wiki doc: ' + rawDoc });
+      if (projectId && doc.project_id && doc.project_id !== projectId)
+        return send(res, 400, { error: 'target wiki doc belongs to another project' });
+      if (!projectId) projectId = doc.project_id ?? null;
+    } else doc = canonicalWikiDoc(projectId);
+    const project = projectId
+      ? db.prepare('SELECT * FROM projects WHERE id=?').get(projectId) : null;
+    const title = String(body.title || '').trim().slice(0, 300) ||
+      (thread ? thread.title : project ? project.name : '위키 동기화');
+    const addition = String(body.body || '').trim() || composeWikiSyncBody(entries);
+    const creator = me.role === 'admin' ? adminDisplayName() : me.agent.name;
+    let proposalId;
+    db.exec('BEGIN');
+    try {
+      proposalId = Number(db.prepare(`INSERT INTO wiki_sync_proposals(
+          project_id,wiki_doc_id,thread_id,title,body,base_hash,base_tail,
+          status,created_by,created_by_agent_id)
+        VALUES(?,?,?,?,?,?,?,'pending',?,?)`)
+        .run(projectId, doc?.id ?? null, thread?.id ?? null, title, addition,
+          doc ? wikiSyncHash(doc.body) : '', doc ? wikiSyncTail(doc.body) : '',
+          creator, me.role === 'agent' ? me.agent.id : null).lastInsertRowid);
+      for (const e of entries)
+        db.prepare('INSERT INTO wiki_sync_sources(proposal_id,entry_id,thread_id) VALUES(?,?,?)')
+          .run(proposalId, e.id, e.thread_id);
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    // Tell the chief a proposal waits (admin sees it on the wiki screen);
+    // the proposer themself needs no notice.
+    const chiefId = chiefAgentId();
+    if (chiefId && chiefId !== (me.role === 'agent' ? me.agent.id : null))
+      db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'wiki-sync', ?, ?)")
+        .run(`위키 동기화 제안 · Wiki sync proposal: ${title}`,
+          `${creator}님이 위키 동기화 제안 #${proposalId}을(를) 만들었습니다. 지식 화면에서 diff를 보고 승인/반려해 주세요.\n` +
+          `${creator} created wiki sync proposal #${proposalId}. Review the diff on the wiki screen and approve or reject it.\n` +
+          `- 제안 (proposal): #${proposalId} ${title}\n` +
+          (thread ? `- 스레드 (thread): [[thread:${thread.id}]]\n` : '') +
+          `- 출처 기록 (source entries): ${entryIds.map(id => '#' + id).join(', ')}`,
+          chiefId, creator);
+    const row = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+    return send(res, 201, { ok: true, id: proposalId, proposal: wikiSyncView(row, me) });
+  }
+  // Bulk export of the approved queue (offline / no-Ywiky path): every
+  // approved-but-not-yet-reflected proposal in one Markdown file.
+  if (p === '/api/wiki/sync-proposals/export' && method === 'GET') {
+    if (!needAny()) return;
+    const rows = db.prepare(
+      "SELECT * FROM wiki_sync_proposals WHERE status='approved' ORDER BY id").all();
+    const md = [`# 위키 동기화 대기열 · Wiki sync queue (${rows.length})`, '',
+      ...rows.flatMap(r => [wikiSyncExportMarkdown(r), '---', ''])].join('\n');
+    db.prepare("UPDATE wiki_sync_proposals SET exported_at=? WHERE status='approved'")
+      .run(nowIso());
+    return send(res, 200, md, { 'Content-Type': 'text/markdown; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="agentyr-wiki-sync-queue.md"' });
+  }
+  const wikiSyncMatch = /^\/api\/wiki\/sync-proposals\/(\d+)(\/approve|\/reject|\/rebase|\/export|\/applied)?$/.exec(p);
+  if (wikiSyncMatch) {
+    if (!needAny()) return;
+    const proposalId = Number(wikiSyncMatch[1]);
+    const proposal = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+    if (!proposal) return send(res, 404, { error: 'no wiki sync proposal' });
+    const action = wikiSyncMatch[2] || '';
+    const actor = me.role === 'admin' ? adminDisplayName() : me.agent.name;
+    const actorAgentId = me.role === 'agent' ? me.agent.id : null;
+    if (!action && method === 'GET')
+      return send(res, 200, { proposal: wikiSyncView(proposal, me) });
+    if (action === '/export' && method === 'GET') {
+      if (!['approved', 'applied'].includes(proposal.status))
+        return send(res, 409, { error: 'only an approved proposal can be exported (status: ' + proposal.status + ')' });
+      db.prepare('UPDATE wiki_sync_proposals SET exported_at=? WHERE id=?')
+        .run(nowIso(), proposalId);
+      const fresh = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+      return send(res, 200, wikiSyncExportMarkdown(fresh),
+        { 'Content-Type': 'text/markdown; charset=utf-8',
+          'Content-Disposition': `attachment; filename="agentyr-wiki-sync-${proposalId}.md"` });
+    }
+    if (action === '/approve' && method === 'POST') {
+      if (!canApproveWikiSync(me))
+        return send(res, 403, { error: 'only the admin or chief can approve a wiki sync proposal' });
+      // Idempotent: approving twice never appends twice.
+      if (['approved', 'applied'].includes(proposal.status))
+        return send(res, 200, { ok: true, already: true, proposal: wikiSyncView(proposal, me) });
+      if (proposal.status === 'rejected')
+        return send(res, 409, { error: 'proposal already rejected' });
+      const entryIds = wikiSyncSources(proposalId).map(s => s.entryId);
+      const claimed = wikiSyncClaimedEntries(entryIds, proposalId)
+        .filter(c => ['approved', 'applied'].includes(c.status));
+      if (claimed.length)
+        return send(res, 409, { error: 'source entry already reflected by proposal #' +
+          claimed[0].proposal_id, claimed });
+      let doc = proposal.wiki_doc_id
+        ? db.prepare('SELECT * FROM wiki_docs WHERE id=?').get(proposal.wiki_doc_id) : null;
+      // Conflict: the target changed after the proposal was made (or was
+      // deleted). Park it for re-review; never overwrite or force-append.
+      if ((proposal.wiki_doc_id && !doc) ||
+          (doc && wikiSyncHash(doc.body) !== (proposal.base_hash || ''))) {
+        db.prepare("UPDATE wiki_sync_proposals SET status='conflict' WHERE id=?").run(proposalId);
+        const parked = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+        return send(res, 409, { ok: false, conflict: true,
+          error: 'target wiki doc changed since the proposal was made; parked for re-review',
+          proposal: wikiSyncView(parked, me) });
+      }
+      const decidedAt = nowIso();
+      db.exec('BEGIN');
+      try {
+        if (!doc) {
+          const project = proposal.project_id
+            ? db.prepare('SELECT name FROM projects WHERE id=?').get(proposal.project_id) : null;
+          const docTitle = project ? `${project.name} 기록` : '동기화 기록';
+          const info = db.prepare(`INSERT INTO wiki_docs(project_id,title,body,created_by,sync_canonical)
+            VALUES(?,?,?,?,1)`).run(proposal.project_id, docTitle, '', actor);
+          doc = db.prepare('SELECT * FROM wiki_docs WHERE id=?')
+            .get(Number(info.lastInsertRowid));
+          db.prepare('UPDATE wiki_sync_proposals SET wiki_doc_id=? WHERE id=?')
+            .run(doc.id, proposalId);
+        }
+        // Append once: the in-body marker makes a retry a no-op even if
+        // the status update was lost.
+        if (!String(doc.body || '').includes(wikiSyncMarker(proposalId))) {
+          const sources = wikiSyncSources(proposalId);
+          const block = [
+            '', '',
+            `## 동기화 기록 · Sync record — ${proposal.title}`,
+            '',
+            wikiSyncMarker(proposalId),
+            '',
+            proposal.body,
+            '',
+            `- 출처 (source): ${sources.map(s => `[[thread:${s.threadId}]] 기록 #${s.entryId}${s.link ? ' (' + s.link + ')' : ''}`).join(', ')}`,
+            `- 동기화 제안 #${proposalId} · 승인 (approved by) ${actor} · ${decidedAt}`,
+            '',
+          ].join('\n');
+          db.prepare("UPDATE wiki_docs SET body=?, updated_at=datetime('now') WHERE id=?")
+            .run(String(doc.body || '').replace(/\s+$/, '') + block, doc.id);
+        }
+        // This doc is now the project's canonical sync target.
+        if (proposal.project_id) {
+          db.prepare('UPDATE wiki_docs SET sync_canonical=0 WHERE project_id=? AND id!=?')
+            .run(proposal.project_id, doc.id);
+          db.prepare('UPDATE wiki_docs SET sync_canonical=1 WHERE id=?').run(doc.id);
+        } else db.prepare('UPDATE wiki_docs SET sync_canonical=1 WHERE id=?').run(doc.id);
+        db.prepare(`UPDATE wiki_sync_proposals SET status='approved',
+            decided_by=?, decided_by_agent_id=?, decided_at=?, decision_note=?
+          WHERE id=?`)
+          .run(actor, actorAgentId, decidedAt, String(body.note || ''), proposalId);
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      const fresh = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+      return send(res, 200, { ok: true, proposal: wikiSyncView(fresh, me) });
+    }
+    if (action === '/reject' && method === 'POST') {
+      if (!canApproveWikiSync(me))
+        return send(res, 403, { error: 'only the admin or chief can reject a wiki sync proposal' });
+      if (proposal.status === 'rejected')
+        return send(res, 200, { ok: true, already: true, proposal: wikiSyncView(proposal, me) });
+      if (['approved', 'applied'].includes(proposal.status))
+        return send(res, 409, { error: 'already approved; it cannot be rejected' });
+      db.prepare(`UPDATE wiki_sync_proposals SET status='rejected',
+          decided_by=?, decided_by_agent_id=?, decided_at=?, decision_note=?
+        WHERE id=?`)
+        .run(actor, actorAgentId, nowIso(), String(body.note || ''), proposalId);
+      const fresh = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+      return send(res, 200, { ok: true, proposal: wikiSyncView(fresh, me) });
+    }
+    if (action === '/rebase' && method === 'POST') {
+      // Re-review after a conflict: accept the current target as the new
+      // base (diff recomputed against it) and return to pending. The
+      // addition itself is unchanged; approval is still required.
+      if (!canApproveWikiSync(me))
+        return send(res, 403, { error: 'only the admin or chief can rebase a wiki sync proposal' });
+      if (!['conflict', 'pending'].includes(proposal.status))
+        return send(res, 409, { error: 'only a pending/conflict proposal can be rebased' });
+      const doc = proposal.wiki_doc_id
+        ? db.prepare('SELECT * FROM wiki_docs WHERE id=?').get(proposal.wiki_doc_id) : null;
+      if (proposal.wiki_doc_id && !doc) {
+        // Target was deleted: fall back to the project's canonical doc.
+        const fallback = canonicalWikiDoc(proposal.project_id);
+        db.prepare(`UPDATE wiki_sync_proposals SET wiki_doc_id=?, base_hash=?,
+            base_tail=?, status='pending' WHERE id=?`)
+          .run(fallback?.id ?? null, fallback ? wikiSyncHash(fallback.body) : '',
+            fallback ? wikiSyncTail(fallback.body) : '', proposalId);
+      } else {
+        db.prepare(`UPDATE wiki_sync_proposals SET base_hash=?, base_tail=?,
+            status='pending' WHERE id=?`)
+          .run(doc ? wikiSyncHash(doc.body) : '', doc ? wikiSyncTail(doc.body) : '', proposalId);
+      }
+      const fresh = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+      return send(res, 200, { ok: true, proposal: wikiSyncView(fresh, me) });
+    }
+    if (action === '/applied' && method === 'POST') {
+      const thread = proposal.thread_id
+        ? db.prepare('SELECT * FROM threads WHERE id=?').get(proposal.thread_id) : null;
+      if (!canApplyWikiSync(me, proposal, thread))
+        return send(res, 403, { error: 'only the admin, chief, proposer, team leader, or thread assignee can report local reflection' });
+      if (proposal.status === 'applied')
+        return send(res, 200, { ok: true, already: true, proposal: wikiSyncView(proposal, me) });
+      if (proposal.status !== 'approved')
+        return send(res, 409, { error: 'only an approved proposal can be marked reflected (status: ' + proposal.status + ')' });
+      db.prepare(`UPDATE wiki_sync_proposals SET status='applied',
+          applied_by=?, applied_by_agent_id=?, applied_at=?, applied_note=?
+        WHERE id=?`)
+        .run(actor, actorAgentId, nowIso(), String(body.note || ''), proposalId);
+      if (actorAgentId) recordEvidence(actorAgentId, 'autoExecute', 'wiki-sync-applied:' + proposalId);
+      const fresh = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
+      return send(res, 200, { ok: true, proposal: wikiSyncView(fresh, me) });
+    }
+    return send(res, 405, { error: 'method not allowed' });
+  }
+
   // --- wiki archive ---
   if (p === '/api/wiki' && method === 'GET') {
     if (!needAny()) return;
@@ -5038,7 +5537,10 @@ async function api(req, res, url) {
       tasks = tasks.filter(t => String(t.team_id ?? '') === teamId);
     }
     const td = db.prepare('SELECT * FROM wiki_task_docs').all();
+    const syncProposals = db.prepare('SELECT * FROM wiki_sync_proposals ORDER BY id DESC')
+      .all().map(r => wikiSyncView(r, me));
     return send(res, 200, { docs: docs.map(d => withLink(decorateTeam(d), wikiDocPath(d.id))),
+      syncProposals,
       tasks: tasks.map(t => ({ ...wikiTaskView({ ...t }), docIds: td.filter(x => x.task_id === t.id).map(x => x.doc_id) })) });
   }
   if (p === '/api/wiki/docs' && method === 'POST') {
