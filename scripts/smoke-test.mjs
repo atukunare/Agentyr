@@ -816,6 +816,95 @@ try {
     appSrcDecisions.includes('decisionScope') &&
     appSrcDecisions.includes('GET {base}/api/threads/{threadId}/decisions'));
 
+  // delta check (2.0 step 2): since cursor / ISO / epoch / after_entry,
+  // pending decisions always included, ackCheck bulk-acks notices.
+  // Runs as agent2 on its own thread so agent1 activity/cadence counts
+  // asserted later stay untouched.
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: proj,
+    title: 'delta 스레드', body: 'delta 확인용', assigneeAgentId: agent2 } });
+  const deltaThreadId = r.json.id;
+  r = await req('GET', '/api/check', { token: tok2 });
+  const deltaCursor0 = r.json.cursor;
+  check('full check unchanged + issues a delta cursor',
+    r.status === 200 && !!r.json.pending && Array.isArray(r.json.pending.assignedThreads) &&
+    typeof deltaCursor0 === 'string' && deltaCursor0.startsWith('d1.'), JSON.stringify(r.json).slice(0, 200));
+  r = await req('POST', `/api/threads/${deltaThreadId}/flag-decision`, { token: tok2,
+    body: { question: 'delta 결정 질문?', scope: 'delta 범위까지만' } });
+  const decisionIdDelta = r.json.decisionId;
+  r = await req('POST', `/api/threads/${deltaThreadId}/entries`, { cookie: admin,
+    body: { kind: 'instruction', summary: 'delta 새 지시', body: '[[@dot]] 확인해줘' } });
+  const deltaEntryId = r.json.id;
+  await req('POST', `/api/threads/${deltaThreadId}/entries`, { token: tok2,
+    body: { kind: 'report', summary: '내 보고는 delta에 안 잡힘', body: '상세' } });
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(deltaCursor0), { token: tok2 });
+  const deltaThread = r.json.delta?.threads.find(t => t.threadId === deltaThreadId);
+  check('delta since cursor: thread newCount/latest summary, own entries excluded, no full pending',
+    r.status === 200 && !('pending' in r.json) && r.json.hasNewWork === true &&
+    deltaThread?.newCount === 1 && deltaThread.latestEntryId === deltaEntryId &&
+    deltaThread.latestSummary === 'delta 새 지시' && !!deltaThread.latestAuthor &&
+    !!deltaThread.latestAt && deltaThread.url.includes(`/#/thread/${deltaThreadId}`) &&
+    typeof r.json.delta.cursor === 'string' && r.json.delta.cursor.startsWith('d1.') &&
+    r.json.delta.cursorHint.includes('verbatim'), JSON.stringify(r.json).slice(0, 400));
+  check('delta mentions carry thread + headline summary',
+    r.json.delta.mentions.some(m => m.kind === 'mention' && m.threadId === deltaThreadId &&
+      m.summary === 'delta 새 지시' && m.url.includes('/#/notices/')),
+    JSON.stringify(r.json.delta.mentions).slice(0, 300));
+  check('delta decisions include the pending decision with scope',
+    r.json.delta.decisions.some(d => d.id === decisionIdDelta && d.status === 'pending' &&
+      d.scope === 'delta 범위까지만' && d.threadId === deltaThreadId));
+  const deltaCursor1 = r.json.delta.cursor;
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(deltaCursor1), { token: tok2 });
+  check('delta at head: no new threads/mentions, pending decision still always included',
+    r.json.delta.threads.length === 0 && r.json.delta.mentions.length === 0 &&
+    r.json.delta.decisions.some(d => d.id === decisionIdDelta) &&
+    r.json.delta.sharedDoc?.changed === true, JSON.stringify(r.json).slice(0, 400));
+  r = await req('GET', '/api/check?after_entry=' + deltaEntryId, { token: tok2 });
+  check('delta after_entry: only newer entries (own report excluded), decision still included',
+    r.status === 200 && r.json.delta.threads.length === 0 &&
+    r.json.delta.decisions.some(d => d.id === decisionIdDelta) &&
+    r.json.delta.since.afterEntry === deltaEntryId, JSON.stringify(r.json).slice(0, 300));
+  r = await req('GET', '/api/check?since=2020-01-01T00:00:00Z', { token: tok2 });
+  check('delta since ISO timestamp returns history',
+    r.status === 200 && r.json.delta.threads.some(t => t.threadId === deltaThreadId && t.newCount >= 2));
+  r = await req('GET', '/api/check?since=1577836800', { token: tok2 });
+  check('delta since epoch seconds returns history',
+    r.status === 200 && r.json.delta.threads.some(t => t.threadId === deltaThreadId));
+  r = await req('GET', '/api/check?since=not-a-time', { token: tok2 });
+  check('delta invalid since -> 400', r.status === 400);
+  r = await req('GET', '/api/check?after_entry=-1', { token: tok2 });
+  check('delta invalid after_entry -> 400', r.status === 400);
+  r = await req('POST', '/api/notices', { cookie: admin,
+    body: { title: 'delta 공지', body: '본문', targetAgentId: agent2 } });
+  const deltaNoticeId = r.json.id;
+  r = await req('POST', '/api/notices', { cookie: admin,
+    body: { title: '남의 공지', body: '본문', targetAgentId: agent1 } });
+  const otherNoticeId = r.json.id;
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(deltaCursor1), { token: tok2 });
+  check('delta notices list new general notices as summaries',
+    r.json.delta.notices.some(n => n.noticeId === deltaNoticeId && n.title === 'delta 공지'));
+  r = await req('POST', '/api/ackCheck', { token: tok2,
+    body: { ackNoticeIds: [deltaNoticeId, 999999, otherNoticeId] } });
+  check('ackCheck bulk-acks own notices, skips missing/other-agent, returns cursor',
+    r.status === 200 && !!r.json.lastCheckedAt && r.json.cursor?.startsWith('d1.') &&
+    r.json.ackedNoticeIds.includes(deltaNoticeId) &&
+    r.json.skippedNoticeIds.includes(999999) &&
+    r.json.skippedNoticeIds.includes(otherNoticeId), JSON.stringify(r.json));
+  const deltaCursor2 = r.json.cursor;
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(deltaCursor2), { token: tok2 });
+  check('bulk-acked notice no longer in delta',
+    !r.json.delta.notices.some(n => n.noticeId === deltaNoticeId) &&
+    !r.json.delta.mentions.some(m => m.noticeId === deltaNoticeId));
+  r = await req('POST', '/api/ackCheck', { token: tok2 });
+  check('ackCheck without body still works (compatibility)',
+    r.status === 200 && !!r.json.lastCheckedAt && !('ackedNoticeIds' in r.json));
+  r = await req('POST', '/api/ackCheck', { token: tok2, body: { ackNoticeIds: 'nope' } });
+  check('ackCheck rejects non-array ackNoticeIds', r.status === 400);
+  await req('POST', `/api/threads/${deltaThreadId}/decide`, { cookie: admin, body: { action: 'approve' } });
+  const appSrcDelta = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  check('standing/pairing text teaches delta check (ko/en)',
+    appSrcDelta.includes('api/check?since=') && appSrcDelta.includes('after_entry') &&
+    appSrcDelta.includes('ackNoticeIds'));
+
   // designated decision-recording agent: admin decisions made in chat are
   // recorded by that agent (with source) instead of deciding twice
   await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,

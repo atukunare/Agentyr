@@ -2137,6 +2137,153 @@ function notifyDecisionOutcome(thread, action, { question = '', comment = '', en
   return [...targets];
 }
 
+// ---- delta check (Agentyr 2.0 step 2) ----
+// GET /api/check?since=<cursor|ISO|epoch> or ?after_entry=<entryId> returns
+// only what changed since that point, so a periodic check costs one small
+// response instead of re-reading every assigned thread: per-thread new-entry
+// count + latest one-line summary, new mention/assignment notices, other new
+// notices as summaries, and pending decisions ALWAYS (cursor-independent, so
+// a decision waiting on the admin can never scroll past). The response
+// carries the next cursor; pass it back verbatim as ?since= next time.
+// Without since/after_entry the check response is unchanged (compatibility).
+const DELTA_CURSOR_PREFIX = 'd1.';
+function issueDeltaCursor() {
+  const e = db.prepare('SELECT COALESCE(MAX(id),0) m FROM entries').get().m;
+  const n = db.prepare('SELECT COALESCE(MAX(id),0) m FROM notices').get().m;
+  return DELTA_CURSOR_PREFIX + Buffer.from(
+    JSON.stringify({ e, n, t: nowIso() }), 'utf8').toString('base64url');
+}
+// Accepts a server-issued cursor, an ISO timestamp, or epoch seconds/ms.
+// Returns { entryId, noticeId, at } (at = ISO string) or { error }.
+function parseDeltaSince(raw) {
+  const s = String(raw || '').trim();
+  if (s.startsWith(DELTA_CURSOR_PREFIX)) {
+    try {
+      const v = JSON.parse(Buffer.from(s.slice(DELTA_CURSOR_PREFIX.length), 'base64url').toString('utf8'));
+      if (Number.isInteger(v.e) && v.e >= 0 && Number.isInteger(v.n) && v.n >= 0)
+        return { entryId: v.e, noticeId: v.n, at: v.t || null };
+    } catch {}
+    return { error: 'invalid since cursor: pass the cursor from the previous delta response verbatim, or an ISO timestamp / epoch' };
+  }
+  if (/^\d+$/.test(s)) {
+    const num = Number(s);
+    const ms = s.length <= 10 ? num * 1000 : num;
+    const d = new Date(ms);
+    if (!Number.isFinite(d.getTime()) || ms <= 0)
+      return { error: 'invalid since epoch: use epoch seconds/ms, an ISO timestamp, or a delta cursor' };
+    return { entryId: null, noticeId: null, at: d.toISOString() };
+  }
+  const t = Date.parse(s);
+  if (!Number.isFinite(t))
+    return { error: 'invalid since: use a delta cursor, an ISO timestamp, or epoch seconds/ms' };
+  return { entryId: null, noticeId: null, at: new Date(t).toISOString() };
+}
+// entries/notices created_at are UTC 'YYYY-MM-DD HH:MM:SS' (datetime('now')).
+const sqliteUtc = (iso) => String(iso).replace('T', ' ').slice(0, 19);
+function oneLineSummary(summary, body) {
+  const s = String(summary || '').trim() ||
+    String(body || '').trim().split('\n').find(l => l.trim()) || '';
+  return s.trim().slice(0, 200);
+}
+// Mention/assignment/comment notices carry the thread magic link and the
+// record headline in the body; surface both without the full body.
+function noticeDeltaView(n) {
+  const body = String(n.body || '');
+  const threadId = Number((/\[\[thread:(\d+)\]\]/.exec(body) || [])[1]) || null;
+  const headline = (/^- (?:기록|의견) \((?:record|comment)\): (.+)$/m.exec(body) || [])[1] || '';
+  return { noticeId: n.id, id: n.id, kind: n.kind, title: n.title,
+    summary: oneLineSummary(headline, ''), threadId,
+    createdAt: n.created_at, created_by: n.created_by || null,
+    ...linkFields(noticePath(n.id)),
+    ...(threadId ? { threadLink: linkFields(threadPath(threadId)).url } : {}) };
+}
+function deltaCheck(agent, boundary) {
+  const aid = agent.id;
+  // Same thread scope as the full check: assigned threads, plus team-only
+  // threads for the team leader. Own entries never count as new work.
+  const scopeSql = `t.status='active' AND (
+    EXISTS (SELECT 1 FROM thread_assignees ta WHERE ta.thread_id=t.id AND ta.agent_id=?)
+    OR (t.team_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM teams tm WHERE tm.id=t.team_id AND tm.leader_agent_id=?)
+      AND NOT EXISTS (SELECT 1 FROM thread_assignees ta3 WHERE ta3.thread_id=t.id)))`;
+  const entryBoundary = boundary.entryId !== null && boundary.entryId !== undefined
+    ? { sql: 'e.id > ?', arg: boundary.entryId }
+    : { sql: 'e.created_at >= ?', arg: sqliteUtc(boundary.at) };
+  const grouped = db.prepare(`SELECT t.id thread_id, t.title,
+      COUNT(e.id) new_count, MAX(e.id) latest_id
+    FROM threads t JOIN entries e ON e.thread_id=t.id
+      AND COALESCE(e.author_agent_id,0) != ? AND ${entryBoundary.sql}
+    WHERE ${scopeSql}
+    GROUP BY t.id ORDER BY latest_id DESC`).all(aid, entryBoundary.arg, aid, aid);
+  const latestById = new Map();
+  if (grouped.length) {
+    const marks = grouped.map(() => '?').join(',');
+    for (const e of db.prepare(`SELECT id, thread_id, kind, summary, body, author,
+        author_agent_id, created_at FROM entries WHERE id IN (${marks})`)
+      .all(...grouped.map(g => g.latest_id)))
+      latestById.set(e.id, e);
+  }
+  const threads = grouped.map(g => {
+    const e = latestById.get(g.latest_id) || {};
+    return { threadId: g.thread_id, title: g.title, newCount: g.new_count,
+      latestEntryId: g.latest_id, latestKind: e.kind || null,
+      latestSummary: oneLineSummary(e.summary, e.body),
+      latestAuthor: e.author || null, latestAuthorAgentId: e.author_agent_id ?? null,
+      latestAt: e.created_at || null,
+      ...linkFields(threadPath(g.thread_id)),
+      entryLink: entryLinkFields(g.thread_id, g.latest_id).link };
+  });
+  // Notices: unacked only (acked = already seen), split into calls
+  // (mention/assignment/comment) and everything else, summaries only.
+  const noticeBoundary = boundary.noticeId !== null && boundary.noticeId !== undefined
+    ? { sql: 'n.id > ?', arg: boundary.noticeId }
+    : { sql: 'n.created_at >= ?', arg: sqliteUtc(boundary.at) };
+  const noticeRows = db.prepare(`SELECT n.* FROM notices n
+    LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
+    WHERE (n.target_agent_id IS NULL OR n.target_agent_id=?)
+      AND ${NOT_BUILTIN_FEATURE_NOTICE} AND k.notice_id IS NULL
+      AND ${noticeBoundary.sql}
+    ORDER BY n.id ASC LIMIT 201`).all(aid, aid, noticeBoundary.arg);
+  const mentions = noticeRows.filter(n => ['mention', 'assignment', 'comment'].includes(n.kind))
+    .slice(0, 200).map(noticeDeltaView);
+  const notices = noticeRows.filter(n => !['mention', 'assignment', 'comment'].includes(n.kind))
+    .slice(0, 200).map(noticeDeltaView);
+  // Pending decisions: always included, cursor-independent, scoped to the
+  // agent's threads (assigned / team-leader / requested by this agent).
+  const decisions = db.prepare(`SELECT d.*, t.title thread_title, t.status thread_status,
+      t.project_id, pr.name project_name
+    FROM decisions d JOIN threads t ON t.id=d.thread_id
+    LEFT JOIN projects pr ON pr.id=t.project_id
+    WHERE d.status='pending' AND t.status!='archived'
+      AND (d.requested_by_agent_id=? OR ${scopeSql})
+    ORDER BY d.requested_at ASC, d.id ASC`).all(aid, aid, aid)
+    .map(d => decisionView(d, { title: d.thread_title, status: d.thread_status,
+      project_id: d.project_id, project_name: d.project_name }));
+  const meetings = db.prepare(`SELECT m.id, m.title, m.meeting_at, m.ended_at
+    FROM meetings m JOIN meeting_attendees t ON t.meeting_id=m.id
+    WHERE t.agent_id=? AND (m.ended_at IS NULL OR m.ended_at >= datetime('now','-1 day'))
+    ORDER BY m.meeting_at`).all(aid)
+    .map(m => ({ id: m.id, title: m.title, meetingAt: m.meeting_at,
+      endedAt: m.ended_at || null, ...linkFields(meetingPath(m.id)) }));
+  const meetingMessageCount = db.prepare(`SELECT COUNT(*) n FROM meeting_messages mm
+    JOIN meeting_attendees t2 ON t2.meeting_id=mm.meeting_id AND t2.agent_id=?
+    LEFT JOIN meeting_message_reads rd ON rd.meeting_id=mm.meeting_id AND rd.agent_id=?
+    WHERE mm.id > COALESCE(rd.last_read_message_id,0)
+      AND COALESCE(mm.author_agent_id,0) != ?`).get(aid, aid, aid).n;
+  const wikiTasks = db.prepare("SELECT * FROM wiki_tasks WHERE agent_id=? AND status IN ('open','in_progress')")
+    .all(aid).map(t => wikiTaskView(t));
+  const sd = sharedDocRow();
+  const seenVersion = db.prepare('SELECT shared_doc_seen_version FROM agents WHERE id=?')
+    .get(aid)?.shared_doc_seen_version || 0;
+  const sharedDoc = sd.version > seenVersion && sd.updated_by_agent_id !== aid
+    ? { changed: true, version: sd.version, updatedBy: sd.updated_by || null,
+        updatedAt: sd.updated_at, ...linkFields(sharedDocPath), apiPath: '/api/shared-doc', link: '[[공용문서]]' }
+    : null;
+  return { threads, mentions, notices, decisions, meetings,
+    meetingMessages: { count: meetingMessageCount }, wikiTasks, sharedDoc,
+    noticesTruncated: noticeRows.length > 200 };
+}
+
 // ---------- magic links ----------
 // Syntax in any body text: [[type:id]], [[type:id|label]], or [[Exact title]].
 // Types: thread, notice, meeting, wiki, file, archive, project, agent
@@ -3218,11 +3365,81 @@ async function api(req, res, url) {
   }
   if ((p === '/api/agent/ack-check' || p === '/api/ackCheck') && method === 'POST') {
     if (!needAgent()) return;
+    // One call finishes the check: ackNoticeIds acks those notices in the
+    // same request (same side effects as POST /api/notices/{id}/ack), so an
+    // agent that just read a delta check needs no per-notice round trips.
+    // Notices targeted at another agent (or missing) are skipped, not errors.
+    let ackedNoticeIds = [], skippedNoticeIds = [];
+    if (body.ackNoticeIds !== undefined) {
+      if (!Array.isArray(body.ackNoticeIds) || body.ackNoticeIds.length > 200)
+        return send(res, 400, { error: 'ackNoticeIds must be an array of at most 200 notice ids' });
+      for (const rawId of [...new Set(body.ackNoticeIds)]) {
+        const nid = Number(rawId);
+        const n = Number.isInteger(nid) && nid > 0
+          ? db.prepare('SELECT * FROM notices WHERE id=?').get(nid) : null;
+        if (!n || (n.target_agent_id && n.target_agent_id !== me.agent.id)) {
+          skippedNoticeIds.push(rawId); continue;
+        }
+        const info = db.prepare('INSERT OR IGNORE INTO notice_acks(notice_id,agent_id) VALUES(?,?)')
+          .run(n.id, me.agent.id);
+        if (Number(info.changes) > 0) {
+          if (n.kind !== 'canary') recordEvidence(me.agent.id, 'autoExecute', 'notice-ack:' + n.id);
+          if (n.kind === 'canary') {
+            db.prepare('UPDATE agents SET canary_ack_at=? WHERE id=?').run(nowIso(), me.agent.id);
+            maybeActivate(me.agent.id);
+          }
+          if (n.kind === 'feature' && n.feature_id) {
+            const f = db.prepare('SELECT * FROM features WHERE id=?').get(n.feature_id);
+            if (f) recordFeatureAck(f, me.agent.id);
+          }
+        }
+        ackedNoticeIds.push(n.id);
+      }
+    }
     const at = recordCheck(me.agent.id, 'ackCheck');
-    return send(res, 200, { ok: true, lastCheckedAt: at });
+    return send(res, 200, { ok: true, lastCheckedAt: at, cursor: issueDeltaCursor(),
+      ...(body.ackNoticeIds !== undefined ? { ackedNoticeIds, skippedNoticeIds } : {}) });
   }
   if ((p === '/api/check' || p === '/api/state') && method === 'GET') {
     if (!needAgent()) return;
+    // Delta mode: ?since=<cursor|ISO|epoch> or ?after_entry=<entryId>.
+    // Slim response (delta only); no parameter = full check, unchanged.
+    const sinceRaw = url.searchParams.get('since');
+    const afterEntryRaw = url.searchParams.get('after_entry') ?? url.searchParams.get('afterEntry');
+    if ((sinceRaw !== null && sinceRaw !== '') || (afterEntryRaw !== null && afterEntryRaw !== '')) {
+      let boundary, sinceEcho;
+      if (afterEntryRaw !== null && afterEntryRaw !== '') {
+        const afterEntry = Number(afterEntryRaw);
+        if (!Number.isInteger(afterEntry) || afterEntry < 0)
+          return send(res, 400, { error: 'after_entry must be a non-negative entry id' });
+        const anchor = afterEntry > 0
+          ? db.prepare('SELECT created_at FROM entries WHERE id=?').get(afterEntry) : null;
+        boundary = { entryId: afterEntry, noticeId: null,
+          at: anchor ? anchor.created_at.replace(' ', 'T') + 'Z' : '1970-01-01T00:00:00.000Z' };
+        sinceEcho = { afterEntry };
+      } else {
+        const parsed = parseDeltaSince(sinceRaw);
+        if (parsed.error) return send(res, 400, { error: parsed.error });
+        boundary = parsed;
+        sinceEcho = parsed.at || sinceRaw;
+      }
+      recordCheck(me.agent.id, 'check');
+      const delta = deltaCheck(me.agent, boundary);
+      const cursor = issueDeltaCursor();
+      // Pending decisions alone are not new work for the agent (they wait
+      // on the admin); everything else new flips hasNewWork.
+      const hasNewWork = delta.threads.length > 0 || delta.mentions.length > 0 ||
+        delta.notices.length > 0 || delta.meetings.length > 0 ||
+        delta.meetingMessages.count > 0 || delta.wikiTasks.length > 0 || !!delta.sharedDoc;
+      return send(res, 200, { hasNewWork,
+        delta: { since: sinceEcho, cursor,
+          cursorHint: 'Server-issued cursor: pass it back verbatim as ?since=<cursor> on the next check; only changes after it come back.',
+          ...delta },
+        counts: { threads: delta.threads.length, mentions: delta.mentions.length,
+          notices: delta.notices.length, decisions: delta.decisions.length,
+          meetings: delta.meetings.length, meetingMessages: delta.meetingMessages.count,
+          wikiTasks: delta.wikiTasks.length, sharedDoc: delta.sharedDoc ? 1 : 0 } });
+    }
     recordCheck(me.agent.id, 'check');
     const aid = me.agent.id;
     const notices = db.prepare(`SELECT n.* FROM notices n LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
@@ -3284,7 +3501,7 @@ async function api(req, res, url) {
     const hasNewWork = notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
       meetingMessages.length > 0 || wikiTasks.length > 0 || !!sharedDoc;
     const chief = chiefView();
-    return send(res, 200, { hasNewWork, agent: agentView(me.agent),
+    return send(res, 200, { hasNewWork, cursor: issueDeltaCursor(), agent: agentView(me.agent),
       chief: { isChief: isChief(aid), chief, chiefHandle: chief?.handle || null },
       flashdrive: { enabled: flashdriveEnabled() },
       pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots },
