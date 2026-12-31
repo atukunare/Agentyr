@@ -277,6 +277,23 @@ db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_decisions_one_pending
   ON decisions(thread_id) WHERE status='pending'`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_decisions_thread ON decisions(thread_id, id)`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status, requested_at, id)`);
+// Standing orders (Agentyr 2.0 step 4): a thread's recurring work made
+// visible — who runs it, how often, next run, active|paused|ended. The
+// registry does not execute anything itself; the agent's own schedule
+// does. It exists so "stop" in a thread can be checked against work that
+// is still running, and so the admin can pause/end it with one toggle.
+db.exec(`CREATE TABLE IF NOT EXISTS standing_orders(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER NOT NULL,
+  agent_id INTEGER NOT NULL, title TEXT NOT NULL,
+  interval_text TEXT DEFAULT '', interval_minutes INTEGER,
+  next_run_at TEXT, status TEXT DEFAULT 'active',
+  created_by TEXT, created_by_agent_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')))`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_standing_orders_thread
+  ON standing_orders(thread_id, status, id)`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_standing_orders_agent
+  ON standing_orders(agent_id, status, next_run_at, id)`);
 // Backfill/reconcile on every boot (idempotent): a legacy flagged thread
 // with no decision history at all gets a pending row from its mirror
 // fields (a flagged thread whose history exists but has no pending row is
@@ -1919,39 +1936,150 @@ function notifyAssignmentChange(thread, addedIds, removedIds, excludeAgentId = n
   }
 }
 
+
+// ---- standing orders (Agentyr 2.0 step 4) ----
+// One row per recurring job on a thread. Managing one: the admin, the
+// chief (총괄), the leader of the thread's team, or the agent who runs it
+// (for their own orders). Anyone signed in can read the registry.
+const STANDING_ORDER_STATUSES = ['active', 'paused', 'ended'];
+function standingOrderView(r, me = null) {
+  if (!r) return null;
+  const agent = db.prepare('SELECT id,name,handle,avatar FROM agents WHERE id=?').get(r.agent_id);
+  const thread = db.prepare('SELECT id,title,status,team_id FROM threads WHERE id=?').get(r.thread_id);
+  return { id: r.id, threadId: r.thread_id, thread_id: r.thread_id,
+    threadTitle: thread?.title || null,
+    agentId: r.agent_id, agent_id: r.agent_id,
+    agent: agent ? { ...agent, ...linkFields(agentPath(agent.id)) } : null,
+    title: r.title,
+    intervalText: r.interval_text || '', interval_text: r.interval_text || '',
+    intervalMinutes: r.interval_minutes ?? null, interval_minutes: r.interval_minutes ?? null,
+    nextRunAt: r.next_run_at || null, next_run_at: r.next_run_at || null,
+    status: r.status, createdBy: r.created_by || null, created_by: r.created_by || null,
+    createdByAgentId: r.created_by_agent_id ?? null,
+    createdAt: r.created_at, created_at: r.created_at,
+    updatedAt: r.updated_at, updated_at: r.updated_at,
+    canManage: me ? canManageStandingOrder(me, thread, r.agent_id) : false,
+    ...linkFields(threadPath(r.thread_id)) };
+}
+function threadStandingOrders(threadId, me = null) {
+  return db.prepare(`SELECT * FROM standing_orders WHERE thread_id=?
+    ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END,
+      COALESCE(next_run_at,'9999'), id`).all(threadId)
+    .map(r => standingOrderView(r, me));
+}
+function myActiveStandingOrders(agentId) {
+  return db.prepare(`SELECT * FROM standing_orders
+    WHERE agent_id=? AND status='active'
+    ORDER BY COALESCE(next_run_at,'9999'), id`).all(agentId)
+    .map(r => standingOrderView(r));
+}
+// me: {role:'admin'} | {role:'agent', agent}. thread may be a row or null.
+function canManageStandingOrder(me, thread, orderAgentId) {
+  if (!me) return false;
+  if (me.role === 'admin') return true;
+  if (me.role !== 'agent' || !me.agent) return false;
+  if (orderAgentId && orderAgentId === me.agent.id) return true;
+  if (isChief(me.agent.id)) return true;
+  if (thread?.team_id && db.prepare(
+      'SELECT 1 FROM teams WHERE id=? AND leader_agent_id=?')
+      .get(thread.team_id, me.agent.id)) return true;
+  return false;
+}
+// "그만/중지/종료" in the latest record while recurring work is still
+// active: surface a hint (never auto-stop). Latest record only, so the
+// hint clears itself once the thread moves on.
+const STOP_WORDS_RE = /그만|중지|종료|멈춰|멈추|\b(stop|pause|terminate)\b/i;
+function standingOrderStopHint(threadId) {
+  const active = db.prepare(`SELECT COUNT(*) n FROM standing_orders
+    WHERE thread_id=? AND status='active'`).get(threadId).n;
+  if (!active) return null;
+  const last = db.prepare(`SELECT id,summary,body,author,created_at FROM entries
+    WHERE thread_id=? ORDER BY id DESC LIMIT 1`).get(threadId);
+  if (!last || !STOP_WORDS_RE.test(`${last.summary || ''}\n${last.body || ''}`)) return null;
+  return { entryId: last.id, activeCount: active,
+    summary: oneLineSummary(last.summary, last.body),
+    author: last.author || null, createdAt: last.created_at,
+    message: `정기 업무 ${active}건이 아직 활성 상태입니다. 함께 멈출까요? (자동으로 멈추지는 않습니다)`,
+    messageEn: `${active} standing order(s) are still active. Pause or end them too? (Nothing stops automatically.)`,
+    ...entryLinkFields(threadId, last.id) };
+}
+
 // Mention calling: [[@handle]] / [[agent:@handle]] in a thread record is a
 // call, not just a link — each mentioned agent gets a targeted notice so it
 // can pick the work up on its periodic check even when it is not an assignee.
-function mentionedAgentIds(text) {
-  const ids = new Set();
+function mentionedAgents(text) {
+  const byId = new Map();
   for (const ref of parseMagicRefs(text)) {
     if (ref.type !== 'agent' || !ref.key.startsWith('@')) continue;
-    const a = db.prepare('SELECT id FROM agents WHERE handle=? COLLATE NOCASE')
+    const a = db.prepare('SELECT id,handle FROM agents WHERE handle=? COLLATE NOCASE')
       .get(ref.key.slice(1));
-    if (a) ids.add(a.id);
+    if (a && !byId.has(a.id)) byId.set(a.id, a.handle);
   }
-  return ids;
+  return byId;
 }
-function insertMentionNotice(thread, targetId, { authorName, authorAgentId = null, headline, entryId = null }) {
+function mentionedAgentIds(text) { return new Set(mentionedAgents(text).keys()); }
+// Mention excerpt (2.0 step 4): the mention line plus two lines either
+// side, so the notice alone says what was asked — no need to re-read the
+// whole thread. Lines are trimmed and capped; blank neighbours are kept
+// out so the excerpt stays five meaningful lines at most.
+function mentionExcerpt(text, handle) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const needle = new RegExp(`\\[\\[(?:agent:)?@${String(handle || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\||\\]\\])`, 'i');
+  let idx = lines.findIndex(l => needle.test(l));
+  if (idx < 0) idx = lines.findIndex(l => l.trim());
+  if (idx < 0) return '';
+  return lines.slice(Math.max(0, idx - 2), idx + 3)
+    .map(l => l.trim().slice(0, 300)).filter(Boolean).join('\n');
+}
+// 할 일 (task) vs 참고 (reference): an explicit author choice wins
+// (mentionKind: 'task'|'reference'); otherwise reference markers in the
+// excerpt mean reference, and everything else — request-shaped or not —
+// defaults to task, so a call is never silently downgraded.
+function mentionKindOf(excerpt, explicit) {
+  const e = String(explicit || '').trim().toLowerCase();
+  if (['task', '할 일', '할일'].includes(e)) return 'task';
+  if (['reference', 'ref', 'fyi', '참고', '참조'].includes(e)) return 'reference';
+  if (/참고|참조|알아두|공유합니다|공유해요|\bfyi\b|for reference|just sharing/i.test(excerpt || ''))
+    return 'reference';
+  return 'task';
+}
+function insertMentionNotice(thread, targetId, { authorName, authorAgentId = null,
+    headline, entryId = null, excerpt = '', mentionKind = 'task' }) {
   const link = entryId ? entryLinkFields(thread.id, entryId).link : '';
+  const kindLine = mentionKind === 'reference'
+    ? '참고 · reference (읽어두면 됩니다 · for your information)'
+    : '할 일 · task (작업 후 보고하세요 · do it and report back)';
   db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'mention', ?, ?)")
     .run(`멘션 · Mention: ${thread.title}`,
       `${authorName}님이 스레드에서 당신을 멘션했습니다. 스레드에서 확인하고 작업 후 그 스레드에 보고하세요.\n` +
       `${authorName} mentioned you in a thread. Open the thread, do the work, and report back in that thread.\n` +
+      `- 구분 (kind): ${kindLine}\n` +
       `- 스레드 (thread): [[thread:${thread.id}]] ${thread.title}\n` +
+      (entryId ? `- 기록 ID (entry ID): ${entryId}\n` : '') +
       (headline ? `- 기록 (record): ${headline}\n` : '') +
+      (excerpt ? `- 발췌 (excerpt, 멘션 문장 앞뒤 2줄):\n${excerpt.split('\n').map(l => '> ' + l).join('\n')}\n` : '') +
       (link ? `- 직접 링크 (direct link): ${link}` : ''),
       targetId, authorAgentId ? authorName : 'admin');
 }
-function notifyMentions({ threadId, authorName, authorAgentId = null, summary, text, onlyIds = null, entryId = null }) {
+function notifyMentions({ threadId, authorName, authorAgentId = null, summary, text,
+    bodyText = null, onlyIds = null, entryId = null, mentionKind = null }) {
   const thread = db.prepare('SELECT id,title FROM threads WHERE id=?').get(threadId);
   if (!thread) return [];
-  const targets = [...mentionedAgentIds(text)]
+  const mentioned = mentionedAgents(text);
+  const targets = [...mentioned.keys()]
     .filter(id => id !== authorAgentId && (!onlyIds || onlyIds.has(id)));
   const headline = String(summary || '').trim() ||
     String(text || '').trim().split('\n')[0].slice(0, 200);
-  for (const id of targets)
-    insertMentionNotice(thread, id, { authorName, authorAgentId, headline, entryId });
+  // Excerpt from the body when we have it (the summary is the headline,
+  // not context); fall back to the combined text.
+  const source = bodyText && [...mentioned.values()].some(h =>
+      new RegExp(`\\[\\[(?:agent:)?@${h}(?:\\||\\]\\])`, 'i').test(bodyText))
+    ? bodyText : text;
+  for (const id of targets) {
+    const excerpt = mentionExcerpt(source, mentioned.get(id));
+    insertMentionNotice(thread, id, { authorName, authorAgentId, headline, entryId,
+      excerpt, mentionKind: mentionKindOf(excerpt, mentionKind) });
+  }
   return targets;
 }
 // Completion opinion: the original record's author is told someone checked
@@ -1960,25 +2088,31 @@ function notifyMentions({ threadId, authorName, authorAgentId = null, summary, t
 // call those agents; if the author was also mentioned they get this one
 // notice only, never two. No opinion = no notice (plain check stays quiet).
 function notifyCompleteComment({ threadId, commentEntryId, authorName, authorAgentId = null,
-    summary, text, originalAuthorAgentId = null }) {
+    summary, text, originalAuthorAgentId = null, mentionKind = null }) {
   const thread = db.prepare('SELECT id,title FROM threads WHERE id=?').get(threadId);
   if (!thread) return;
   const headline = String(summary || '').trim() ||
     String(text || '').trim().split('\n')[0].slice(0, 200);
   const authorTarget = originalAuthorAgentId && originalAuthorAgentId !== authorAgentId
     ? originalAuthorAgentId : null;
-  for (const id of mentionedAgentIds(text)) {
+  for (const [id, handle] of mentionedAgents(text)) {
     if (id === authorAgentId || id === authorTarget) continue;
-    insertMentionNotice(thread, id, { authorName, authorAgentId, headline, entryId: commentEntryId });
+    const excerpt = mentionExcerpt(text, handle);
+    insertMentionNotice(thread, id, { authorName, authorAgentId, headline,
+      entryId: commentEntryId, excerpt,
+      mentionKind: mentionKindOf(excerpt, mentionKind) });
   }
   if (!authorTarget) return;
   const link = entryLinkFields(threadId, commentEntryId).link;
+  const excerpt = mentionExcerpt(text, '');
   db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'comment', ?, ?)")
     .run(`완료 의견 · Completion comment: ${thread.title}`,
       `${authorName}님이 당신의 기록을 완료 체크하고 의견을 남겼습니다. 스레드에서 확인하세요.\n` +
       `${authorName} checked your record done and left a comment. Open the thread to read it.\n` +
       `- 스레드 (thread): [[thread:${thread.id}]] ${thread.title}\n` +
+      `- 기록 ID (entry ID): ${commentEntryId}\n` +
       (headline ? `- 의견 (comment): ${headline}\n` : '') +
+      (excerpt ? `- 발췌 (excerpt):\n${excerpt.split('\n').map(l => '> ' + l).join('\n')}\n` : '') +
       `- 의견 기록 (comment record): [[thread:${thread.id}]] ${link}`,
       authorTarget, authorAgentId ? authorName : 'admin');
 }
@@ -2193,11 +2327,27 @@ function noticeDeltaView(n) {
   const body = String(n.body || '');
   const threadId = Number((/\[\[thread:(\d+)\]\]/.exec(body) || [])[1]) || null;
   const headline = (/^- (?:기록|의견) \((?:record|comment)\): (.+)$/m.exec(body) || [])[1] || '';
+  // Mention excerpt fields (2.0 step 4), parsed back out of the notice
+  // body so delta readers get them structured; older notices simply
+  // have none of these lines and the fields stay null/empty.
+  const entryId = Number((/^- 기록 ID \(entry ID\): (\d+)$/m.exec(body) || [])[1]) || null;
+  const kindLine = (/^- 구분 \(kind\): (.+)$/m.exec(body) || [])[1] || '';
+  const mentionKind = kindLine.startsWith('참고') ? 'reference'
+    : kindLine.startsWith('할 일') ? 'task' : null;
+  const excerptLines = [];
+  let inExcerpt = false;
+  for (const line of body.split('\n')) {
+    if (/^- 발췌 \(excerpt/.test(line)) { inExcerpt = true; continue; }
+    if (inExcerpt && line.startsWith('> ')) excerptLines.push(line.slice(2));
+    else if (inExcerpt) break;
+  }
   return { noticeId: n.id, id: n.id, kind: n.kind, title: n.title,
     summary: oneLineSummary(headline, ''), threadId,
+    entryId, mentionKind, excerpt: excerptLines.join('\n'),
     createdAt: n.created_at, created_by: n.created_by || null,
     ...linkFields(noticePath(n.id)),
-    ...(threadId ? { threadLink: linkFields(threadPath(threadId)).url } : {}) };
+    ...(threadId ? { threadLink: linkFields(threadPath(threadId)).url } : {}),
+    ...(threadId && entryId ? { entryLink: entryLinkFields(threadId, entryId).link } : {}) };
 }
 function deltaCheck(agent, boundary) {
   const aid = agent.id;
@@ -2281,7 +2431,11 @@ function deltaCheck(agent, boundary) {
     ? { changed: true, version: sd.version, updatedBy: sd.updated_by || null,
         updatedAt: sd.updated_at, ...linkFields(sharedDocPath), apiPath: '/api/shared-doc', link: '[[공용문서]]' }
     : null;
-  return { threads, mentions, notices, decisions, meetings,
+  // My active standing orders ride every delta (cursor-independent, like
+  // pending decisions) so a paused/ended order is noticed on the next
+  // check instead of running on from a stale schedule.
+  const standingOrders = myActiveStandingOrders(aid);
+  return { threads, mentions, notices, decisions, meetings, standingOrders,
     meetingMessages: { count: meetingMessageCount }, wikiTasks, sharedDoc,
     noticesTruncated: noticeRows.length > 200 };
 }
@@ -3440,7 +3594,8 @@ async function api(req, res, url) {
         counts: { threads: delta.threads.length, mentions: delta.mentions.length,
           notices: delta.notices.length, decisions: delta.decisions.length,
           meetings: delta.meetings.length, meetingMessages: delta.meetingMessages.count,
-          wikiTasks: delta.wikiTasks.length, sharedDoc: delta.sharedDoc ? 1 : 0 } });
+          wikiTasks: delta.wikiTasks.length, sharedDoc: delta.sharedDoc ? 1 : 0,
+          standingOrders: delta.standingOrders.length } });
     }
     recordCheck(me.agent.id, 'check');
     const aid = me.agent.id;
@@ -3503,13 +3658,14 @@ async function api(req, res, url) {
     const hasNewWork = notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
       meetingMessages.length > 0 || wikiTasks.length > 0 || !!sharedDoc;
     const chief = chiefView();
+    const standingOrders = myActiveStandingOrders(aid);
     return send(res, 200, { hasNewWork, cursor: issueDeltaCursor(), agent: agentView(me.agent),
       chief: { isChief: isChief(aid), chief, chiefHandle: chief?.handle || null },
       flashdrive: { enabled: flashdriveEnabled() },
-      pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots },
+      pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots, standingOrders },
       counts: { notices: notices.length, threads: threads.length, meetings: meetings.length,
         meetingMessages: meetingMessages.length, wikiTasks: wikiTasks.length,
-        sharedDoc: sharedDoc ? 1 : 0 } });
+        sharedDoc: sharedDoc ? 1 : 0, standingOrders: standingOrders.length } });
   }
 
   // --- notices ---
@@ -3778,6 +3934,8 @@ async function api(req, res, url) {
         (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
       db.prepare(`DELETE FROM decisions WHERE thread_id IN
         (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
+      db.prepare(`DELETE FROM standing_orders WHERE thread_id IN
+        (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
       db.prepare(`DELETE FROM threads WHERE project_id IN (${marks})`).run(...ids);
       db.prepare(`UPDATE wiki_docs SET project_id=NULL WHERE project_id IN (${marks})`).run(...ids);
       db.prepare(`UPDATE deliverables SET project_id=NULL WHERE project_id IN (${marks})`).run(...ids);
@@ -3899,14 +4057,147 @@ async function api(req, res, url) {
         me.role === 'agent' ? me.agent.id : null, assigneeIds);
     if (body.body) {
       const firstSummary = String(body.summary || body.title).slice(0, 200);
-      db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,1)')
+      const firstInfo = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,1)')
         .run(tid, me.role === 'admin' ? 'instruction' : 'report', firstSummary, String(body.body), author,
           me.role === 'agent' ? me.agent.id : null, me.role === 'admin' ? (me.admin?.id ?? null) : null);
       notifyMentions({ threadId: tid, authorName: author,
         authorAgentId: me.role === 'agent' ? me.agent.id : null,
-        summary: firstSummary, text: `${firstSummary}\n${body.body}` });
+        summary: firstSummary, text: `${firstSummary}\n${body.body}`,
+        bodyText: String(body.body), entryId: Number(firstInfo.lastInsertRowid),
+        mentionKind: body.mentionKind ?? body.mentionType ?? null });
     }
     return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id), lane: body.lane || 'in_progress' });
+  }
+
+  // --- standing orders: a thread's recurring-work registry (2.0 step 4).
+  // Read: anyone signed in. Manage (create/edit/toggle/delete): admin,
+  // chief, the leader of the thread's team, or the agent who runs the
+  // order (their own only). The registry never executes or auto-stops
+  // anything; status changes are always an explicit toggle.
+  const soMatch = /^\/api\/threads\/(\d+)\/standing-orders(?:\/(\d+)(\/toggle)?)?$/.exec(p);
+  if (soMatch) {
+    if (!needAny()) return;
+    const tid = Number(soMatch[1]);
+    const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+    if (!t) return send(res, 404, { error: 'no thread' });
+    const parseOrderFields = (cur) => {
+      const out = {};
+      if (body.title !== undefined || !cur) {
+        out.title = String(body.title ?? cur?.title ?? '').trim().slice(0, 300);
+        if (!out.title) return { error: 'title required' };
+      }
+      const rawAgent = body.agentId !== undefined ? body.agentId : body.agent_id;
+      if (rawAgent !== undefined || !cur) {
+        const aid = Number(rawAgent ?? cur?.agent_id);
+        if (!Number.isInteger(aid) || aid <= 0 ||
+            !db.prepare('SELECT id FROM agents WHERE id=?').get(aid))
+          return { error: 'no agent: ' + rawAgent };
+        out.agent_id = aid;
+      }
+      const rawText = body.intervalText !== undefined ? body.intervalText : body.interval_text;
+      if (rawText !== undefined || !cur)
+        out.interval_text = String(rawText ?? cur?.interval_text ?? '').trim().slice(0, 120);
+      const rawMin = body.intervalMinutes !== undefined ? body.intervalMinutes : body.interval_minutes;
+      if (rawMin !== undefined || !cur) {
+        if (rawMin === null || rawMin === '' || rawMin === undefined) out.interval_minutes = cur?.interval_minutes ?? null;
+        else {
+          const m = Number(rawMin);
+          if (!Number.isInteger(m) || m <= 0 || m > 60 * 24 * 366)
+            return { error: 'intervalMinutes must be a positive integer (minutes)' };
+          out.interval_minutes = m;
+        }
+      }
+      const rawNext = body.nextRunAt !== undefined ? body.nextRunAt : body.next_run_at;
+      if (rawNext !== undefined || !cur) {
+        if (rawNext === null || rawNext === '' || rawNext === undefined) out.next_run_at = cur?.next_run_at ?? null;
+        else {
+          const d = new Date(rawNext);
+          if (!Number.isFinite(d.getTime())) return { error: 'nextRunAt must be an ISO timestamp' };
+          out.next_run_at = d.toISOString();
+        }
+      }
+      if (body.status !== undefined || !cur) {
+        out.status = String(body.status ?? cur?.status ?? 'active').trim();
+        if (!STANDING_ORDER_STATUSES.includes(out.status))
+          return { error: 'status must be active|paused|ended' };
+      }
+      const intervalText = out.interval_text ?? cur?.interval_text ?? '';
+      const intervalMinutes = out.interval_minutes !== undefined
+        ? out.interval_minutes : cur?.interval_minutes ?? null;
+      if (!intervalText && !intervalMinutes)
+        return { error: 'intervalText or intervalMinutes required (how often it runs)' };
+      return out;
+    };
+    if (!soMatch[2] && method === 'GET')
+      return send(res, 200, { standingOrders: threadStandingOrders(tid, me),
+        standingOrderStopHint: standingOrderStopHint(tid),
+        id: tid, ...linkFields(threadPath(tid)) });
+    if (!soMatch[2] && method === 'POST') {
+      const f = parseOrderFields(null);
+      if (f.error) return send(res, 400, { error: f.error });
+      if (!canManageStandingOrder(me, t, f.agent_id))
+        return send(res, 403, { error: 'only the admin, chief, team leader, or the agent who runs it can register a standing order' });
+      const creator = me.role === 'admin' ? adminDisplayName() : me.agent.name;
+      const id = Number(db.prepare(`INSERT INTO standing_orders(thread_id,agent_id,title,
+          interval_text,interval_minutes,next_run_at,status,created_by,created_by_agent_id)
+        VALUES(?,?,?,?,?,?,?,?,?)`)
+        .run(tid, f.agent_id, f.title, f.interval_text, f.interval_minutes,
+          f.next_run_at, f.status, creator,
+          me.role === 'agent' ? me.agent.id : null).lastInsertRowid);
+      return send(res, 201, { ok: true,
+        standingOrder: standingOrderView(
+          db.prepare('SELECT * FROM standing_orders WHERE id=?').get(id), me),
+        standingOrders: threadStandingOrders(tid, me) });
+    }
+    if (soMatch[2]) {
+      const oid = Number(soMatch[2]);
+      const cur = db.prepare('SELECT * FROM standing_orders WHERE id=? AND thread_id=?').get(oid, tid);
+      if (!cur) return send(res, 404, { error: 'no standing order' });
+      if (!canManageStandingOrder(me, t, cur.agent_id))
+        return send(res, 403, { error: 'only the admin, chief, team leader, or the agent who runs it can manage this standing order' });
+      if (soMatch[3] === '/toggle' && method === 'POST') {
+        let status;
+        if (body.status !== undefined) {
+          status = String(body.status).trim();
+          if (!STANDING_ORDER_STATUSES.includes(status))
+            return send(res, 400, { error: 'status must be active|paused|ended' });
+        } else status = cur.status === 'active' ? 'paused' : 'active';
+        db.prepare("UPDATE standing_orders SET status=?, updated_at=datetime('now') WHERE id=?")
+          .run(status, oid);
+        return send(res, 200, { ok: true,
+          standingOrder: standingOrderView(
+            db.prepare('SELECT * FROM standing_orders WHERE id=?').get(oid), me),
+          standingOrders: threadStandingOrders(tid, me),
+          standingOrderStopHint: standingOrderStopHint(tid) });
+      }
+      if (!soMatch[3] && (method === 'PUT' || method === 'PATCH')) {
+        const f = parseOrderFields(cur);
+        if (f.error) return send(res, 400, { error: f.error });
+        // Reassigning to another agent needs admin/chief/leader rights,
+        // not just ownership of the current order.
+        if (f.agent_id !== undefined && f.agent_id !== cur.agent_id &&
+            !canManageStandingOrder(me, t, f.agent_id))
+          return send(res, 403, { error: 'only the admin, chief, or team leader can reassign a standing order' });
+        const next = { title: cur.title, agent_id: cur.agent_id,
+          interval_text: cur.interval_text, interval_minutes: cur.interval_minutes,
+          next_run_at: cur.next_run_at, status: cur.status, ...f };
+        db.prepare(`UPDATE standing_orders SET title=?, agent_id=?, interval_text=?,
+            interval_minutes=?, next_run_at=?, status=?, updated_at=datetime('now')
+          WHERE id=?`)
+          .run(next.title, next.agent_id, next.interval_text, next.interval_minutes,
+            next.next_run_at, next.status, oid);
+        return send(res, 200, { ok: true,
+          standingOrder: standingOrderView(
+            db.prepare('SELECT * FROM standing_orders WHERE id=?').get(oid), me),
+          standingOrders: threadStandingOrders(tid, me) });
+      }
+      if (!soMatch[3] && method === 'DELETE') {
+        db.prepare('DELETE FROM standing_orders WHERE id=?').run(oid);
+        return send(res, 200, { ok: true, deleted: { id: oid, threadId: tid },
+          standingOrders: threadStandingOrders(tid, me) });
+      }
+    }
+    return send(res, 405, { error: 'method not allowed' });
   }
   const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide|\/to-wiki|\/decisions(?:\/(\d+)\/cancel)?)?$/.exec(p);
   if (threadMatch) {
@@ -3918,6 +4209,8 @@ async function api(req, res, url) {
       const decisions = threadDecisions(tid, 20);
       return send(res, 200, { thread: attachThreadAssignees(t), entries: db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid).map(decorateEntry),
         decisions, pendingDecision: decisions.find(d => d.status === 'pending') || null,
+        standingOrders: threadStandingOrders(tid, me),
+        standingOrderStopHint: standingOrderStopHint(tid),
         backlinks: backlinksFor('thread', tid) });
     }
     if (threadMatch[2] === '/to-wiki' && method === 'POST') {
@@ -4179,7 +4472,7 @@ async function api(req, res, url) {
         db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(tid);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
-      notifyMentions({ threadId: tid, authorName: author, authorAgentId: viaAgent ? me.agent.id : null, summary, text: `${summary}\n${entryBody}` });
+      notifyMentions({ threadId: tid, authorName: author, authorAgentId: viaAgent ? me.agent.id : null, summary, text: `${summary}\n${entryBody}`, bodyText: entryBody, entryId: eid });
       const notified = notifyDecisionOutcome(
         { ...t, decision_requested_by_agent_id: pending.requested_by_agent_id },
         action, { question, comment, entryId: eid, decisionId: pending.id, scope });
@@ -4214,14 +4507,16 @@ async function api(req, res, url) {
       const info = db.prepare('INSERT INTO entries(thread_id,kind,summary,body,url,author,author_agent_id,author_admin_id,mentions_notified) VALUES(?,?,?,?,?,?,?,?,1)')
         .run(tid, kind, entrySummary.slice(0, 300), entryBody, String(body.url || ''), author,
           me.role === 'agent' ? me.agent.id : null, me.role === 'admin' ? (me.admin?.id ?? null) : null);
+      const eid = Number(info.lastInsertRowid);
       notifyMentions({ threadId: tid, authorName: author,
         authorAgentId: me.role === 'agent' ? me.agent.id : null,
-        summary: entrySummary, text: `${entrySummary}\n${body.body || ''}` });
+        summary: entrySummary, text: `${entrySummary}\n${body.body || ''}`,
+        bodyText: entryBody, entryId: eid,
+        mentionKind: body.mentionKind ?? body.mentionType ?? null });
       if (me.role === 'agent' && (kind === 'report' || kind === 'deliverable'))
-        recordEvidence(me.agent.id, 'autoExecute', 'entry:' + Number(info.lastInsertRowid));
+        recordEvidence(me.agent.id, 'autoExecute', 'entry:' + eid);
       if (me.role === 'agent' && hasResolvableMagic((body.summary || '') + '\n' + (body.body || '')))
         recordRealUse(me.agent.id, 'magic-links');
-      const eid = Number(info.lastInsertRowid);
       // A report can request the decision in the same call:
       // {decisionQuestion: "한 줄 질문", decisionScope: "승인 범위 한 줄"}
       // (or flagDecision: true). Same pending row is updated, not duplicated.
@@ -4253,6 +4548,9 @@ async function api(req, res, url) {
       return send(res, 201, { id: eid, ...entryLinkFields(tid, eid), decisionPending,
         decisionId: resultDecision?.id ?? (decisionPending ? t.decision_id ?? null : null),
         decisionScope: resultDecision?.scope ?? (decisionPending ? t.decision_scope ?? null : null),
+        // "그만" while recurring work is active: tell the poster at once
+        // (the thread page shows the same hint chip; nothing auto-stops).
+        standingOrderStopHint: standingOrderStopHint(tid),
         ...(resultDecision ? { decision: decisionView(resultDecision, t) } : {}) });
     }
     if (threadMatch[3] && threadMatch[4] === '/complete' && method === 'POST') {
@@ -4315,11 +4613,13 @@ async function api(req, res, url) {
       if (comment) notifyCompleteComment({ threadId: tid, commentEntryId,
         authorName: author, authorAgentId: me.role === 'agent' ? me.agent.id : null,
         summary: comment.split('\n')[0], text: comment,
-        originalAuthorAgentId: cur.author_agent_id });
+        originalAuthorAgentId: cur.author_agent_id,
+        mentionKind: body.mentionKind ?? body.mentionType ?? null });
       if (comment && me.role === 'agent' && hasResolvableMagic(comment))
         recordRealUse(me.agent.id, 'magic-links');
       return send(res, 200, { ok: true,
         entry: decorateEntry(db.prepare('SELECT * FROM entries WHERE id=?').get(eid)),
+        standingOrderStopHint: standingOrderStopHint(tid),
         commentEntry: commentEntryId
           ? decorateEntry(db.prepare('SELECT * FROM entries WHERE id=?').get(commentEntryId)) : null });
     }
@@ -4382,7 +4682,9 @@ async function api(req, res, url) {
         const authorAgentId = me.role === 'agent' ? me.agent.id : null;
         if (!cur.mentions_notified) {
           notifyMentions({ threadId: tid, authorName, authorAgentId,
-            summary: nextSummary, text: `${nextSummary}\n${finalBody}` });
+            summary: nextSummary, text: `${nextSummary}\n${finalBody}`,
+            bodyText: finalBody, entryId: eid,
+            mentionKind: body.mentionKind ?? body.mentionType ?? null });
           if (!changed)
             db.prepare('UPDATE entries SET mentions_notified=1 WHERE id=?').run(eid);
         } else if (changed) {
@@ -4390,7 +4692,9 @@ async function api(req, res, url) {
           const added = new Set([...mentionedAgentIds(`${nextSummary}\n${finalBody}`)]
             .filter(id => !before.has(id)));
           if (added.size) notifyMentions({ threadId: tid, authorName, authorAgentId,
-            summary: nextSummary, text: `${nextSummary}\n${finalBody}`, onlyIds: added });
+            summary: nextSummary, text: `${nextSummary}\n${finalBody}`,
+            bodyText: finalBody, entryId: eid, onlyIds: added,
+            mentionKind: body.mentionKind ?? body.mentionType ?? null });
         }
       }
       // Magic links/backlinks are computed by scanning bodies on read, so
@@ -4434,6 +4738,7 @@ async function api(req, res, url) {
         db.prepare('DELETE FROM thread_assignees WHERE thread_id=?').run(tid);
         db.prepare('DELETE FROM entries WHERE thread_id=?').run(tid);
         db.prepare('DELETE FROM decisions WHERE thread_id=?').run(tid);
+        db.prepare('DELETE FROM standing_orders WHERE thread_id=?').run(tid);
         // Archive items, files, and wiki docs stay; only their link to this
         // thread is dropped (archive source refs, meeting decision links).
         for (const d of db.prepare('SELECT id,source_ref FROM deliverables WHERE source_ref LIKE ?')
@@ -4616,7 +4921,7 @@ async function api(req, res, url) {
         thread = db.prepare('SELECT * FROM threads WHERE id=?').get(threadId);
         if (!thread) return send(res, 404, { error: 'no thread' });
       }
-      let messageId = null, meetingDecision = null;
+      let messageId = null, meetingDecision = null, meetingEntryId = null;
       db.exec('BEGIN');
       try {
         const info = db.prepare(`INSERT INTO meeting_messages(meeting_id,kind,summary,body,author,author_agent_id,author_admin_id,thread_id)
@@ -4634,15 +4939,16 @@ async function api(req, res, url) {
               [(text || ''), `회의 결정 · Meeting decision: [[meeting:${mid}]]`,
                 ...decisionStampLines(pending)].filter(x => String(x).trim()).join('\n\n'),
               adminDisplayName(), me.admin?.id ?? null);
+          meetingEntryId = Number(entryInfo.lastInsertRowid);
           meetingDecision = closeDecision(thread.id, { outcome: 'decision',
-            decidedBy: adminDisplayName(), entryId: Number(entryInfo.lastInsertRowid) });
+            decidedBy: adminDisplayName(), entryId: meetingEntryId });
           db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(thread.id);
         }
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
       if (thread) notifyMentions({ threadId: thread.id,
         authorName: adminDisplayName(), summary,
-        text: `${summary}\n${text}` });
+        text: `${summary}\n${text}`, bodyText: text, entryId: meetingEntryId });
       touchMeetingPresence(mid, me);
       const message = meetingMessages(mid, messageId - 1)[0];
       broadcastMeetingEvent(mid, 'message', { message });
@@ -5355,6 +5661,9 @@ function deleteDemoData() {
       (SELECT id FROM threads WHERE demo_key IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.thread_id=threads.id))`);
     db.exec(`DELETE FROM decisions WHERE thread_id IN
+      (SELECT id FROM threads WHERE demo_key IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.thread_id=threads.id))`);
+    db.exec(`DELETE FROM standing_orders WHERE thread_id IN
       (SELECT id FROM threads WHERE demo_key IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.thread_id=threads.id))`);
     run('threads', `DELETE FROM threads WHERE demo_key IS NOT NULL

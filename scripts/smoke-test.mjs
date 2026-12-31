@@ -905,6 +905,138 @@ try {
     appSrcDelta.includes('api/check?since=') && appSrcDelta.includes('after_entry') &&
     appSrcDelta.includes('ackNoticeIds'));
 
+  // standing orders + mention excerpts (2.0 step 4)
+  r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: proj,
+    title: '정기 업무 스레드', body: '정기 수집 스레드', assigneeAgentId: agent2 } });
+  const soThreadId = r.json.id;
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders`, { cookie: admin,
+    body: { agentId: agent2, title: '매일 수집 보고', intervalText: '매일 09:00',
+      intervalMinutes: 1440, nextRunAt: '2027-01-02T00:00:00.000Z' } });
+  const soId = r.json.standingOrder?.id;
+  check('admin registers a standing order (agent/interval/next/status)',
+    r.status === 201 && Number.isInteger(soId) &&
+    r.json.standingOrder.agentId === agent2 &&
+    r.json.standingOrder.intervalText === '매일 09:00' &&
+    r.json.standingOrder.intervalMinutes === 1440 &&
+    r.json.standingOrder.nextRunAt === '2027-01-02T00:00:00.000Z' &&
+    r.json.standingOrder.status === 'active' && r.json.standingOrder.canManage === true,
+    JSON.stringify(r.json).slice(0, 300));
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders`, { token: tok1,
+    body: { agentId: agent2, title: '남의 정기 업무', intervalText: '매일' } });
+  check('non-owner non-leader agent cannot register for another agent', r.status === 403);
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders`, { token: tok1,
+    body: { agentId: agent1, title: '내 정기 업무', intervalMinutes: 120 } });
+  const soOwnId = r.json.standingOrder?.id;
+  check('agent registers its own standing order', r.status === 201 && !!soOwnId);
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders`, { cookie: admin,
+    body: { agentId: agent2, title: '주기 없음' } });
+  check('standing order requires an interval', r.status === 400);
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders`, { cookie: admin,
+    body: { agentId: agent2, title: '잘못된 상태', intervalText: '매일', status: 'running' } });
+  check('standing order rejects unknown status', r.status === 400);
+  r = await req('GET', `/api/threads/${soThreadId}/standing-orders`, { token: tok2 });
+  check('standing order list readable, canManage only for owner/admin side',
+    r.status === 200 && r.json.standingOrders.length === 2 &&
+    r.json.standingOrders.find(o => o.id === soId)?.canManage === true &&
+    r.json.standingOrders.find(o => o.id === soOwnId)?.canManage === false);
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('full check carries my active standing orders',
+    r.json.pending.standingOrders?.some(o => o.id === soId && o.status === 'active') &&
+    r.json.counts.standingOrders >= 1, JSON.stringify(r.json.counts));
+  const soCursor = r.json.cursor;
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(soCursor), { token: tok2 });
+  check('delta carries active standing orders cursor-independently',
+    r.json.delta.standingOrders?.some(o => o.id === soId) &&
+    r.json.counts.standingOrders >= 1);
+  // stop word in the latest record: hint only, never auto-stop
+  r = await req('POST', `/api/threads/${soThreadId}/entries`, { cookie: admin,
+    body: { kind: 'instruction', summary: '이제 그만해줘', body: '이 수집은 이제 그만해줘.' } });
+  check('stop-word record returns standing-order hint, orders stay active',
+    r.status === 201 && r.json.standingOrderStopHint?.activeCount === 2 &&
+    r.json.standingOrderStopHint.entryId === r.json.id, JSON.stringify(r.json).slice(0, 300));
+  r = await req('GET', '/api/threads/' + soThreadId, { cookie: admin });
+  check('thread detail carries registry + stop hint, still active (no auto-stop)',
+    r.json.standingOrders.length === 2 &&
+    r.json.standingOrders.every(o => o.status === 'active') &&
+    r.json.standingOrderStopHint?.activeCount === 2);
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders/${soId}/toggle`,
+    { token: tok1, body: { status: 'paused' } });
+  check('non-owner cannot toggle another agent standing order', r.status === 403);
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders/${soId}/toggle`,
+    { cookie: admin, body: { status: 'paused' } });
+  check('admin toggle pauses a standing order',
+    r.status === 200 && r.json.standingOrder.status === 'paused');
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(soCursor), { token: tok2 });
+  check('paused order drops out of delta standing orders',
+    !r.json.delta.standingOrders?.some(o => o.id === soId));
+  r = await req('POST', `/api/threads/${soThreadId}/standing-orders/${soId}/toggle`,
+    { token: tok2, body: {} });
+  check('owner toggle without status flips paused back to active',
+    r.status === 200 && r.json.standingOrder.status === 'active');
+  r = await req('PUT', `/api/threads/${soThreadId}/standing-orders/${soId}`,
+    { token: tok2, body: { nextRunAt: '2027-01-03T00:00:00.000Z', intervalText: '매일 10:00' } });
+  check('owner edits next run + interval text',
+    r.status === 200 && r.json.standingOrder.nextRunAt === '2027-01-03T00:00:00.000Z' &&
+    r.json.standingOrder.intervalText === '매일 10:00' && r.json.standingOrder.title === '매일 수집 보고');
+  r = await req('PUT', `/api/threads/${soThreadId}/standing-orders/${soId}`,
+    { token: tok2, body: { agentId: agent1 } });
+  check('owner cannot reassign its order to another agent', r.status === 403);
+  // mention excerpt: entry ID, kind, +-2 lines, direct link
+  r = await req('GET', '/api/check', { token: tok2 });
+  const mentionCursor = r.json.cursor;
+  r = await req('POST', `/api/threads/${soThreadId}/entries`, { cookie: admin,
+    body: { kind: 'instruction', summary: '멘션 발췌 테스트',
+      body: '먼 줄 하나\n먼 줄 둘\n앞줄 A\n앞줄 B\n[[@dot]] 이거 확인해줘\n뒷줄 A\n뒷줄 B\n먼 뒷줄' } });
+  const mentionEntryId = r.json.id;
+  r = await req('GET', '/api/notices', { token: tok2 });
+  const excerptNotice = r.json.notices.find(n => n.kind === 'mention' &&
+    n.body.includes(`기록 ID (entry ID): ${mentionEntryId}`));
+  check('mention notice carries kind + entry ID + excerpt +-2 lines + direct link',
+    !!excerptNotice && excerptNotice.body.includes('구분 (kind): 할 일') &&
+    excerptNotice.body.includes('> 앞줄 A') && excerptNotice.body.includes('> 앞줄 B') &&
+    excerptNotice.body.includes('> [[@dot]] 이거 확인해줘') &&
+    excerptNotice.body.includes('> 뒷줄 A') && excerptNotice.body.includes('> 뒷줄 B') &&
+    !excerptNotice.body.includes('먼 줄 하나') && !excerptNotice.body.includes('먼 뒷줄') &&
+    excerptNotice.body.includes(`/#/thread/${soThreadId}/${mentionEntryId}`) &&
+    excerptNotice.body.includes(`[[thread:${soThreadId}]]`),
+    JSON.stringify(excerptNotice?.body || '').slice(0, 500));
+  r = await req('GET', '/api/check?since=' + encodeURIComponent(mentionCursor), { token: tok2 });
+  const deltaMention = r.json.delta.mentions.find(m => m.entryId === mentionEntryId);
+  check('delta mention surfaces entryId/mentionKind/excerpt structured',
+    !!deltaMention && deltaMention.mentionKind === 'task' &&
+    deltaMention.excerpt.includes('[[@dot]] 이거 확인해줘') &&
+    deltaMention.entryLink.includes(`/#/thread/${soThreadId}/${mentionEntryId}`),
+    JSON.stringify(deltaMention || {}).slice(0, 400));
+  r = await req('POST', `/api/threads/${soThreadId}/entries`, { cookie: admin,
+    body: { kind: 'instruction', summary: '참고 멘션', mentionKind: 'reference',
+      body: '[[@dot]] 이건 참고로만 봐줘' } });
+  const refEntryId = r.json.id;
+  r = await req('GET', '/api/notices', { token: tok2 });
+  check('author-designated reference mention is labelled 참고',
+    r.json.notices.some(n => n.kind === 'mention' &&
+      n.body.includes(`기록 ID (entry ID): ${refEntryId}`) &&
+      n.body.includes('구분 (kind): 참고')));
+  r = await req('POST', `/api/threads/${soThreadId}/entries`, { cookie: admin,
+    body: { kind: 'instruction', summary: '참고 마커 멘션',
+      body: '[[@dot]] 참고로 공유합니다' } });
+  const refMarkerEntryId = r.json.id;
+  r = await req('GET', '/api/notices', { token: tok2 });
+  check('reference marker in excerpt classifies as 참고 without designation',
+    r.json.notices.some(n => n.kind === 'mention' &&
+      n.body.includes(`기록 ID (entry ID): ${refMarkerEntryId}`) &&
+      n.body.includes('구분 (kind): 참고')));
+  r = await req('DELETE', `/api/threads/${soThreadId}/standing-orders/${soOwnId}`, { token: tok1 });
+  check('owner deletes its standing order', r.status === 200 && r.json.deleted.id === soOwnId);
+  r = await req('GET', `/api/threads/${soThreadId}/standing-orders`, { cookie: admin });
+  check('deleted standing order leaves the registry',
+    r.json.standingOrders.length === 1 && r.json.standingOrders[0].id === soId);
+  const appSrcSo = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  check('frontend standing orders + stop hint + mention kind wired (ko/en)',
+    appSrcSo.includes('standingOrdersHtml') && appSrcSo.includes('standingOrderStopHintHtml') &&
+    appSrcSo.includes('standingOrderModal') && appSrcSo.includes('정기 업무') &&
+    appSrcSo.includes('Standing orders') && appSrcSo.includes('mentionKind') &&
+    appSrcSo.includes('standing-orders') && appSrcSo.includes('pending.standingOrders'));
+
   // designated decision-recording agent: admin decisions made in chat are
   // recorded by that agent (with source) instead of deciding twice
   await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,
