@@ -1627,7 +1627,9 @@ try {
     r.json.items.every(i => typeof i.url === 'string' && i.url.startsWith(BASE + '/#/')));
   const appSrcLinks = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   check('full thread chronological, inbox most recent first',
-    appSrcLinks.includes('entries.map((e, i) => { const headline') &&
+    appSrcLinks.includes('visible.map((e, i) => { const headline') &&
+    appSrcLinks.includes('datedRecords(x,entries,focusEntryId,requested)') &&
+    appSrcLinks.includes('for(const e of [...entries].sort(byCreated))') &&
     appSrcLinks.includes('threads.sort(byCreated)') && appSrcLinks.includes('sort(byLatest)'));
   check('access directory, always visible wiki search, bounded assignees and palette previews',
     appSrcLinks.includes('data-agent-choice=') && !appSrcLinks.includes('<select id="pref-agent"') &&
@@ -1946,6 +1948,21 @@ try {
   check('board lists four lanes with thread in waiting',
     r.status === 200 && r.json.lanes.map(l => l.key).join() === 'waiting,in_progress,decision,done' &&
     laneOf(r.json, bThread) === 'waiting' && r.json.url.endsWith('/#/board'));
+  const reportOf = data => data.threads.find(t => t.id === bThread)?.reporting;
+  check('ordinary threads never create missing daily reports', reportOf(r.json).state === null);
+  r = await req('PUT', '/api/threads/' + bThread, { token: tok2, body: { dailyReport: true } });
+  check('only admins may register daily reports', r.status === 403);
+  r = await req('PUT', '/api/threads/' + bThread, { cookie: admin, body: { dailyReport: true } });
+  check('daily registration retains owner and lane', r.status === 200 && r.json.thread.daily_report === 1 &&
+    r.json.thread.assignee_agent_id === agent2 && r.json.thread.lane === 'waiting');
+  r = await req('GET', '/api/board', { cookie: admin });
+  check('instructions alone are not a report', reportOf(r.json).state === 'missing');
+  r = await req('POST', '/api/threads/' + bThread + '/entries', { token: tok2,
+    body: { kind: 'report', summary: 'Daily submission' } });
+  const reportId = r.json.id;
+  r = await req('GET', '/api/board', { cookie: admin });
+  check('daily thread shows the submitted report', reportOf(r.json).state === 'reported' &&
+    reportOf(r.json).report.id === reportId);
   r = await req('PUT', '/api/threads/' + bThread, { token: tok2, body: { lane: 'in_progress' } });
   check('assignee agent moves own thread lane', r.status === 200 && r.json.thread.lane === 'in_progress' && r.json.thread.effectiveLane === 'in_progress');
   r = await req('PUT', '/api/threads/' + bThread, { token: tok1, body: { lane: 'waiting' } });
@@ -1955,6 +1972,7 @@ try {
   r = await req('POST', `/api/threads/${bThread}/flag-decision`, { token: tok2, body: { question: '진행할까요?' } });
   check('flag decision ok', r.status === 200);
   r = await req('GET', '/api/board', { cookie: admin });
+  check('daily report waiting for decision is in review', reportOf(r.json).state === 'review');
   check('decision-pending thread auto-moves to decision lane', laneOf(r.json, bThread) === 'decision');
   r = await req('POST', `/api/threads/${bThread}/decide`, { cookie: admin, body: { action: 'approve' } });
   check('approve clears decision flag', r.status === 201 && r.json.decisionPending === false, r.status+' '+JSON.stringify(r.json));
@@ -2966,7 +2984,7 @@ try {
   check('review arrows honor grouping and the footer separates agent controls',
     r.text.includes('syncReviewArrows()') && r.text.includes('.review-scroll [data-review]') &&
     r.text.includes("settings: [['settings','generalPane'],['features','menuFeatures']") &&
-    r.text.includes("routeHash('thread',id)"));
+    r.text.includes("routeHash('thread',view==='thread'?viewArg:id)"));
   check('app.js has first-run onboarding + pairing instruction copy',
     r.text.includes('vOnboarding') && r.text.includes('pairingText') &&
     r.text.includes('Welcome to Agentyr') && r.text.includes('Agentyr에 오신 것을 환영합니다'));

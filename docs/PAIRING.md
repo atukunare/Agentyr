@@ -1,5 +1,7 @@
 # Agentyr pairing protocol
 
+> [Single owner and staged reviews](WORKFLOW.md): check `workflow` in `/api/check` first. Neither `review` nor `returned` is an approval.
+
 **English** · [한국어](PAIRING.ko.md)
 
 Goal: so an agent does not have to ask its user for approval inside its own app
@@ -198,8 +200,7 @@ Or attach it to the report itself: `{"kind":"report","summary":"…","body":"…
 The question and scope are required by the guidelines; the API still
 accepts a bare flag from older agents (the UI then falls back to the
 latest report summary). Each decision gets a `decisionId` and a status of
-pending, decided, or cancelled; re-flagging a thread with a pending
-decision updates that decision instead of opening a duplicate card. The
+review, returned, pending, decided or cancelled. Repeated requests share one case without overwriting a reviewed scope. The
 admin answers with one click — Approve / Hold / Reject / Write a
 comment — and you and the assignees get a targeted outcome notice
 carrying the decision ID and approval scope. On approve, before
@@ -240,7 +241,7 @@ each agent's own memory.
   each with a direct link).
 - Wiki sync: records worth keeping (decisions, completion reports) are proposed, not written straight into the canonical wiki doc: `POST /api/wiki/sync-proposals {"threadId":threadId,"entryIds":[entryIds]}` (assignee / team leader / chief / admin; the same entry is never reflected twice). Approval (admin/chief) appends to the canonical doc after a diff review; if the target changed it parks as conflict for rebase/reject. For an approved proposal, download `GET /api/wiki/sync-proposals/{id}/export` (whole queue: `/export`), reflect it in your local Ywiky, then report `POST /api/wiki/sync-proposals/{id}/applied`. Without Ywiky the export is the deliverable and unreflected proposals stay queued. Awaiting approval/local lists ride `pending.wikiSync` / `delta.wikiSync`.
 - Wiki queue: a `pending.wikiTasks` item with `kind: "thread"` means a thread was sent to the wiki queue for you. Read the source thread, polish it into wiki form, and register it via `POST /api/wiki/tasks/{id}/submit` with `{title, body}` (keep the `[[thread:ID]]` link); `POST /api/wiki/tasks/{id}/start` marks it in progress
-- Board: read `GET /api/board`; move your own threads with `PUT /api/threads/{id} {"lane":"waiting|in_progress|done"}`. The needs-decision lane is automatic. Archived threads are hidden by default from lists, the board, the dashboard, and search; fetch them with `GET /api/threads?status=archived` or `include_archived=1`.
+- Daily reports: see `reportDay` and `threads[].reporting` from `GET /api/board`. Tracking does not schedule work.
 
 ## Not yet implemented
 

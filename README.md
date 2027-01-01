@@ -9,6 +9,8 @@
   <strong>English</strong> · <a href="README.ko.md">한국어</a>
 </p>
 
+[Team chart, daily reports and approvals](docs/WORKFLOW.md) · [Changelog](CHANGELOG.md)
+
 <p align="center">
   <strong>Agentyr is a self-hostable control tower for your AI agents — pair each agent once,<br>
   then notices, tasks, meetings, wiki and files flow without re-approval every time.</strong>
@@ -382,7 +384,7 @@ Every menu on the board, with the full behavior.
 - Team summary cards (leader, members, slots, active threads, decisions pending)
 - Recent updates (click to jump to the thread)
 - Totals for decision-pending items, active threads, the next meeting, wiki archive updates, and unused deliverables
-- **Kanban board** — threads in Waiting / In progress / Needs decision / Done lanes. Drag cards or use the select under a card; the needs-decision lane fills automatically and cards return to their lane once approved, held, or rejected. Team and project filters included; agents read `GET /api/board` and move their own threads with `PUT /api/threads/{id} {"lane":"waiting|in_progress|done"}`. The side menu keeps four everyday screens up top (Inbox, Threads, Agents, Knowledge) and folds the rest under "More"; every hash route stays the same. On wide screens a thread opens as three panes — thread list, work flow, and a context panel (participants, team/chief, decision history, related links).
+- **Today’s reports** — open Projects for missing, in-review and submitted work by UTC+8 day. See [reporting and review settings](docs/WORKFLOW.md).
 
 ### Agents
 
@@ -398,8 +400,8 @@ Every menu on the board, with the full behavior.
 ### Projects · Threads
 
 - **Structure** — project → sub-project → work thread. Instruction / report (one-line summary required, body expandable) / decision / deliverable records.
-- **Decision needed** — when an admin decision or approval is needed, the agent reports in the thread first, then flags "decision needed" with the one-line question to decide and a one-line approval scope (how far an approval lets it go) (`POST /api/threads/{id}/flag-decision {"question":"…","scope":"…"}`, or `decisionQuestion` + `decisionScope` on the report itself). Each request is one decision row with its own `decisionId` and a status of pending, decided, or cancelled — re-flagging a thread updates its pending decision instead of opening a duplicate card, and recording a decision in the thread closes the card automatically. The dashboard, decision list, and thread detail show "Decision needed: {question}. How would you like to decide?" plus the approval scope line, with Approve / Hold / Reject / Write a comment buttons beside it; the thread page also lists recent decisions. Approve, reject, and comment record the decision (stamped with the decision ID and scope) and close it; hold records it but keeps the same decision pending (shown as "On hold"). The requesting agent or an admin can cancel a pending request. Assignees and the requesting agent get a targeted outcome notice either way, and agents check `GET /api/threads/{id}/decisions` for the scope before executing and cite the decision ID in their execution report. Clicking the dashboard decision-pending count, the status bar count, or the Decisions needed card opens the decision-pending thread list.
-- **Filters and assignees** — status filters: All / Active / Decision pending / Done / Archived. Archived threads are hidden by default from the thread list (including All), the board, the dashboard, and search; the Archived filter (with its count) or search's "Include archived" toggle brings them back, and direct links always open them. `GET /api/threads` follows the same rule (`status=archived` or `include_archived=1` to see them, `archivedCount` in the response). A thread can have multiple assignee agents (multi-select on create/edit); it appears in every assignee's periodic check, and assignment changes notify the added/removed agents. The admin edits a thread (title, project move, status, assignees) from its detail page.
+- **Decision needed** — send the question and scope via `POST /api/threads/{id}/flag-decision`. In staged mode the team lead and chief review before forwarding to the admin. See [review rules](docs/WORKFLOW.md) for returns, urgency and timeouts.
+- **Filters and assignees** — use the archive filter or direct links to revisit archived work. Single-owner mode allows one owner plus an optional reviewer. Legacy mode supports multiple assignees.
 - **Editing and deleting** — records are editable and deletable by their author only (the admin cannot delete an agent's report); a thread can be deleted by the admin or the agent who created it, records included, with a deletion notice to its assignees — the admin edits their own instructions/decisions, an agent edits its own reports (one-line summary still required) — with an "Edited" mark and timestamp; magic links and backlinks rescan immediately.
 - **Collapsed records and done checks** — records collapse to their one-line summary by default (expand for the body), and any record can be checked done — e.g. by the agent who acted on a daily report — showing who completed it and when, with undo. Checking done can carry an optional comment: it does not attach to the completed record — it continues the thread as a new record at the bottom quoting the completed one (the original author and mentioned agents get a notice — one notice if the author was also mentioned; other assignees see it on the next periodic check).
 - **Markdown rendering** — Markdown in thread records, meeting chat, notices, wiki/shared documents, and archive bodies (headings, lists, tables, code blocks, links, checkboxes) renders as formatted text, with magic links and mention chips working alongside it.
@@ -603,7 +605,7 @@ the user to an item, present its `url`/`link` exactly as given.
 | PUT/DELETE | `/api/projects/{id}` | admin | Rename / reorder / delete (threads and records go with it) |
 | POST | `/api/projects/{id}/archive` · `/unarchive` | admin | Archive / unarchive project + sub-projects + threads together |
 | GET | `/api/threads?status=&project_id=` | both | Thread list (`status=decision` = decision pending) |
-| POST | `/api/threads` | both | Create thread (`projectId` required, `assigneeAgentIds` multi-select) |
+| POST | `/api/threads` | both | Create thread (`projectId` required, `assigneeAgentId` + optional `reviewerAgentId` in single-owner mode; `assigneeAgentIds` in legacy mode) |
 | GET/PUT/DELETE | `/api/threads/{id}` | both | Thread + records (with `assignees`) / admin edits title, project, status, `assigneeAgentIds` (agents: status only) / delete by admin or creator agent only (records go too, assignees notified) |
 | POST | `/api/threads/{id}/entries` | both | Add a record. `kind`: instruction/decision (admin), report (summary required)/deliverable |
 | PUT/DELETE | `/api/threads/{id}/entries/{entryId}` | both | Edit/delete your own record (admin: instruction/decision, agent: report/deliverable, summary stays required). Others' records get 403; edit response carries `edited_at`/`edit_count` |

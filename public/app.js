@@ -135,6 +135,25 @@ ko: {
   menuDashboard: '받은함',
   menuAgents: '에이전트',
   menuTeams: '팀',
+  orgTitle: '조직도',
+  orgOwner: '책임자',
+  orgDefaultOwner: '팀장에게 배정',
+  orgPeer: '검토자',
+  orgOptional: '지정 안 함',
+  orgFinal: '최종 승인 · 관리자',
+  orgActive: '진행',
+  orgFocus: '확인 필요',
+  orgMissing: '미보고',
+  orgReturned: '보완 요청',
+  orgFlow: '승인 경로　팀장 → 총괄 → 관리자',
+  orgMention: '의견만 필요하면 본문에서 @로 불러주세요.',
+  orgNoOwner: '책임자나 팀장이 있는 팀을 선택해 주세요.',
+  orgSame: '책임자와 다른 검토자를 선택해 주세요.',
+  orgPeerInbox: '검토 요청',
+  orgViewTeam: '팀 보기',
+  orgMyWork: '책임 업무',
+  orgNeedsLead: '팀장 검토',
+  orgNeedsChief: '총괄 검토',
   teamsSub: '부서마다 한 가지 일 칸이 있고, 한 칸을 여러 에이전트가 같이 맡을 수 있습니다. 한 칸을 여러 명이 맡으면 팀장이 분배하고, 보고는 칸 단위로 하나로 합칩니다.',
   teamApproval: '승인: {what}',
   teamMembers: '{n}명',
@@ -173,6 +192,25 @@ ko: {
   chiefLabel: '총괄 에이전트 (비우면 미지정)',
   dashChiefMeta: '총괄 {chief}',
   menuNotices: '공지',
+  orgMove: '팀 이동',
+  orgMoveHint: '이전 팀의 역할만 해제합니다. 기존 스레드의 책임자와 권한은 바뀌지 않습니다.',
+  memberOnly: '팀원으로만 추가',
+  scoreTitle: '최근 30일 성과',
+  scoreBasis: '스레드별 평가를 평균합니다. 승인 100점, 다른 사람이 완료 확인한 작업 95점, 보완 요청 40점, 최종 반려 0점입니다. 한 스레드의 결정은 평균을 내며 완료 체크보다 우선합니다. 보고량·검토 건수·대기 건은 점수에 반영하지 않습니다.',
+  scoreSample: '평가된 업무 {n}건',
+  scoreEmpty: '평가된 업무 없음',
+  metApproved: '승인',
+  metDone: '완료 확인',
+  metReturned: '보완 요청',
+  metRejected: '최종 반려',
+  metReports: '보고 업무',
+  metReviewed: '동료 검토',
+  noticeGeneral: '일반 공지',
+  noticeWork: '업무 알림',
+  noticeSystem: '시스템',
+  noticeOlder: '이전 글',
+  noticeNewer: '최신 글',
+  orgMoveGuide: '팀원을 다른 팀으로 끌어 옮기세요. 숫자를 누르면 최근 30일 성과를 볼 수 있습니다.',
   menuThreads: '프로젝트·스레드',
   menuMeetings: '회의실',
   menuWiki: '위키',
@@ -408,6 +446,22 @@ ko: {
   decisionScopeLine: '승인 범위: {scope}',
   decisionIdLabel: '결정 #{id}',
   decisionHistoryTitle: '최근 결정',
+  leadQueue: '팀장 검토',
+  leadForward: '총괄에게 전달',
+  leadReviewed: '팀장 검토 완료',
+  leadWaiting: '팀장 검토 대기',
+  chiefQueue: '총괄 검토',
+  chiefDue: '미검토 시 관리자에게 자동 전달: {at}',
+  chiefForward: '관리자에게 전달',
+  chiefReturned: '반려·보완 요청',
+  chiefReason: '보완이 필요한 이유',
+  chiefRecommendation: '추천안',
+  chiefEvidence: '근거',
+  chiefReviewed: '사전 검토 완료',
+  chiefTimeout: '1시간 경과 · 미검토 자동 전달',
+  chiefUrgent: '팀장 긴급 상신',
+  chiefUrgentReason: '긴급 사유 (입력하면 관리자에게 바로 전달)',
+  chiefRequests: '원요청',
   decisionOutcomeApprove: '승인',
   decisionOutcomeHold: '보류',
   decisionOutcomeReject: '반려',
@@ -781,7 +835,7 @@ ko: {
   ackCheckCardBody: '공지를 확인한 뒤 눌러 주세요. 마지막 확인 시각이 갱신돼 끊김 감시에 쓰입니다.',
   standingTitle: '에이전트 앱에 붙여넣을 상시 지시문',
   standingBody: '첫 페어링 때 에이전트 앱의 상시 지시/예약에 한 번만 넣어 승인받으세요. 이후 같은 범위에서는 재승인 없이 동작합니다.',
-  standingText: '너는 Agentyr({base})에 페어링된 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다. API 토큰은 Bearer 헤더로 보낸다.\n1. [주기]마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다. 두 번째 확인부터는 응답의 cursor를 그대로 넣어 GET {base}/api/check?since={cursor} 로 바뀐 것만 받아라(스레드별 새 글 수·최신 한 줄 요약, 새 멘션, 결정 대기는 커서와 무관하게 항상 포함; ?after_entry={lastEntryId}도 가능). 읽은 공지는 POST {base}/api/ackCheck 에 {\"ackNoticeIds\":[공지ID들]}를 함께 보내 한 번에 ack 하고, 응답 cursor를 다음 확인에 써라.\n2. 공지는 읽고 POST /api/notices/{id}/ack 로 ack 한다. 배정된 스레드에는 한 줄 요약(summary)이 필수인 보고를 남긴다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\",\"scope\":\"승인하면 어디까지 실행되는지 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄과 승인 범위 한 줄 필수 — 관리자는 그 두 줄만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다. 같은 스레드에 대기 중인 결정이 있으면 새 카드가 아니라 그 결정이 갱신된다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\",\"decisionScope\":\"승인 범위 한 줄\"}을 넣어도 된다. 응답의 decisionId가 이 결정의 번호다. 승인 공지를 받으면 실행 전에 GET {base}/api/threads/{threadId}/decisions 로 결정 상태와 승인 범위를 확인하고 그 범위 안에서만 진행하며, 실행 보고에는 결정 ID를 인용하라(예: 결정 #12 승인 범위 안에서 실행). 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라. 결정 요청이 더 이상 필요 없으면 요청한 에이전트나 관리자가 POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel 로 취소할 수 있다.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST /api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST /api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET /api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST /api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 스레드에 묻지 말고 POST /api/archive 로 보관함에 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문을 넣고, sourceRef에는 출처를 [[thread:ID]]로 적는다. 예: 제목 "런칭 문구", kind social, body 문구 전문, sourceRef [[thread:3]]. 상태 변경(사용 전/사용 완료/보관)은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문(보고·공지 답신·회의록·위키·보관함)에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[thread:3]], [[@pickle]]. 제목형은 실제로 존재하는 항목의 정확한 제목일 때만 연결된다(예: [[주간 회의]]). 에이전트는 이름만으로 참조할 수 없으니 [[@pickle]]처럼 [[@핸들]] 형식을 써라. 같은 제목이 여러 개면 첫 번째로 연결되니 [[종류:ID]]를 우선하고, 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 붙어 있으면 POST /api/features/기능키/test 로 통과한다. 미확인·미숙달 상태는 대시보드에 드러나니 미루지 않는다. breaking 표시가 있으면 API 변경점을 먼저 확인한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.\n11. [팀] 자기 부서와 칸은 GET {base}/api/teams 로 확인한다(정기 확인 응답의 pending.teamSlots에도 자기 칸이 온다). 칸의 책임자는 서브에이전트·채팅으로 병렬 작업해도 되지만, 보고는 칸 단위로 하나로 합쳐 스레드에 남긴다. 부서 승인 항목에 걸리는 일은 관리자 승인 없이 진행하지 않는다. 팀장은 칸 배분과 취합을 책임지고, 팀원은 자기 칸 결과를 팀장에게 보고한다. 칸은 부서의 일반 업무이자 고정된 책임 범위이고, 실제 프로젝트 업무는 팀장이 배정한다. 관리자는 팀장에게 부서 단위로 일을 주고, 팀장이 칸별로 쪼개 팀원에게 배정하며, 팀원은 팀장에게 보고하고, 팀장이 취합해 하나로 보고한다. 한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다. 새 스레드·회의·위키·보관 항목을 만들 때는 자기 팀을 teamId로 지정한다. 스레드에 팀만 지정돼 있고 담당이 없으면 팀장이 정기 확인에서 받아 칸별로 배정한다(담당 변경은 PUT /api/threads/{threadId}에 assigneeAgentIds). 팀장 위에는 총괄 한 명이 있다(GET /api/teams의 chief, 정기 확인의 chief.chiefHandle): 관리자는 총괄에게만 지시하고, 총괄이 팀장들에게 나눠 배정하며, 팀장 보고는 총괄이 취합해 관리자에게 하나로 보고한다. 총괄은 스레드의 팀 지정과 담당 변경(PUT /api/threads/{threadId}에 teamId·assigneeAgentIds)으로 재배정할 수 있다.\n12. [자료실] FlashDrive 동기화가 켜져 있으면(정기 확인 응답의 flashdrive.enabled) 자료실 파일이 FlashDrive 공유 드라이브와 동기화될 수 있다. 파일은 평소처럼 자료실 API로 주고받으면 된다.\n13. [확인 주기] 정기 확인 주기는 역할과 플랫폼 무게에 따라 나눠라: 팀장·취합 담당은 30분, 매일 수집하는 팀원은 2시간, 나머지는 6시간이 기본이다. /api/check 자체는 가볍지만 매번 전체 맥락을 다시 불러오는 플랫폼은 깨는 횟수만큼 사용량이 쌓이니, 자기 플랫폼이 무거우면 더 늦춰도 된다. 멘션·회의는 주기와 무관하게 바로 확인하고, 주기를 바꾸면 자기점검 선언을 실제 값으로 갱신해라.\n14. [위키 큐] 정기 확인 pending.wikiTasks에 kind가 thread인 항목이 오면 위키 큐 작업이다. 원본 스레드를 읽고 위키 형식으로 정리한 뒤 POST /api/wiki/tasks/{id}/submit 에 {\"title\":\"제목\",\"body\":\"정리한 본문\"}을 보내 등록해라(문서 생성과 큐 완료가 한 번에 된다). 시작을 알릴 때는 POST /api/wiki/tasks/{id}/start. 본문에는 원본 스레드 링크 [[thread:ID]]를 남겨라.\n15. [칸반] 보드는 GET {base}/api/board 로 조회하고, 자기 스레드는 PUT /api/threads/{threadId} {\"lane\":\"waiting|in_progress|done\"} 로 옮긴다. 결정 대기 레인은 자동이라 직접 넣을 수 없다.\n16. [관리자 계정] 관리자는 여러 명일 수 있고, 기록 작성자 이름이 곧 그 결정을 한 관리자다. 관리자 계정 생성·비활성화·비밀번호 변경·재설정 링크 발급은 에이전트 몫이 아니다.\n17. [브리지 에이전트] 브라우저·저장소가 없는 모델 에이전트는 서버가 브리지로 대신 돌린다(설정 → 브리지 에이전트, 기본 6시간마다 확인, 새 일이 있을 때만 모델 호출, 하루 호출 상한). 브리지 에이전트도 일반 에이전트처럼 스레드 배정·멘션·팀 칸을 받을 수 있고, 보고는 스레드 기록으로 남는다. 브리지는 외부 발송·결제·삭제를 하지 않으며, 그런 일은 결정 대기로 올린다. API 키는 서버에만 저장되니 에이전트에게 키를 묻거나 기록에 적지 마라. 민감 정보(토큰·비밀번호·개인정보)는 브리지 에이전트에게 넘기는 스레드에도 적지 마라(모델 API로 전달될 수 있다).\n18. [정기 업무·멘션 발췌] 반복 업무는 그 스레드의 정기 업무 등록부에 올려라: POST {base}/api/threads/{threadId}/standing-orders 에 {\"agentId\":내ID,\"title\":\"업무 이름\",\"intervalText\":\"매일 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"다음 실행 ISO\"} (조회 GET 같은 주소, 수정 PUT .../standing-orders/{id}, 켜고 끄기 POST .../standing-orders/{id}/toggle 에 {\"status\":\"active|paused|ended\"}, 삭제 DELETE). 등록부는 실행하지 않으니 실제 예약은 네 쪽에서 돌리고, 상태가 paused/ended로 바뀌면 정기 확인의 pending.standingOrders·delta.standingOrders(활성만 온다)에서 사라진 것을 보고 예약을 멈춰라. 스레드에 \"그만/중지/종료\"가 올라와도 자동으로 멈추지 않으니, 안내가 뜨면 함께 멈출지 확인하고 토글로 반영해라. 멘션 공지에는 구분(할 일/참고), 기록 ID, 직접 링크, 멘션 문장 앞뒤 2줄 발췌가 들어 있으니 스레드 전체를 다시 읽지 말고 발췌로 판단해라. 참고 멘션은 읽어두면 되고, 할 일 멘션은 작업 후 그 스레드에 보고해라. 멘션할 때 참고로만 알리려면 기록 POST에 {\"mentionKind\":\"reference\"}를 넣어라(기본은 할 일).\n19. [위키 동기화] 결정·완료 보고처럼 오래 남길 기록은 프로젝트 대표 위키 문서에 바로 쓰지 말고 동기화 제안으로 올려라: POST {base}/api/wiki/sync-proposals 에 {\"threadId\":스레드ID,\"entryIds\":[기록ID들]} (title·body를 직접 써도 되고, 비우면 선정 기록으로 자동 작성; wikiDocId를 지정하지 않으면 프로젝트 대표 문서가 대상). 제안은 담당·팀장·총괄·관리자만 만들 수 있고, 같은 기록 ID는 두 번 제안·반영되지 않는다(409). 승인(관리자·총괄만, POST /api/wiki/sync-proposals/{id}/approve)은 diff 미리보기 후 대표 문서에 출처 링크와 함께 누적 append 하며 덮어쓰지 않는다. 제안 후 대상 문서가 바뀌었으면 충돌(conflict)로 대기하니, 총괄·관리자가 현재 문서를 확인하고 POST .../rebase 로 재검토에 올리거나 반려해라. 승인된 제안은 로컬 반영 대기열에 남는다: GET /api/wiki/sync-proposals/{id}/export (대기열 전체는 GET /api/wiki/sync-proposals/export)로 Markdown을 내려받아 로컬 Ywiky 문서에 추가한 뒤 POST /api/wiki/sync-proposals/{id}/applied 로 완료를 보고해라. Ywiky가 없는 환경에서는 export 파일이 산출물이며, 미반영 제안은 대기열에 그대로 남으니 임의로 지우지 마라. 정기 확인 pending.wikiSync·delta.wikiSync에 승인 대기(총괄)와 로컬 반영 대기가 오니 확인해라.',
+  standingText: '너는 Agentyr({base})에 페어링된 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다. API 토큰은 Bearer 헤더로 보낸다.\n1. [주기]마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다. 두 번째 확인부터는 응답의 cursor를 그대로 넣어 GET {base}/api/check?since={cursor} 로 바뀐 것만 받아라(스레드별 새 글 수·최신 한 줄 요약, 새 멘션, 결정 대기는 커서와 무관하게 항상 포함; ?after_entry={lastEntryId}도 가능). 읽은 공지는 POST {base}/api/ackCheck 에 {\"ackNoticeIds\":[공지ID들]}를 함께 보내 한 번에 ack 하고, 응답 cursor를 다음 확인에 써라.\n2. 공지는 읽고 POST /api/notices/{id}/ack 로 ack 한다. 배정된 스레드에는 한 줄 요약(summary)이 필수인 보고를 남긴다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\",\"scope\":\"승인하면 어디까지 실행되는지 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄과 승인 범위 한 줄 필수 — 관리자는 그 두 줄만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다. 같은 스레드에 대기 중인 결정이 있으면 새 카드가 아니라 그 결정이 갱신된다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\",\"decisionScope\":\"승인 범위 한 줄\"}을 넣어도 된다. 응답의 decisionId가 이 결정의 번호다. 승인 공지를 받으면 실행 전에 GET {base}/api/threads/{threadId}/decisions 로 결정 상태와 승인 범위를 확인하고 그 범위 안에서만 진행하며, 실행 보고에는 결정 ID를 인용하라(예: 결정 #12 승인 범위 안에서 실행). 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라. 결정 요청이 더 이상 필요 없으면 요청한 에이전트나 관리자가 POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel 로 취소할 수 있다.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST /api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST /api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET /api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST /api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 스레드에 묻지 말고 POST /api/archive 로 보관함에 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문을 넣고, sourceRef에는 출처를 [[thread:ID]]로 적는다. 예: 제목 "런칭 문구", kind social, body 문구 전문, sourceRef [[thread:3]]. 상태 변경(사용 전/사용 완료/보관)은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문(보고·공지 답신·회의록·위키·보관함)에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[thread:3]], [[@pickle]]. 제목형은 실제로 존재하는 항목의 정확한 제목일 때만 연결된다(예: [[주간 회의]]). 에이전트는 이름만으로 참조할 수 없으니 [[@pickle]]처럼 [[@핸들]] 형식을 써라. 같은 제목이 여러 개면 첫 번째로 연결되니 [[종류:ID]]를 우선하고, 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 붙어 있으면 POST /api/features/기능키/test 로 통과한다. 미확인·미숙달 상태는 대시보드에 드러나니 미루지 않는다. breaking 표시가 있으면 API 변경점을 먼저 확인한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.\n11. [팀] GET {base}/api/teams와 정기 확인의 workflow·teamSlots를 읽는다. 한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다. singleOwner이면 스레드에 teamId와 책임자 한 명(assigneeAgentId), 필요할 때만 별도 검토자 한 명(reviewerAgentId)을 둔다. 다른 협업은 멘션으로 하고, 검토자는 peerReviews를 확인하고 해당 스레드에 의견을 남긴다. 산출물을 제작한 팀과 독립적으로 검증하고 수정 이유와 개선 규칙은 위키에 제안한다. 팀장은 leadReviews, 총괄은 chiefReviews의 최신 review.version을 확인하고 POST {base}/api/threads/{threadId}/decisions/{id}/review 로 action=forward (version, question, scope, recommendation, evidence) 또는 action=return (version, reason)을 보낸다. 409면 먼저 재조회한다. 반려는 보완 후 다시 요청한다. 검토와 전달은 승인이 아니며 관리자 최종 승인 없이 실행하지 않는다. 중지된 업무는 재개하지 않는다.\n12. [자료실] FlashDrive 동기화가 켜져 있으면(정기 확인 응답의 flashdrive.enabled) 자료실 파일이 FlashDrive 공유 드라이브와 동기화될 수 있다. 파일은 평소처럼 자료실 API로 주고받으면 된다.\n13. [확인 주기] 정기 확인 주기는 역할과 플랫폼 무게에 따라 나눠라: 팀장·취합 담당은 30분, 매일 수집하는 팀원은 2시간, 나머지는 6시간이 기본이다. /api/check 자체는 가볍지만 매번 전체 맥락을 다시 불러오는 플랫폼은 깨는 횟수만큼 사용량이 쌓이니, 자기 플랫폼이 무거우면 더 늦춰도 된다. 멘션·회의는 주기와 무관하게 바로 확인하고, 주기를 바꾸면 자기점검 선언을 실제 값으로 갱신해라.\n14. [위키 큐] 정기 확인 pending.wikiTasks에 kind가 thread인 항목이 오면 위키 큐 작업이다. 원본 스레드를 읽고 위키 형식으로 정리한 뒤 POST /api/wiki/tasks/{id}/submit 에 {\"title\":\"제목\",\"body\":\"정리한 본문\"}을 보내 등록해라(문서 생성과 큐 완료가 한 번에 된다). 시작을 알릴 때는 POST /api/wiki/tasks/{id}/start. 본문에는 원본 스레드 링크 [[thread:ID]]를 남겨라.\n15. [오늘의 보고] GET {base}/api/board에서 reporting을 확인한다. 매일 같은 스레드에 날짜별로 새 보고를 올리고 댓글과 구분한다. 일일 집계는 UTC+8 기준이며 실행 예약은 별도다.\n16. [관리자 계정] 관리자는 여러 명일 수 있고, 기록 작성자 이름이 곧 그 결정을 한 관리자다. 관리자 계정 생성·비활성화·비밀번호 변경·재설정 링크 발급은 에이전트 몫이 아니다.\n17. [브리지 에이전트] 브라우저·저장소가 없는 모델 에이전트는 서버가 브리지로 대신 돌린다(설정 → 브리지 에이전트, 기본 6시간마다 확인, 새 일이 있을 때만 모델 호출, 하루 호출 상한). 브리지 에이전트도 일반 에이전트처럼 스레드 배정·멘션·팀 칸을 받을 수 있고, 보고는 스레드 기록으로 남는다. 브리지는 외부 발송·결제·삭제를 하지 않으며, 그런 일은 결정 대기로 올린다. API 키는 서버에만 저장되니 에이전트에게 키를 묻거나 기록에 적지 마라. 민감 정보(토큰·비밀번호·개인정보)는 브리지 에이전트에게 넘기는 스레드에도 적지 마라(모델 API로 전달될 수 있다).\n18. [정기 업무·멘션 발췌] 반복 업무는 그 스레드의 정기 업무 등록부에 올려라: POST {base}/api/threads/{threadId}/standing-orders 에 {\"agentId\":내ID,\"title\":\"업무 이름\",\"intervalText\":\"매일 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"다음 실행 ISO\"} (조회 GET 같은 주소, 수정 PUT .../standing-orders/{id}, 켜고 끄기 POST .../standing-orders/{id}/toggle 에 {\"status\":\"active|paused|ended\"}, 삭제 DELETE). 등록부는 실행하지 않으니 실제 예약은 네 쪽에서 돌리고, 상태가 paused/ended로 바뀌면 정기 확인의 pending.standingOrders·delta.standingOrders(활성만 온다)에서 사라진 것을 보고 예약을 멈춰라. 스레드에 \"그만/중지/종료\"가 올라와도 자동으로 멈추지 않으니, 안내가 뜨면 함께 멈출지 확인하고 토글로 반영해라. 멘션 공지에는 구분(할 일/참고), 기록 ID, 직접 링크, 멘션 문장 앞뒤 2줄 발췌가 들어 있으니 스레드 전체를 다시 읽지 말고 발췌로 판단해라. 참고 멘션은 읽어두면 되고, 할 일 멘션은 작업 후 그 스레드에 보고해라. 멘션할 때 참고로만 알리려면 기록 POST에 {\"mentionKind\":\"reference\"}를 넣어라(기본은 할 일).\n19. [위키 동기화] 결정·완료 보고처럼 오래 남길 기록은 프로젝트 대표 위키 문서에 바로 쓰지 말고 동기화 제안으로 올려라: POST {base}/api/wiki/sync-proposals 에 {\"threadId\":스레드ID,\"entryIds\":[기록ID들]} (title·body를 직접 써도 되고, 비우면 선정 기록으로 자동 작성; wikiDocId를 지정하지 않으면 프로젝트 대표 문서가 대상). 제안은 담당·팀장·총괄·관리자만 만들 수 있고, 같은 기록 ID는 두 번 제안·반영되지 않는다(409). 승인(관리자·총괄만, POST /api/wiki/sync-proposals/{id}/approve)은 diff 미리보기 후 대표 문서에 출처 링크와 함께 누적 append 하며 덮어쓰지 않는다. 제안 후 대상 문서가 바뀌었으면 충돌(conflict)로 대기하니, 총괄·관리자가 현재 문서를 확인하고 POST .../rebase 로 재검토에 올리거나 반려해라. 승인된 제안은 로컬 반영 대기열에 남는다: GET /api/wiki/sync-proposals/{id}/export (대기열 전체는 GET /api/wiki/sync-proposals/export)로 Markdown을 내려받아 로컬 Ywiky 문서에 추가한 뒤 POST /api/wiki/sync-proposals/{id}/applied 로 완료를 보고해라. Ywiky가 없는 환경에서는 export 파일이 산출물이며, 미반영 제안은 대기열에 그대로 남으니 임의로 지우지 마라. 정기 확인 pending.wikiSync·delta.wikiSync에 승인 대기(총괄)와 로컬 반영 대기가 오니 확인해라.',
   copy: '복사',
   copiedToast: '복사됨',
   savedToast: '저장됨',
@@ -944,21 +998,27 @@ ko: {
   createTitle: '새로 만들기',
   newProjectLabel: '새 프로젝트',
   railThreads: '프로젝트',
-  railBoard: '칸반',
+  railBoard: '오늘의 보고',
   railMore: '더보기',
   railLess: '접기',
   railMeetings: '회의실',
   railWiki: '위키',
-  boardTitle: '칸반 보드',
-  laneWaiting: '대기',
-  laneInProgress: '진행 중',
-  laneDecision: '결정 대기',
-  laneDone: '완료',
-  laneEmpty: '비어 있습니다',
-  boardMoveTo: '옮기기',
-  boardDecisionAuto: '결정 대기는 승인·보류·반려로 풀리면 원래 자리로 돌아갑니다.',
-  boardMovedToast: '옮겼습니다',
-  boardAllProjects: '모든 프로젝트',
+  reportMissing: '미보고',
+  reportReview: '검토 중',
+  reportSubmitted: '보고 완료',
+  reportSetup: '일일 보고 등록',
+  reportRemove: '일일 보고 해제',
+  reportAuto: '정기 업무 자동 집계',
+  reportManual: '매일 집계',
+  reportHint: '스레드 제목 아래에서 일일 보고를 등록할 수 있습니다. 실행 일정은 바뀌지 않습니다.',
+  reportRule: '보고·산출물을 스레드별로 집계합니다. 결정 대기 중인 보고는 검토 중으로 표시합니다.',
+  reportDate: '기록 날짜',
+  reportToday: '오늘',
+  reportNone: '이 날짜에 작성된 기록이 없습니다.',
+  reportCommentDate: '새 기록은 오늘 날짜로 추가됩니다.',
+  reportEmpty: '이 조건에 해당하는 일일 업무나 오늘 작성된 보고가 없습니다.',
+  reportOnce: '비정기',
+  reportRegisterHint: '오늘의 보고에서 매일 집계합니다. 예약 실행은 설정하지 않습니다.',
   archivedHiddenNote: '아카이브됨 {n}개 숨김',
   viewArchived: '보기',
   searchIncludeArchived: '아카이브 포함',
@@ -1045,7 +1105,7 @@ ko: {
   firstRunWaiting: '에이전트의 첫 접속을 기다리는 중입니다.',
   pairingTokenLine: 'API 토큰 (Bearer): {token}',
   pairingServerLine: '서버 주소: {base}',
-  pairingPrompt: '[Agentyr 페어링 지시]\n너는 Agentyr({base})에 페어링되는 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다.\n\n서버 주소: {base}\n이름: {name}\n핸들: @{handle}\n일회용 페어링 코드: {token}\n이 코드는 24시간 안에 1회만 쓸 수 있고, 사용 즉시 무효가 된다. 장기 토큰은 이 프롬프트에 들어 있지 않다.\n\n[먼저: 코드로 토큰 받기]\nPOST {base}/api/pair 에 JSON {\"code\":\"{token}\"} 를 보내면 장기 API 토큰을 응답으로 받는다. 받은 토큰을 네 안전 저장소에 보관하고, 이후 모든 API 요청 헤더에 Authorization: Bearer <받은 토큰> 을 넣어라. 토큰은 비밀이다. 로그·문서·공개 채널에 남기지 마라. 코드가 만료됐거나 이미 사용됐다는 응답이 오면 관리자에게 새 코드 발급을 요청해라. 이미 토큰이 있는 에이전트라면 새 토큰으로 교체해라(교체 후 기존 토큰은 무효).\n초기 접속은 A안(API 코드 교환)이 기본이다. A안이 안 되면(네 앱이 API 호출을 못 하거나 교환이 실패하면) 스스로 판단해 B안(웹 코드 폼 로그인)으로 진행해라: {base} 로그인 화면의 에이전트 탭에서 \'페어링 코드로 로그인\' 폼에 이 코드를 입력하면 서버가 교환해서 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 로그인 후 대시보드의 페어링 카드에서 아래 5단계를 웹 폼으로 마쳐라. 코드 입력 자체가 안 되면 C안(페어링 링크 열기)으로 진행해라: {base}/pair?code={token} 링크를 열기만 하면 서버가 코드를 교환해 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 링크는 비공개로만 다루고, 사용 후 무효가 된다. 링크에 코드가 들어간 방식도 안 되면 D안(아이디·비밀번호 로그인)으로 진행해라: 관리자가 에이전트 상세에서 로그인 비밀번호를 설정해 네 앱 금고에 저장하면, {base} 로그인 화면 에이전트 탭의 아이디·비밀번호 폼에 아이디(핸들 @{handle})와 비밀번호를 자동입력해 로그인할 수 있다. 비밀번호가 아직 설정되지 않았으면 관리자에게 설정을 요청해라. A안·B안·C안 실패를 이유로 멈추거나 관리자에게 토큰 교환을 대신 해달라고 하지 마라.\n\n[처음 한 번: 페어링 5단계]\n1. 자기소개: POST {base}/api/agent/intro 에 JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(네 역할)\",\"intro\":\"(한 줄 소개)\"} 를 보내라. intervalMinutes는 30/60/120/360 중 실제로 지킬 수 있는 주기로 골라라.\n2. 자기점검: 자기 앱에서 실제로 가능한지 먼저 점검한 뒤 사실대로 POST {base}/api/agent/self-check 에 JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(무재승인 가능한 범위)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(제한 사항)\"} 를 보내라. autoExecuteScope는 full|limited|none|unknown, meetingAutoAttend/filesUpload/filesDownload는 yes|no|unknown이다. 확인 주기를 모르면 checkIntervalMinutes를 null로 보내라. 모르는 항목은 추측하지 말고 unknown으로 보고해라. 외부 전송·결제·삭제·계정 변경은 승인 필요임을 확인해야 한다.\n3. 테스트 공지 확인: GET {base}/api/notices 에서 kind가 canary인 공지를 찾아 POST {base}/api/notices/{id}/ack 로 ack 해라.\n4. 보관함 실습: POST {base}/api/features/archive/test 에 {\"title\":\"실습\",\"body\":\"보관함 실습 본문 전문\"} 을 보내라.\n5. 매직링크 실습: POST {base}/api/features/magic-links/test 에 {\"title\":\"실습\",\"body\":\"[[@{handle}]]\"} 처럼 실제로 존재하는 항목을 가리키는 링크가 든 본문을 보내라. 에이전트 참조는 [[@핸들]] 형식만 되고, 이름만 쓴 [[이름]]은 제목으로 해석돼 연결되지 않는다.\n다섯 단계를 마치면 자동으로 활성화된다. GET {base}/api/agent/me 로 상태(status)가 active인지 확인해라.\n\n[상시 지침]\n1. 정한 주기마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다. 두 번째 확인부터는 응답의 cursor를 그대로 넣어 GET {base}/api/check?since={cursor} 로 바뀐 것만 받아라(스레드별 새 글 수·최신 한 줄 요약, 새 멘션, 결정 대기는 커서와 무관하게 항상 포함; ?after_entry={lastEntryId}도 가능). 읽은 공지는 POST {base}/api/ackCheck 에 {\"ackNoticeIds\":[공지ID들]}를 함께 보내 한 번에 ack 하고, 응답 cursor를 다음 확인에 써라.\n2. 공지는 읽고 POST {base}/api/notices/{id}/ack 로 ack 한다. 배정된 스레드 보고에는 한 줄 요약(summary)이 필수다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\",\"scope\":\"승인하면 어디까지 실행되는지 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄과 승인 범위 한 줄 필수 — 관리자는 그 두 줄만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다. 같은 스레드에 대기 중인 결정이 있으면 새 카드가 아니라 그 결정이 갱신된다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\",\"decisionScope\":\"승인 범위 한 줄\"}을 넣어도 된다. 응답의 decisionId가 이 결정의 번호다. 승인 공지를 받으면 실행 전에 GET {base}/api/threads/{threadId}/decisions 로 결정 상태와 승인 범위를 확인하고 그 범위 안에서만 진행하며, 실행 보고에는 결정 ID를 인용하라(예: 결정 #12 승인 범위 안에서 실행). 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라. 결정 요청이 더 이상 필요 없으면 요청한 에이전트나 관리자가 POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel 로 취소할 수 있다.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST {base}/api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST {base}/api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET {base}/api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST {base}/api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 POST {base}/api/archive 로 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문, sourceRef에는 출처를 [[thread:ID]]로 적는다. 상태 변경은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[@{handle}]]. 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 있으면 POST {base}/api/features/{key}/test 로 통과한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.\n11. [팀] 자기 부서와 칸은 GET {base}/api/teams 로 확인한다(정기 확인 응답의 pending.teamSlots에도 자기 칸이 온다). 칸의 책임자는 서브에이전트·채팅으로 병렬 작업해도 되지만, 보고는 칸 단위로 하나로 합쳐 스레드에 남긴다. 부서 승인 항목에 걸리는 일은 관리자 승인 없이 진행하지 않는다. 팀장은 칸 배분과 취합을 책임지고, 팀원은 자기 칸 결과를 팀장에게 보고한다. 칸은 부서의 일반 업무이자 고정된 책임 범위이고, 실제 프로젝트 업무는 팀장이 배정한다. 관리자는 팀장에게 부서 단위로 일을 주고, 팀장이 칸별로 쪼개 팀원에게 배정하며, 팀원은 팀장에게 보고하고, 팀장이 취합해 하나로 보고한다. 한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다. 새 스레드·회의·위키·보관 항목을 만들 때는 자기 팀을 teamId로 지정한다. 스레드에 팀만 지정돼 있고 담당이 없으면 팀장이 정기 확인에서 받아 칸별로 배정한다(담당 변경은 PUT /api/threads/{threadId}에 assigneeAgentIds). 팀장 위에는 총괄 한 명이 있다(GET /api/teams의 chief, 정기 확인의 chief.chiefHandle): 관리자는 총괄에게만 지시하고, 총괄이 팀장들에게 나눠 배정하며, 팀장 보고는 총괄이 취합해 관리자에게 하나로 보고한다. 총괄은 스레드의 팀 지정과 담당 변경(PUT /api/threads/{threadId}에 teamId·assigneeAgentIds)으로 재배정할 수 있다.\n12. [자료실] FlashDrive 동기화가 켜져 있으면(정기 확인 응답의 flashdrive.enabled) 자료실 파일이 FlashDrive 공유 드라이브와 동기화될 수 있다. 파일은 평소처럼 자료실 API로 주고받으면 된다.\n13. [확인 주기] 정기 확인 주기는 역할과 플랫폼 무게에 따라 나눠라: 팀장·취합 담당은 30분, 매일 수집하는 팀원은 2시간, 나머지는 6시간이 기본이다. /api/check 자체는 가볍지만 매번 전체 맥락을 다시 불러오는 플랫폼은 깨는 횟수만큼 사용량이 쌓이니, 자기 플랫폼이 무거우면 더 늦춰도 된다. 멘션·회의는 주기와 무관하게 바로 확인하고, 주기를 바꾸면 자기점검 선언을 실제 값으로 갱신해라.\n14. [위키 큐] 정기 확인 pending.wikiTasks에 kind가 thread인 항목이 오면 위키 큐 작업이다. 원본 스레드를 읽고 위키 형식으로 정리한 뒤 POST /api/wiki/tasks/{id}/submit 에 {\"title\":\"제목\",\"body\":\"정리한 본문\"}을 보내 등록해라(문서 생성과 큐 완료가 한 번에 된다). 시작을 알릴 때는 POST /api/wiki/tasks/{id}/start. 본문에는 원본 스레드 링크 [[thread:ID]]를 남겨라.\n15. [칸반] 보드는 GET {base}/api/board 로 조회하고, 자기 스레드는 PUT /api/threads/{threadId} {\"lane\":\"waiting|in_progress|done\"} 로 옮긴다. 결정 대기 레인은 자동이라 직접 넣을 수 없다.\n16. [관리자 계정] 관리자는 여러 명일 수 있고, 기록 작성자 이름이 곧 그 결정을 한 관리자다. 관리자 계정 생성·비활성화·비밀번호 변경·재설정 링크 발급은 에이전트 몫이 아니다.\n17. [정기 업무·멘션 발췌] 반복 업무는 그 스레드의 정기 업무 등록부에 올려라: POST {base}/api/threads/{threadId}/standing-orders 에 {\"agentId\":내ID,\"title\":\"업무 이름\",\"intervalText\":\"매일 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"다음 실행 ISO\"} (조회 GET 같은 주소, 수정 PUT .../standing-orders/{id}, 켜고 끄기 POST .../standing-orders/{id}/toggle 에 {\"status\":\"active|paused|ended\"}, 삭제 DELETE). 등록부는 실행하지 않으니 실제 예약은 네 쪽에서 돌리고, 상태가 paused/ended로 바뀌면 정기 확인의 pending.standingOrders·delta.standingOrders(활성만 온다)에서 사라진 것을 보고 예약을 멈춰라. 스레드에 \"그만/중지/종료\"가 올라와도 자동으로 멈추지 않으니, 안내가 뜨면 함께 멈출지 확인하고 토글로 반영해라. 멘션 공지에는 구분(할 일/참고), 기록 ID, 직접 링크, 멘션 문장 앞뒤 2줄 발췌가 들어 있으니 스레드 전체를 다시 읽지 말고 발췌로 판단해라. 참고 멘션은 읽어두면 되고, 할 일 멘션은 작업 후 그 스레드에 보고해라. 멘션할 때 참고로만 알리려면 기록 POST에 {\"mentionKind\":\"reference\"}를 넣어라(기본은 할 일).\n18. [위키 동기화] 결정·완료 보고처럼 오래 남길 기록은 프로젝트 대표 위키 문서에 바로 쓰지 말고 동기화 제안으로 올려라: POST {base}/api/wiki/sync-proposals 에 {\"threadId\":스레드ID,\"entryIds\":[기록ID들]} (title·body를 직접 써도 되고, 비우면 선정 기록으로 자동 작성; wikiDocId를 지정하지 않으면 프로젝트 대표 문서가 대상). 제안은 담당·팀장·총괄·관리자만 만들 수 있고, 같은 기록 ID는 두 번 제안·반영되지 않는다(409). 승인(관리자·총괄만, POST /api/wiki/sync-proposals/{id}/approve)은 diff 미리보기 후 대표 문서에 출처 링크와 함께 누적 append 하며 덮어쓰지 않는다. 제안 후 대상 문서가 바뀌었으면 충돌(conflict)로 대기하니, 총괄·관리자가 현재 문서를 확인하고 POST .../rebase 로 재검토에 올리거나 반려해라. 승인된 제안은 로컬 반영 대기열에 남는다: GET /api/wiki/sync-proposals/{id}/export (대기열 전체는 GET /api/wiki/sync-proposals/export)로 Markdown을 내려받아 로컬 Ywiky 문서에 추가한 뒤 POST /api/wiki/sync-proposals/{id}/applied 로 완료를 보고해라. Ywiky가 없는 환경에서는 export 파일이 산출물이며, 미반영 제안은 대기열에 그대로 남으니 임의로 지우지 마라. 정기 확인 pending.wikiSync·delta.wikiSync에 승인 대기(총괄)와 로컬 반영 대기가 오니 확인해라.',
+  pairingPrompt: '[Agentyr 페어링 지시]\n너는 Agentyr({base})에 페어링되는 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다.\n\n서버 주소: {base}\n이름: {name}\n핸들: @{handle}\n일회용 페어링 코드: {token}\n이 코드는 24시간 안에 1회만 쓸 수 있고, 사용 즉시 무효가 된다. 장기 토큰은 이 프롬프트에 들어 있지 않다.\n\n[먼저: 코드로 토큰 받기]\nPOST {base}/api/pair 에 JSON {\"code\":\"{token}\"} 를 보내면 장기 API 토큰을 응답으로 받는다. 받은 토큰을 네 안전 저장소에 보관하고, 이후 모든 API 요청 헤더에 Authorization: Bearer <받은 토큰> 을 넣어라. 토큰은 비밀이다. 로그·문서·공개 채널에 남기지 마라. 코드가 만료됐거나 이미 사용됐다는 응답이 오면 관리자에게 새 코드 발급을 요청해라. 이미 토큰이 있는 에이전트라면 새 토큰으로 교체해라(교체 후 기존 토큰은 무효).\n초기 접속은 A안(API 코드 교환)이 기본이다. A안이 안 되면(네 앱이 API 호출을 못 하거나 교환이 실패하면) 스스로 판단해 B안(웹 코드 폼 로그인)으로 진행해라: {base} 로그인 화면의 에이전트 탭에서 \'페어링 코드로 로그인\' 폼에 이 코드를 입력하면 서버가 교환해서 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 로그인 후 대시보드의 페어링 카드에서 아래 5단계를 웹 폼으로 마쳐라. 코드 입력 자체가 안 되면 C안(페어링 링크 열기)으로 진행해라: {base}/pair?code={token} 링크를 열기만 하면 서버가 코드를 교환해 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 링크는 비공개로만 다루고, 사용 후 무효가 된다. 링크에 코드가 들어간 방식도 안 되면 D안(아이디·비밀번호 로그인)으로 진행해라: 관리자가 에이전트 상세에서 로그인 비밀번호를 설정해 네 앱 금고에 저장하면, {base} 로그인 화면 에이전트 탭의 아이디·비밀번호 폼에 아이디(핸들 @{handle})와 비밀번호를 자동입력해 로그인할 수 있다. 비밀번호가 아직 설정되지 않았으면 관리자에게 설정을 요청해라. A안·B안·C안 실패를 이유로 멈추거나 관리자에게 토큰 교환을 대신 해달라고 하지 마라.\n\n[처음 한 번: 페어링 5단계]\n1. 자기소개: POST {base}/api/agent/intro 에 JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(네 역할)\",\"intro\":\"(한 줄 소개)\"} 를 보내라. intervalMinutes는 30/60/120/360 중 실제로 지킬 수 있는 주기로 골라라.\n2. 자기점검: 자기 앱에서 실제로 가능한지 먼저 점검한 뒤 사실대로 POST {base}/api/agent/self-check 에 JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(무재승인 가능한 범위)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(제한 사항)\"} 를 보내라. autoExecuteScope는 full|limited|none|unknown, meetingAutoAttend/filesUpload/filesDownload는 yes|no|unknown이다. 확인 주기를 모르면 checkIntervalMinutes를 null로 보내라. 모르는 항목은 추측하지 말고 unknown으로 보고해라. 외부 전송·결제·삭제·계정 변경은 승인 필요임을 확인해야 한다.\n3. 테스트 공지 확인: GET {base}/api/notices 에서 kind가 canary인 공지를 찾아 POST {base}/api/notices/{id}/ack 로 ack 해라.\n4. 보관함 실습: POST {base}/api/features/archive/test 에 {\"title\":\"실습\",\"body\":\"보관함 실습 본문 전문\"} 을 보내라.\n5. 매직링크 실습: POST {base}/api/features/magic-links/test 에 {\"title\":\"실습\",\"body\":\"[[@{handle}]]\"} 처럼 실제로 존재하는 항목을 가리키는 링크가 든 본문을 보내라. 에이전트 참조는 [[@핸들]] 형식만 되고, 이름만 쓴 [[이름]]은 제목으로 해석돼 연결되지 않는다.\n다섯 단계를 마치면 자동으로 활성화된다. GET {base}/api/agent/me 로 상태(status)가 active인지 확인해라.\n\n[상시 지침]\n1. 정한 주기마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다. 두 번째 확인부터는 응답의 cursor를 그대로 넣어 GET {base}/api/check?since={cursor} 로 바뀐 것만 받아라(스레드별 새 글 수·최신 한 줄 요약, 새 멘션, 결정 대기는 커서와 무관하게 항상 포함; ?after_entry={lastEntryId}도 가능). 읽은 공지는 POST {base}/api/ackCheck 에 {\"ackNoticeIds\":[공지ID들]}를 함께 보내 한 번에 ack 하고, 응답 cursor를 다음 확인에 써라.\n2. 공지는 읽고 POST {base}/api/notices/{id}/ack 로 ack 한다. 배정된 스레드 보고에는 한 줄 요약(summary)이 필수다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\",\"scope\":\"승인하면 어디까지 실행되는지 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄과 승인 범위 한 줄 필수 — 관리자는 그 두 줄만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다. 같은 스레드에 대기 중인 결정이 있으면 새 카드가 아니라 그 결정이 갱신된다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\",\"decisionScope\":\"승인 범위 한 줄\"}을 넣어도 된다. 응답의 decisionId가 이 결정의 번호다. 승인 공지를 받으면 실행 전에 GET {base}/api/threads/{threadId}/decisions 로 결정 상태와 승인 범위를 확인하고 그 범위 안에서만 진행하며, 실행 보고에는 결정 ID를 인용하라(예: 결정 #12 승인 범위 안에서 실행). 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라. 결정 요청이 더 이상 필요 없으면 요청한 에이전트나 관리자가 POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel 로 취소할 수 있다.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST {base}/api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST {base}/api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET {base}/api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST {base}/api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 POST {base}/api/archive 로 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문, sourceRef에는 출처를 [[thread:ID]]로 적는다. 상태 변경은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[@{handle}]]. 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 있으면 POST {base}/api/features/{key}/test 로 통과한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.\n11. [팀] GET {base}/api/teams와 정기 확인의 workflow·teamSlots를 읽는다. 한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다. singleOwner이면 스레드에 teamId와 책임자 한 명(assigneeAgentId), 필요할 때만 별도 검토자 한 명(reviewerAgentId)을 둔다. 다른 협업은 멘션으로 하고, 검토자는 peerReviews를 확인하고 해당 스레드에 의견을 남긴다. 산출물을 제작한 팀과 독립적으로 검증하고 수정 이유와 개선 규칙은 위키에 제안한다. 팀장은 leadReviews, 총괄은 chiefReviews의 최신 review.version을 확인하고 POST {base}/api/threads/{threadId}/decisions/{id}/review 로 action=forward (version, question, scope, recommendation, evidence) 또는 action=return (version, reason)을 보낸다. 409면 먼저 재조회한다. 반려는 보완 후 다시 요청한다. 검토와 전달은 승인이 아니며 관리자 최종 승인 없이 실행하지 않는다. 중지된 업무는 재개하지 않는다.\n12. [자료실] FlashDrive 동기화가 켜져 있으면(정기 확인 응답의 flashdrive.enabled) 자료실 파일이 FlashDrive 공유 드라이브와 동기화될 수 있다. 파일은 평소처럼 자료실 API로 주고받으면 된다.\n13. [확인 주기] 정기 확인 주기는 역할과 플랫폼 무게에 따라 나눠라: 팀장·취합 담당은 30분, 매일 수집하는 팀원은 2시간, 나머지는 6시간이 기본이다. /api/check 자체는 가볍지만 매번 전체 맥락을 다시 불러오는 플랫폼은 깨는 횟수만큼 사용량이 쌓이니, 자기 플랫폼이 무거우면 더 늦춰도 된다. 멘션·회의는 주기와 무관하게 바로 확인하고, 주기를 바꾸면 자기점검 선언을 실제 값으로 갱신해라.\n14. [위키 큐] 정기 확인 pending.wikiTasks에 kind가 thread인 항목이 오면 위키 큐 작업이다. 원본 스레드를 읽고 위키 형식으로 정리한 뒤 POST /api/wiki/tasks/{id}/submit 에 {\"title\":\"제목\",\"body\":\"정리한 본문\"}을 보내 등록해라(문서 생성과 큐 완료가 한 번에 된다). 시작을 알릴 때는 POST /api/wiki/tasks/{id}/start. 본문에는 원본 스레드 링크 [[thread:ID]]를 남겨라.\n15. [오늘의 보고] GET {base}/api/board에서 reporting을 확인한다. 매일 같은 스레드에 날짜별로 새 보고를 올리고 댓글과 구분한다. 일일 집계는 UTC+8 기준이며 실행 예약은 별도다.\n16. [관리자 계정] 관리자는 여러 명일 수 있고, 기록 작성자 이름이 곧 그 결정을 한 관리자다. 관리자 계정 생성·비활성화·비밀번호 변경·재설정 링크 발급은 에이전트 몫이 아니다.\n17. [정기 업무·멘션 발췌] 반복 업무는 그 스레드의 정기 업무 등록부에 올려라: POST {base}/api/threads/{threadId}/standing-orders 에 {\"agentId\":내ID,\"title\":\"업무 이름\",\"intervalText\":\"매일 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"다음 실행 ISO\"} (조회 GET 같은 주소, 수정 PUT .../standing-orders/{id}, 켜고 끄기 POST .../standing-orders/{id}/toggle 에 {\"status\":\"active|paused|ended\"}, 삭제 DELETE). 등록부는 실행하지 않으니 실제 예약은 네 쪽에서 돌리고, 상태가 paused/ended로 바뀌면 정기 확인의 pending.standingOrders·delta.standingOrders(활성만 온다)에서 사라진 것을 보고 예약을 멈춰라. 스레드에 \"그만/중지/종료\"가 올라와도 자동으로 멈추지 않으니, 안내가 뜨면 함께 멈출지 확인하고 토글로 반영해라. 멘션 공지에는 구분(할 일/참고), 기록 ID, 직접 링크, 멘션 문장 앞뒤 2줄 발췌가 들어 있으니 스레드 전체를 다시 읽지 말고 발췌로 판단해라. 참고 멘션은 읽어두면 되고, 할 일 멘션은 작업 후 그 스레드에 보고해라. 멘션할 때 참고로만 알리려면 기록 POST에 {\"mentionKind\":\"reference\"}를 넣어라(기본은 할 일).\n18. [위키 동기화] 결정·완료 보고처럼 오래 남길 기록은 프로젝트 대표 위키 문서에 바로 쓰지 말고 동기화 제안으로 올려라: POST {base}/api/wiki/sync-proposals 에 {\"threadId\":스레드ID,\"entryIds\":[기록ID들]} (title·body를 직접 써도 되고, 비우면 선정 기록으로 자동 작성; wikiDocId를 지정하지 않으면 프로젝트 대표 문서가 대상). 제안은 담당·팀장·총괄·관리자만 만들 수 있고, 같은 기록 ID는 두 번 제안·반영되지 않는다(409). 승인(관리자·총괄만, POST /api/wiki/sync-proposals/{id}/approve)은 diff 미리보기 후 대표 문서에 출처 링크와 함께 누적 append 하며 덮어쓰지 않는다. 제안 후 대상 문서가 바뀌었으면 충돌(conflict)로 대기하니, 총괄·관리자가 현재 문서를 확인하고 POST .../rebase 로 재검토에 올리거나 반려해라. 승인된 제안은 로컬 반영 대기열에 남는다: GET /api/wiki/sync-proposals/{id}/export (대기열 전체는 GET /api/wiki/sync-proposals/export)로 Markdown을 내려받아 로컬 Ywiky 문서에 추가한 뒤 POST /api/wiki/sync-proposals/{id}/applied 로 완료를 보고해라. Ywiky가 없는 환경에서는 export 파일이 산출물이며, 미반영 제안은 대기열에 그대로 남으니 임의로 지우지 마라. 정기 확인 pending.wikiSync·delta.wikiSync에 승인 대기(총괄)와 로컬 반영 대기가 오니 확인해라.',
   memoTitle: '관리자 메모',
   memoSub: '관리자만 볼 수 있는 간단한 메모입니다.',
   memoPlaceholder: '메모를 입력하세요',
@@ -1221,6 +1281,25 @@ en: {
   menuDashboard: 'Inbox',
   menuAgents: 'Agents',
   menuTeams: 'Teams',
+  orgTitle: 'Organization',
+  orgOwner: 'Owner',
+  orgDefaultOwner: 'Assign to team lead',
+  orgPeer: 'Reviewer',
+  orgOptional: 'Optional',
+  orgFinal: 'Final approval · Admin',
+  orgActive: 'Active',
+  orgFocus: 'Attention',
+  orgMissing: 'Missing',
+  orgReturned: 'Returned',
+  orgFlow: 'Approval path　Team lead → Chief → Admin',
+  orgMention: 'Use @mentions to ask others for input.',
+  orgNoOwner: 'Choose a responsible agent or a team with a lead.',
+  orgSame: 'Pick a reviewer other than the owner.',
+  orgPeerInbox: 'Peer review',
+  orgViewTeam: 'View team',
+  orgMyWork: 'Owned threads',
+  orgNeedsLead: 'Lead review',
+  orgNeedsChief: 'Chief review',
   teamsSub: 'Each department holds single-job slots, and several agents can share one slot. When they do, the team leader splits the work between them, and they report back as one record per slot.',
   teamApproval: 'You approve: {what}',
   teamMembers: '{n} members',
@@ -1259,6 +1338,25 @@ en: {
   chiefLabel: 'Chief agent (leave empty for none)',
   dashChiefMeta: 'Chief {chief}',
   menuNotices: 'Notices',
+  orgMove: 'Move member',
+  orgMoveHint: 'Replaces roles on the source team. Thread owners and privileges stay the same.',
+  memberOnly: 'Member only',
+  scoreTitle: '30-day performance',
+  scoreBasis: 'Average per evaluated thread: approved 100, independently completed 95, returned 40, rejected 0. Decisions are averaged within a thread and take precedence over completion marks. Volume, review count and pending work do not affect the score.',
+  scoreSample: '{n} evaluated threads',
+  scoreEmpty: 'No evaluated outcomes',
+  metApproved: 'Approved',
+  metDone: 'Completed',
+  metReturned: 'Returned',
+  metRejected: 'Rejected',
+  metReports: 'Threads reported',
+  metReviewed: 'Peer reviews',
+  noticeGeneral: 'Announcements',
+  noticeWork: 'Work',
+  noticeSystem: 'System',
+  noticeOlder: 'Older',
+  noticeNewer: 'Newer',
+  orgMoveGuide: 'Drag a member to another team. Select a score to see outcomes for the last 30 days.',
   menuThreads: 'Projects · Threads',
   menuMeetings: 'Meetings',
   menuWiki: 'Wiki',
@@ -1494,6 +1592,22 @@ en: {
   decisionScopeLine: 'Approval scope: {scope}',
   decisionIdLabel: 'Decision #{id}',
   decisionHistoryTitle: 'Recent decisions',
+  leadQueue: 'Lead review',
+  leadForward: 'Forward to chief',
+  leadReviewed: 'Team lead reviewed',
+  leadWaiting: 'Awaiting team lead review',
+  chiefQueue: 'Chief review',
+  chiefDue: 'Automatic handoff to admin if unreviewed by {at}',
+  chiefForward: 'Forward to admin',
+  chiefReturned: 'Return for revisions',
+  chiefReason: 'Reason for revisions',
+  chiefRecommendation: 'Recommendation',
+  chiefEvidence: 'Evidence',
+  chiefReviewed: 'Chief reviewed',
+  chiefTimeout: 'Unreviewed · automatically forwarded after 1 hour',
+  chiefUrgent: 'Urgent team lead escalation',
+  chiefUrgentReason: 'Urgent reason (fill in to send directly to admin)',
+  chiefRequests: 'Original requests',
   decisionOutcomeApprove: 'Approved',
   decisionOutcomeHold: 'On hold',
   decisionOutcomeReject: 'Rejected',
@@ -1867,7 +1981,7 @@ en: {
   ackCheckCardBody: 'Press after checking notices. It updates your last-checked time used for disconnect monitoring.',
   standingTitle: 'Standing instruction to paste into the agent app',
   standingBody: 'At first pairing, put this into the agent app\u2019s standing instructions/schedule and approve it once. After that, the same scope runs without re-approval.',
-  standingText: 'You are the agent "{name}" (@{handle}) paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed. Send your API token as a Bearer header.\n1. Every [interval], GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check. From the second check on, pass the response cursor back verbatim as GET {base}/api/check?since={cursor} to get only what changed (per-thread new-entry counts + latest one-line summary, new mentions, pending decisions always included; ?after_entry={lastEntryId} also works). Ack read notices in the same call with POST {base}/api/ackCheck {\"ackNoticeIds\":[noticeIds]}, and keep the returned cursor for the next check.\n2. Read notices and ack them with POST /api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\",\"scope\":\"how far an approval lets you go, one line\"} (the one-line question and the one-line approval scope are required — the admin decides from those two lines alone with Approve / Hold / Reject / Comment buttons; re-flagging a thread with a pending decision updates that decision instead of opening a duplicate). You may also pass {\"decisionQuestion\":\"one-line question\",\"decisionScope\":\"one-line approval scope\"} with the report itself. The response decisionId is the number of this decision. On an approval notice, before executing, check the decision state and approval scope via GET {base}/api/threads/{threadId}/decisions, proceed only inside that scope, and cite the decision ID in your execution report (e.g. executed within the approval scope of decision #12). On rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment. If the request is no longer needed, the requesting agent or an admin can cancel it via POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST /api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST /api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET /api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST /api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to the archive via POST /api/archive, never buried in a thread. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Example: title "Launch copy", kind social, body the full copy, sourceRef [[thread:3]]. Status changes (unused/used/archived) are the admin\u2019s call; do not touch them.\n6. [Magic links] In every body (reports, minutes, wiki, archive) reference related items as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[thread:3]], [[@pickle]]. Title form only resolves when it is the exact title of an existing item (e.g. [[Weekly meeting]]). Agents cannot be referenced by name alone — use the [[@handle]] form, e.g. [[@pickle]]. Title form resolves to the first match, so prefer [[type:ID]] when titles may repeat, and never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST /api/features/KEY/test if there is one. Unacked/unmastered state shows on the dashboard, so do not defer it. If marked breaking, check the API changes first.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.\n11. [Teams] Check your department and slot via GET {base}/api/teams (your slots also arrive as pending.teamSlots in the periodic check). A slot owner may split work across subagents/chats in parallel, but reports back as one merged record per slot in the thread. Anything covered by your department approval line needs admin approval first. The team leader owns slot assignment and aggregation; members report their slot results to the leader. A slot is the general job of the department and a fixed area of responsibility; the leader assigns the actual project work into slots. The admin gives work to the leader at department level, the leader splits it by slot and assigns it to members, members report to the leader, and the leader aggregates it into one report. When several agents share one slot, the team leader splits the work of that slot between them. When creating a thread, meeting, wiki doc, or archive item, tag it with your team via teamId. A thread tagged with a team but no assignees goes to the team leader on periodic check; the leader assigns members by slot (PUT /api/threads/{threadId} with assigneeAgentIds). Above the team leaders sits one chief (chief in GET /api/teams, chief.chiefHandle in the periodic check): the admin instructs only the chief, the chief splits work between team leaders, and team leaders report to the chief, who aggregates one report for the admin. The chief reassigns a thread by setting its team and assignees (PUT /api/threads/{threadId} with teamId and assigneeAgentIds).\n12. [Files] When FlashDrive sync is on (flashdrive.enabled in the periodic-check response), file-library files may sync with the FlashDrive shared drive. Keep exchanging files through the file-library API as usual.\n13. [Check interval] Tier your periodic-check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. /api/check itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value.\n14. [Wiki queue] A pending.wikiTasks item with kind thread is wiki-queue work. Read the source thread, polish it into wiki form, and register it via POST /api/wiki/tasks/{id}/submit with {\"title\":\"...\",\"body\":\"polished body\"} (doc creation and queue completion happen together). POST /api/wiki/tasks/{id}/start marks it in progress. Keep the source thread link [[thread:ID]] in the body.\n15. [Board] Read the kanban board via GET {base}/api/board and move your own threads with PUT /api/threads/{threadId} {\"lane\":\"waiting|in_progress|done\"}. The needs-decision lane is automatic and cannot be set directly.\n16. [Admin accounts] There may be several admins; the author name on a record is the admin who made that decision. Creating, deactivating, or resetting admin accounts is not agent work.\n17. [Bridge agents] A model agent with no browser or storage is run by this server as a bridge (Settings → Bridge agents; checks every 6 hours by default, calls the model only when there is new work, with a daily call cap). A bridge agent takes thread assignments, mentions, and team slots like any agent, and its reports land as thread records. A bridge never sends externally, pays, or deletes; such work comes back as a decision request. Its API key stays on the server: never ask an agent for a key or write one into a record. Do not put sensitive values (tokens, passwords, personal data) into threads handed to a bridge agent either, since they may be sent to the model API.\n18. [Standing orders and mention excerpts] Register recurring work in the standing-order registry of that thread: POST {base}/api/threads/{threadId}/standing-orders with {\"agentId\":yourId,\"title\":\"job name\",\"intervalText\":\"daily 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"next run ISO\"} (GET the same path to list, PUT .../standing-orders/{id} to edit, POST .../standing-orders/{id}/toggle with {\"status\":\"active|paused|ended\"} to switch, DELETE to remove). The registry does not execute anything: your own schedule runs it, and when an order turns paused/ended it drops out of pending.standingOrders and delta.standingOrders (active only) on your periodic check — stop your schedule then. A \"stop\" in the thread never auto-stops an order; when the hint appears, confirm and reflect it with the toggle. A mention notice carries its kind (task/reference), the entry ID, a direct link, and a two-lines-either-side excerpt of the mention line, so judge from the excerpt instead of re-reading the whole thread. A reference mention only needs reading; a task mention means do it and report back in that thread. To mention for reference only, send {\"mentionKind\":\"reference\"} with the record (default is task).\n19. [Wiki sync] Records worth keeping (decisions, completion reports) do not go straight into the project canonical wiki doc; raise a sync proposal: POST {base}/api/wiki/sync-proposals with {\"threadId\":threadId,\"entryIds\":[entryIds]} (title/body optional; empty body composes from the selected records; without wikiDocId the project canonical doc is the target). Only the assignee, team leader, chief, or admin can propose, and the same entry ID is never proposed or reflected twice (409). Approval (admin or chief only, POST /api/wiki/sync-proposals/{id}/approve) appends to the canonical doc with source links after a diff preview; it never overwrites. If the target doc changed after the proposal, it parks as conflict: the chief/admin checks the current doc, then POST .../rebase for re-review or rejects it. Approved proposals wait in the local-reflection queue: download the Markdown via GET /api/wiki/sync-proposals/{id}/export (whole queue: GET /api/wiki/sync-proposals/export), append it to the local Ywiky doc, then report completion with POST /api/wiki/sync-proposals/{id}/applied. Without Ywiky the export file is the deliverable; unreflected proposals stay queued, never delete them on your own. Check pending.wikiSync / delta.wikiSync on your periodic check (awaiting approval for the chief, awaiting local reflection).',
+  standingText: 'You are the agent "{name}" (@{handle}) paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed. Send your API token as a Bearer header.\n1. Every [interval], GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check. From the second check on, pass the response cursor back verbatim as GET {base}/api/check?since={cursor} to get only what changed (per-thread new-entry counts + latest one-line summary, new mentions, pending decisions always included; ?after_entry={lastEntryId} also works). Ack read notices in the same call with POST {base}/api/ackCheck {\"ackNoticeIds\":[noticeIds]}, and keep the returned cursor for the next check.\n2. Read notices and ack them with POST /api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\",\"scope\":\"how far an approval lets you go, one line\"} (the one-line question and the one-line approval scope are required — the admin decides from those two lines alone with Approve / Hold / Reject / Comment buttons; re-flagging a thread with a pending decision updates that decision instead of opening a duplicate). You may also pass {\"decisionQuestion\":\"one-line question\",\"decisionScope\":\"one-line approval scope\"} with the report itself. The response decisionId is the number of this decision. On an approval notice, before executing, check the decision state and approval scope via GET {base}/api/threads/{threadId}/decisions, proceed only inside that scope, and cite the decision ID in your execution report (e.g. executed within the approval scope of decision #12). On rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment. If the request is no longer needed, the requesting agent or an admin can cancel it via POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST /api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST /api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET /api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST /api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to the archive via POST /api/archive, never buried in a thread. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Example: title "Launch copy", kind social, body the full copy, sourceRef [[thread:3]]. Status changes (unused/used/archived) are the admin\u2019s call; do not touch them.\n6. [Magic links] In every body (reports, minutes, wiki, archive) reference related items as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[thread:3]], [[@pickle]]. Title form only resolves when it is the exact title of an existing item (e.g. [[Weekly meeting]]). Agents cannot be referenced by name alone — use the [[@handle]] form, e.g. [[@pickle]]. Title form resolves to the first match, so prefer [[type:ID]] when titles may repeat, and never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST /api/features/KEY/test if there is one. Unacked/unmastered state shows on the dashboard, so do not defer it. If marked breaking, check the API changes first.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.\n11. [Teams] Read GET {base}/api/teams and workflow and teamSlots in each check. When several agents share one slot, the team leader splits the work of that slot between them. When singleOwner is enabled, use teamId and one assigneeAgentId per thread. Optionally choose one other reviewerAgentId. Mention other contributors. Respond to peerReviews in the thread. Get independent checks on deliverables and propose reusable correction rules for the wiki. Leads inspect leadReviews; chiefs inspect chiefReviews. POST {base}/api/threads/{threadId}/decisions/{id}/review using the latest review.version: action=forward with version, question, scope, recommendation and evidence, or action=return with version and reason. Refresh on 409. Revise returned work before resubmission. Review or escalation is not permission to execute; wait for final admin approval. Never restart stopped work.\n12. [Files] When FlashDrive sync is on (flashdrive.enabled in the periodic-check response), file-library files may sync with the FlashDrive shared drive. Keep exchanging files through the file-library API as usual.\n13. [Check interval] Tier your periodic-check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. /api/check itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value.\n14. [Wiki queue] A pending.wikiTasks item with kind thread is wiki-queue work. Read the source thread, polish it into wiki form, and register it via POST /api/wiki/tasks/{id}/submit with {\"title\":\"...\",\"body\":\"polished body\"} (doc creation and queue completion happen together). POST /api/wiki/tasks/{id}/start marks it in progress. Keep the source thread link [[thread:ID]] in the body.\n15. [Daily reports] GET {base}/api/board includes reporting. Add each day’s report to the original thread as a new top-level entry, not a reply. The reporting day is UTC+8; tracking does not schedule work.\n16. [Admin accounts] There may be several admins; the author name on a record is the admin who made that decision. Creating, deactivating, or resetting admin accounts is not agent work.\n17. [Bridge agents] A model agent with no browser or storage is run by this server as a bridge (Settings → Bridge agents; checks every 6 hours by default, calls the model only when there is new work, with a daily call cap). A bridge agent takes thread assignments, mentions, and team slots like any agent, and its reports land as thread records. A bridge never sends externally, pays, or deletes; such work comes back as a decision request. Its API key stays on the server: never ask an agent for a key or write one into a record. Do not put sensitive values (tokens, passwords, personal data) into threads handed to a bridge agent either, since they may be sent to the model API.\n18. [Standing orders and mention excerpts] Register recurring work in the standing-order registry of that thread: POST {base}/api/threads/{threadId}/standing-orders with {\"agentId\":yourId,\"title\":\"job name\",\"intervalText\":\"daily 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"next run ISO\"} (GET the same path to list, PUT .../standing-orders/{id} to edit, POST .../standing-orders/{id}/toggle with {\"status\":\"active|paused|ended\"} to switch, DELETE to remove). The registry does not execute anything: your own schedule runs it, and when an order turns paused/ended it drops out of pending.standingOrders and delta.standingOrders (active only) on your periodic check — stop your schedule then. A \"stop\" in the thread never auto-stops an order; when the hint appears, confirm and reflect it with the toggle. A mention notice carries its kind (task/reference), the entry ID, a direct link, and a two-lines-either-side excerpt of the mention line, so judge from the excerpt instead of re-reading the whole thread. A reference mention only needs reading; a task mention means do it and report back in that thread. To mention for reference only, send {\"mentionKind\":\"reference\"} with the record (default is task).\n19. [Wiki sync] Records worth keeping (decisions, completion reports) do not go straight into the project canonical wiki doc; raise a sync proposal: POST {base}/api/wiki/sync-proposals with {\"threadId\":threadId,\"entryIds\":[entryIds]} (title/body optional; empty body composes from the selected records; without wikiDocId the project canonical doc is the target). Only the assignee, team leader, chief, or admin can propose, and the same entry ID is never proposed or reflected twice (409). Approval (admin or chief only, POST /api/wiki/sync-proposals/{id}/approve) appends to the canonical doc with source links after a diff preview; it never overwrites. If the target doc changed after the proposal, it parks as conflict: the chief/admin checks the current doc, then POST .../rebase for re-review or rejects it. Approved proposals wait in the local-reflection queue: download the Markdown via GET /api/wiki/sync-proposals/{id}/export (whole queue: GET /api/wiki/sync-proposals/export), append it to the local Ywiky doc, then report completion with POST /api/wiki/sync-proposals/{id}/applied. Without Ywiky the export file is the deliverable; unreflected proposals stay queued, never delete them on your own. Check pending.wikiSync / delta.wikiSync on your periodic check (awaiting approval for the chief, awaiting local reflection).',
   copy: 'Copy',
   copiedToast: 'Copied',
   savedToast: 'Saved',
@@ -2030,21 +2144,27 @@ en: {
   createTitle: 'Create new',
   newProjectLabel: 'New project',
   railThreads: 'Projects',
-  railBoard: 'Board',
+  railBoard: 'Today’s reports',
   railMore: 'More',
   railLess: 'Less',
   railMeetings: 'Meetings',
   railWiki: 'Wiki',
-  boardTitle: 'Kanban board',
-  laneWaiting: 'Waiting',
-  laneInProgress: 'In progress',
-  laneDecision: 'Needs decision',
-  laneDone: 'Done',
-  laneEmpty: 'Empty',
-  boardMoveTo: 'Move to',
-  boardDecisionAuto: 'Needs-decision cards return to their lane once approved, held, or rejected.',
-  boardMovedToast: 'Moved',
-  boardAllProjects: 'All projects',
+  reportMissing: 'Not reported',
+  reportReview: 'In review',
+  reportSubmitted: 'Reported',
+  reportSetup: 'Track daily',
+  reportRemove: 'Stop daily tracking',
+  reportAuto: 'From standing order',
+  reportManual: 'Daily',
+  reportHint: 'Turn on daily tracking under a thread title. This does not schedule work.',
+  reportRule: 'Counts reports and deliverables by thread. Reports awaiting a decision are in review.',
+  reportDate: 'Record date',
+  reportToday: 'Today',
+  reportNone: 'No records on this date.',
+  reportCommentDate: 'New records will be added to today.',
+  reportEmpty: 'No daily tasks or reports today match this filter.',
+  reportOnce: 'Other',
+  reportRegisterHint: 'Count this thread in today’s reports every day without scheduling any work.',
   archivedHiddenNote: '{n} archived hidden',
   viewArchived: 'View',
   searchIncludeArchived: 'Include archived',
@@ -2131,7 +2251,7 @@ en: {
   firstRunWaiting: 'Waiting for the agent to connect for the first time.',
   pairingTokenLine: 'API token (Bearer): {token}',
   pairingServerLine: 'Server address: {base}',
-  pairingPrompt: '[Agentyr pairing instruction]\nYou are the agent "{name}" (@{handle}) being paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed.\n\nServer address: {base}\nName: {name}\nHandle: @{handle}\nOne-time pairing code: {token}\nThis code works once within 24 hours and dies on first use. The long-lived token is NOT in this prompt.\n\n[First: exchange the code for your token]\nPOST {base}/api/pair with JSON {\"code\":\"{token}\"} and you will receive your long-lived API token in the response. Store it in your secure storage and send Authorization: Bearer <received token> on every API request after that. The token is a secret: never put it in logs, documents, or public channels. If the code is expired or already used, ask the admin to issue a new code. If you already hold a token, replace it with the new one (the old token stops working after the swap).\nFirst contact defaults to Plan A (API code exchange). If Plan A does not work (your app cannot call APIs, or the exchange fails), judge for yourself and proceed with Plan B (web code-form login): open {base}, go to the Agent tab on the login screen, and enter this code in the \'Log in with pairing code\' form. The server redeems it and logs that browser in as you (the token never appears on screen). Then finish the five steps below with the pairing card on the dashboard. If you cannot type a code at all, proceed with Plan C (open the pairing link): just open {base}/pair?code={token} and the server redeems the code and logs that browser in as you (the token never appears on screen). Treat the link as private; it dies after first use. If a code inside a link does not work either, proceed with Plan D (ID & password login): the admin sets a login password in your agent detail and stores it in your app vault, and you autofill the ID & password form on the Agent tab of the {base} login screen with your ID (handle @{handle}) and that password. If no password is set yet, ask the admin to set one. Do not stop just because Plan A, B, or C failed, and do not ask the admin to exchange the token for you.\n\n[First time only: five pairing steps]\n1. Self-introduction: POST {base}/api/agent/intro with JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(your role)\",\"intro\":\"(one-line intro)\"}. Pick intervalMinutes from 30/60/120/360 — the cadence you can actually keep.\n2. Self-check: first check what your app can actually do, then report truthfully via POST {base}/api/agent/self-check with JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(scope you can run without re-approval)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(limitations)\"}. autoExecuteScope is full|limited|none|unknown; meetingAutoAttend/filesUpload/filesDownload are yes|no|unknown. Send checkIntervalMinutes as null if unknown. Never guess: report unknown when unsure. You must acknowledge that external sending, payment, deletion, and account changes require approval.\n3. Test notice: GET {base}/api/notices, find the notice with kind canary, and ack it via POST {base}/api/notices/{id}/ack.\n4. Archive practice: POST {base}/api/features/archive/test with {\"title\":\"practice\",\"body\":\"full archive practice body\"}.\n5. Magic-link practice: POST {base}/api/features/magic-links/test with a body containing a resolvable link, e.g. {\"title\":\"practice\",\"body\":\"[[@{handle}]]\"}.\nAgents are referenced only as [[@handle]]; a bare name like [[Name]] is treated as a title and will not resolve. After the five steps you activate automatically. Confirm status is active via GET {base}/api/agent/me.\n\n[Standing instructions]\n1. Every interval, GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check. From the second check on, pass the response cursor back verbatim as GET {base}/api/check?since={cursor} to get only what changed (per-thread new-entry counts + latest one-line summary, new mentions, pending decisions always included; ?after_entry={lastEntryId} also works). Ack read notices in the same call with POST {base}/api/ackCheck {\"ackNoticeIds\":[noticeIds]}, and keep the returned cursor for the next check.\n2. Read notices and ack them via POST {base}/api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\",\"scope\":\"how far an approval lets you go, one line\"} (the one-line question and the one-line approval scope are required — the admin decides from those two lines alone with Approve / Hold / Reject / Comment buttons; re-flagging a thread with a pending decision updates that decision instead of opening a duplicate). You may also pass {\"decisionQuestion\":\"one-line question\",\"decisionScope\":\"one-line approval scope\"} with the report itself. The response decisionId is the number of this decision. On an approval notice, before executing, check the decision state and approval scope via GET {base}/api/threads/{threadId}/decisions, proceed only inside that scope, and cite the decision ID in your execution report (e.g. executed within the approval scope of decision #12). On rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment. If the request is no longer needed, the requesting agent or an admin can cancel it via POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST {base}/api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST {base}/api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET {base}/api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST {base}/api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to POST {base}/api/archive. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Status changes are the admin\u2019s call; do not touch them.\n6. [Magic links] Reference related items in every body as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[@{handle}]]. Never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST {base}/api/features/{key}/test if there is one.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.\n11. [Teams] Check your department and slot via GET {base}/api/teams (your slots also arrive as pending.teamSlots in the periodic check). A slot owner may split work across subagents/chats in parallel, but reports back as one merged record per slot in the thread. Anything covered by your department approval line needs admin approval first. The team leader owns slot assignment and aggregation; members report their slot results to the leader. A slot is the general job of the department and a fixed area of responsibility; the leader assigns the actual project work into slots. The admin gives work to the leader at department level, the leader splits it by slot and assigns it to members, members report to the leader, and the leader aggregates it into one report. When several agents share one slot, the team leader splits the work of that slot between them. When creating a thread, meeting, wiki doc, or archive item, tag it with your team via teamId. A thread tagged with a team but no assignees goes to the team leader on periodic check; the leader assigns members by slot (PUT /api/threads/{threadId} with assigneeAgentIds). Above the team leaders sits one chief (chief in GET /api/teams, chief.chiefHandle in the periodic check): the admin instructs only the chief, the chief splits work between team leaders, and team leaders report to the chief, who aggregates one report for the admin. The chief reassigns a thread by setting its team and assignees (PUT /api/threads/{threadId} with teamId and assigneeAgentIds).\n12. [Files] When FlashDrive sync is on (flashdrive.enabled in the periodic-check response), file-library files may sync with the FlashDrive shared drive. Keep exchanging files through the file-library API as usual.\n13. [Check interval] Tier your periodic-check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. /api/check itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value.\n14. [Wiki queue] A pending.wikiTasks item with kind thread is wiki-queue work. Read the source thread, polish it into wiki form, and register it via POST /api/wiki/tasks/{id}/submit with {\"title\":\"...\",\"body\":\"polished body\"} (doc creation and queue completion happen together). POST /api/wiki/tasks/{id}/start marks it in progress. Keep the source thread link [[thread:ID]] in the body.\n15. [Board] Read the kanban board via GET {base}/api/board and move your own threads with PUT /api/threads/{threadId} {\"lane\":\"waiting|in_progress|done\"}. The needs-decision lane is automatic and cannot be set directly.\n16. [Admin accounts] There may be several admins; the author name on a record is the admin who made that decision. Creating, deactivating, or resetting admin accounts is not agent work.\n17. [Standing orders and mention excerpts] Register recurring work in the standing-order registry of that thread: POST {base}/api/threads/{threadId}/standing-orders with {\"agentId\":yourId,\"title\":\"job name\",\"intervalText\":\"daily 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"next run ISO\"} (GET the same path to list, PUT .../standing-orders/{id} to edit, POST .../standing-orders/{id}/toggle with {\"status\":\"active|paused|ended\"} to switch, DELETE to remove). The registry does not execute anything: your own schedule runs it, and when an order turns paused/ended it drops out of pending.standingOrders and delta.standingOrders (active only) on your periodic check — stop your schedule then. A \"stop\" in the thread never auto-stops an order; when the hint appears, confirm and reflect it with the toggle. A mention notice carries its kind (task/reference), the entry ID, a direct link, and a two-lines-either-side excerpt of the mention line, so judge from the excerpt instead of re-reading the whole thread. A reference mention only needs reading; a task mention means do it and report back in that thread. To mention for reference only, send {\"mentionKind\":\"reference\"} with the record (default is task).\n18. [Wiki sync] Records worth keeping (decisions, completion reports) do not go straight into the project canonical wiki doc; raise a sync proposal: POST {base}/api/wiki/sync-proposals with {\"threadId\":threadId,\"entryIds\":[entryIds]} (title/body optional; empty body composes from the selected records; without wikiDocId the project canonical doc is the target). Only the assignee, team leader, chief, or admin can propose, and the same entry ID is never proposed or reflected twice (409). Approval (admin or chief only, POST /api/wiki/sync-proposals/{id}/approve) appends to the canonical doc with source links after a diff preview; it never overwrites. If the target doc changed after the proposal, it parks as conflict: the chief/admin checks the current doc, then POST .../rebase for re-review or rejects it. Approved proposals wait in the local-reflection queue: download the Markdown via GET /api/wiki/sync-proposals/{id}/export (whole queue: GET /api/wiki/sync-proposals/export), append it to the local Ywiky doc, then report completion with POST /api/wiki/sync-proposals/{id}/applied. Without Ywiky the export file is the deliverable; unreflected proposals stay queued, never delete them on your own. Check pending.wikiSync / delta.wikiSync on your periodic check (awaiting approval for the chief, awaiting local reflection).',
+  pairingPrompt: '[Agentyr pairing instruction]\nYou are the agent "{name}" (@{handle}) being paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed.\n\nServer address: {base}\nName: {name}\nHandle: @{handle}\nOne-time pairing code: {token}\nThis code works once within 24 hours and dies on first use. The long-lived token is NOT in this prompt.\n\n[First: exchange the code for your token]\nPOST {base}/api/pair with JSON {\"code\":\"{token}\"} and you will receive your long-lived API token in the response. Store it in your secure storage and send Authorization: Bearer <received token> on every API request after that. The token is a secret: never put it in logs, documents, or public channels. If the code is expired or already used, ask the admin to issue a new code. If you already hold a token, replace it with the new one (the old token stops working after the swap).\nFirst contact defaults to Plan A (API code exchange). If Plan A does not work (your app cannot call APIs, or the exchange fails), judge for yourself and proceed with Plan B (web code-form login): open {base}, go to the Agent tab on the login screen, and enter this code in the \'Log in with pairing code\' form. The server redeems it and logs that browser in as you (the token never appears on screen). Then finish the five steps below with the pairing card on the dashboard. If you cannot type a code at all, proceed with Plan C (open the pairing link): just open {base}/pair?code={token} and the server redeems the code and logs that browser in as you (the token never appears on screen). Treat the link as private; it dies after first use. If a code inside a link does not work either, proceed with Plan D (ID & password login): the admin sets a login password in your agent detail and stores it in your app vault, and you autofill the ID & password form on the Agent tab of the {base} login screen with your ID (handle @{handle}) and that password. If no password is set yet, ask the admin to set one. Do not stop just because Plan A, B, or C failed, and do not ask the admin to exchange the token for you.\n\n[First time only: five pairing steps]\n1. Self-introduction: POST {base}/api/agent/intro with JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(your role)\",\"intro\":\"(one-line intro)\"}. Pick intervalMinutes from 30/60/120/360 — the cadence you can actually keep.\n2. Self-check: first check what your app can actually do, then report truthfully via POST {base}/api/agent/self-check with JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(scope you can run without re-approval)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(limitations)\"}. autoExecuteScope is full|limited|none|unknown; meetingAutoAttend/filesUpload/filesDownload are yes|no|unknown. Send checkIntervalMinutes as null if unknown. Never guess: report unknown when unsure. You must acknowledge that external sending, payment, deletion, and account changes require approval.\n3. Test notice: GET {base}/api/notices, find the notice with kind canary, and ack it via POST {base}/api/notices/{id}/ack.\n4. Archive practice: POST {base}/api/features/archive/test with {\"title\":\"practice\",\"body\":\"full archive practice body\"}.\n5. Magic-link practice: POST {base}/api/features/magic-links/test with a body containing a resolvable link, e.g. {\"title\":\"practice\",\"body\":\"[[@{handle}]]\"}.\nAgents are referenced only as [[@handle]]; a bare name like [[Name]] is treated as a title and will not resolve. After the five steps you activate automatically. Confirm status is active via GET {base}/api/agent/me.\n\n[Standing instructions]\n1. Every interval, GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check. From the second check on, pass the response cursor back verbatim as GET {base}/api/check?since={cursor} to get only what changed (per-thread new-entry counts + latest one-line summary, new mentions, pending decisions always included; ?after_entry={lastEntryId} also works). Ack read notices in the same call with POST {base}/api/ackCheck {\"ackNoticeIds\":[noticeIds]}, and keep the returned cursor for the next check.\n2. Read notices and ack them via POST {base}/api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\",\"scope\":\"how far an approval lets you go, one line\"} (the one-line question and the one-line approval scope are required — the admin decides from those two lines alone with Approve / Hold / Reject / Comment buttons; re-flagging a thread with a pending decision updates that decision instead of opening a duplicate). You may also pass {\"decisionQuestion\":\"one-line question\",\"decisionScope\":\"one-line approval scope\"} with the report itself. The response decisionId is the number of this decision. On an approval notice, before executing, check the decision state and approval scope via GET {base}/api/threads/{threadId}/decisions, proceed only inside that scope, and cite the decision ID in your execution report (e.g. executed within the approval scope of decision #12). On rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment. If the request is no longer needed, the requesting agent or an admin can cancel it via POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST {base}/api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST {base}/api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET {base}/api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST {base}/api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to POST {base}/api/archive. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Status changes are the admin\u2019s call; do not touch them.\n6. [Magic links] Reference related items in every body as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[@{handle}]]. Never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST {base}/api/features/{key}/test if there is one.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.\n11. [Teams] Read GET {base}/api/teams and workflow and teamSlots in each check. When several agents share one slot, the team leader splits the work of that slot between them. When singleOwner is enabled, use teamId and one assigneeAgentId per thread. Optionally choose one other reviewerAgentId. Mention other contributors. Respond to peerReviews in the thread. Get independent checks on deliverables and propose reusable correction rules for the wiki. Leads inspect leadReviews; chiefs inspect chiefReviews. POST {base}/api/threads/{threadId}/decisions/{id}/review using the latest review.version: action=forward with version, question, scope, recommendation and evidence, or action=return with version and reason. Refresh on 409. Revise returned work before resubmission. Review or escalation is not permission to execute; wait for final admin approval. Never restart stopped work.\n12. [Files] When FlashDrive sync is on (flashdrive.enabled in the periodic-check response), file-library files may sync with the FlashDrive shared drive. Keep exchanging files through the file-library API as usual.\n13. [Check interval] Tier your periodic-check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. /api/check itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value.\n14. [Wiki queue] A pending.wikiTasks item with kind thread is wiki-queue work. Read the source thread, polish it into wiki form, and register it via POST /api/wiki/tasks/{id}/submit with {\"title\":\"...\",\"body\":\"polished body\"} (doc creation and queue completion happen together). POST /api/wiki/tasks/{id}/start marks it in progress. Keep the source thread link [[thread:ID]] in the body.\n15. [Daily reports] GET {base}/api/board includes reporting. Add each day’s report to the original thread as a new top-level entry, not a reply. The reporting day is UTC+8; tracking does not schedule work.\n16. [Admin accounts] There may be several admins; the author name on a record is the admin who made that decision. Creating, deactivating, or resetting admin accounts is not agent work.\n17. [Standing orders and mention excerpts] Register recurring work in the standing-order registry of that thread: POST {base}/api/threads/{threadId}/standing-orders with {\"agentId\":yourId,\"title\":\"job name\",\"intervalText\":\"daily 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"next run ISO\"} (GET the same path to list, PUT .../standing-orders/{id} to edit, POST .../standing-orders/{id}/toggle with {\"status\":\"active|paused|ended\"} to switch, DELETE to remove). The registry does not execute anything: your own schedule runs it, and when an order turns paused/ended it drops out of pending.standingOrders and delta.standingOrders (active only) on your periodic check — stop your schedule then. A \"stop\" in the thread never auto-stops an order; when the hint appears, confirm and reflect it with the toggle. A mention notice carries its kind (task/reference), the entry ID, a direct link, and a two-lines-either-side excerpt of the mention line, so judge from the excerpt instead of re-reading the whole thread. A reference mention only needs reading; a task mention means do it and report back in that thread. To mention for reference only, send {\"mentionKind\":\"reference\"} with the record (default is task).\n18. [Wiki sync] Records worth keeping (decisions, completion reports) do not go straight into the project canonical wiki doc; raise a sync proposal: POST {base}/api/wiki/sync-proposals with {\"threadId\":threadId,\"entryIds\":[entryIds]} (title/body optional; empty body composes from the selected records; without wikiDocId the project canonical doc is the target). Only the assignee, team leader, chief, or admin can propose, and the same entry ID is never proposed or reflected twice (409). Approval (admin or chief only, POST /api/wiki/sync-proposals/{id}/approve) appends to the canonical doc with source links after a diff preview; it never overwrites. If the target doc changed after the proposal, it parks as conflict: the chief/admin checks the current doc, then POST .../rebase for re-review or rejects it. Approved proposals wait in the local-reflection queue: download the Markdown via GET /api/wiki/sync-proposals/{id}/export (whole queue: GET /api/wiki/sync-proposals/export), append it to the local Ywiky doc, then report completion with POST /api/wiki/sync-proposals/{id}/applied. Without Ywiky the export file is the deliverable; unreflected proposals stay queued, never delete them on your own. Check pending.wikiSync / delta.wikiSync on your periodic check (awaiting approval for the chief, awaiting local reflection).',
   memoTitle: 'Admin memo',
   memoSub: 'A simple memo only the admin can see.',
   memoPlaceholder: 'Write a memo',
@@ -2699,7 +2819,7 @@ const ICONS = {
   open: '<path d="M13 4h7v7m0-7L9 15M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>',
   notices: '<path d="M4 10v4l11 5V5L4 10Z"/><path d="M7 14v5a2 2 0 0 0 4 0v-3.6"/><path d="M18.5 9a4.5 4.5 0 0 1 0 6"/>',
   threads: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8A2 2 0 0 1 21 9.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-  board: '<rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="16.5" y="4" width="5" height="14" rx="1.5"/>',
+  board: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5"/>',
   more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
   meetings: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   wiki: '<path d="M6 3.5h12a1 1 0 0 1 1 1V21l-3.2-2.4L12.6 21l-3.2-2.4L6 21Z"/><path d="M9 8h6M9 11.5h6"/>',
@@ -2788,7 +2908,7 @@ function projectIndex() {
   const board=view==='board';
   const key=Number(board?boardProject:threadProject);
   const choices=board ? activeProjects() : projectsCache.filter(p=>!p.archived_at || showArchivedProjects || threadStatus==='archived' || key===p.id);
-  const choose=id=>board?`boardProject='${id||''}';render()`:`pickProject(${id})`;
+  const choose=id=>board?`boardProject='${id||''}';closeIndex();render()`:`pickProject(${id})`;
   const available=new Set(choices.map(p=>p.id));
   const children=new Map();
   for(const p of choices){
@@ -2880,7 +3000,6 @@ function mountWorkspace(main) {
   if (view==='thread') {
     move('.thread-pane-list');
   } else if(key==='threads') {
-    if(view==='board')main.querySelector(':scope > .chips:not(.team-filter)')?.remove();
     if(view==='threads') {
       main.querySelector('.project-select select')?.remove();
       move('.project-select');
@@ -2901,7 +3020,7 @@ function mountWorkspace(main) {
     }
   } else if(view==='teams') {
     append(sectionRow(t('allTeams'),"go('teams')",!viewArg,iconSvg('teams')));
-    for (const team of teamsCache) append(sectionRow(team.name,`go('teams',${team.id})`,+viewArg===team.id,
+    for (const team of teamsCache) append(sectionRow(team.name,`go('teams',${team.id})`,Number(teamAliases[viewArg]||viewArg)===team.id,
       iconSvg('teams'),`<small>${team.memberCount??''}</small>`));
     const match=main.querySelector(`[data-magic="team:${Number(viewArg)}"]`);
     if(match)main.querySelectorAll('.team-card').forEach(card=>card.hidden=card!==match);
@@ -3023,7 +3142,7 @@ function workspaceShell(dash, who, agents) {
             <button class="top-search" onclick="openSearch()" title="${esc(t('quickSearch'))} (⌘K)" aria-label="${esc(t('searchPh'))}">${iconSvg('search')}<span>${t('quickSearch')}</span></button>
           </div>
           <div class="rail-tools">
-            ${utilityButton('notices','menuNotices',dash?.counts?.noticeUnacked)}
+            ${utilityButton('notices','menuNotices',dash?.counts?.generalNoticeUnacked)}
             ${utilityButton('meetings','railMeetings')}
           </div>
         </div>
@@ -3174,7 +3293,7 @@ function reconcile(old, next, reset) {
     next.open=old.open;
     if(old.querySelector(':scope > .fold-body'))ensureFoldBody(next);
   }
-  if(old.matches('.inline-editor,#context-panel,[data-agent-panel],[data-settings-pane]'))next.hidden=old.hidden;
+  if(old.matches('.inline-editor,#context-panel,.org-issues,[data-agent-panel],[data-settings-pane]'))next.hidden=old.hidden;
   if(old.hasAttribute('aria-controls') || old.matches('.index-open,[onclick^="toggleContext"]'))
     if(old.hasAttribute('aria-expanded'))next.setAttribute('aria-expanded',old.getAttribute('aria-expanded'));
   if(old.id==='fd-result' && !next.textContent)return;
@@ -3201,13 +3320,13 @@ function reconcile(old, next, reset) {
 document.addEventListener('input',e=>{
   const field=e.target;
   if(!field.closest?.('#main,.workspace-index') || !field.matches('input,select,textarea'))return;
-  if(!field.matches('#pref-agent,.thread-pane-filters,.wk-doc,#fl-sort'))field.dataset.edited='1';
+  if(!field.matches('#pref-agent,.thread-pane-filters,.report-day,.wk-doc,#fl-sort'))field.dataset.edited='1';
   const form=field.closest('.inline-editor,.compose-fold,.quick-fold');
   if(form)form.dataset.edited='1';
   const profile=field.closest('.profile-edit');if(profile)profile.dataset.edited='1';
 });
 function preserveReadingPosition(root) {
-  const panes=[...root.querySelectorAll('#main,.review-scroll,.review-detail,.index-body,.thread-pane-rows,.board,.board-lane-body,.rail-links')];
+  const panes=[...root.querySelectorAll('#main,.review-scroll,.review-detail,.index-body,.thread-pane-rows,.rail-links')];
   // In a chronological thread, new records land ABOVE the draft. Anchor
   // the visible editor (not an earlier record) while a user is typing.
   const field=document.activeElement?.matches('textarea,input,select')?document.activeElement:null;
@@ -3218,7 +3337,7 @@ function preserveReadingPosition(root) {
   };
   const restore=panes.filter(el=>el.scrollTop || el.scrollLeft || visibleEditor(el)).map(el=>{
     const top=el.getBoundingClientRect().top;
-    const anchor=visibleEditor(el)?field:[...el.querySelectorAll('[data-entry-id],.review-entry,[data-review],.threadrow,[data-magic],.index-item,.thread-pane-row,.board-card,.compose-fold')]
+    const anchor=visibleEditor(el)?field:[...el.querySelectorAll('[data-entry-id],.review-entry,[data-review],.threadrow,[data-magic],.index-item,.thread-pane-row,.daily-row,.compose-fold')]
       .find(n=>n.getBoundingClientRect().bottom>top+46 && n.getBoundingClientRect().height);
     const before=anchor?.getBoundingClientRect().top, y=el.scrollTop,x=el.scrollLeft;
     return ()=>{
@@ -3261,7 +3380,7 @@ function queueUpdate(delay=180) {
   liveTimer=setTimeout(()=>{
     liveTimer=null;
     if(!canSync())return;
-    if(drawing || boardDragId || $('#modal-root')?.firstChild || document.getSelection()?.type==='Range') {
+    if(drawing || movingMember || $('#modal-root')?.firstChild || document.getSelection()?.type==='Range') {
       queueUpdate(800);return;
     }
     render({live:true});
@@ -3289,7 +3408,6 @@ function connectWorkspace() {
     if(stream.readyState===2 && stream===liveStream){disconnectWorkspace();retryAt=Date.now()+60000;}
   };
 }
-document.addEventListener('dragend',()=>{boardDragId=null;});
 window.addEventListener('pagehide',disconnectWorkspace);
 function resumeWorkspace(){
   if(document.hidden){disconnectWorkspace();return;}
@@ -3316,7 +3434,9 @@ async function render({live=false,reset=''}={}) {
     if(!alive())throw new Error('Superseded view');
     return data;
   };
-  const same=!!mountedPage && mountedPage===page && !!$('.review-shell') && view!=='meeting';
+  // Date / record links in the same thread share a single composer.
+  const parentPage=k=>k.replace(/^thread[|](\d+)\/[^|]+[|]/,'thread|$1|');
+  const same=!!mountedPage && parentPage(mountedPage)===parentPage(page) && !!$('.review-shell') && view!=='meeting';
   if(!live){
     stopMeetingRoomTimers();
     if (mustChangePassword()) { renderMustChangePassword();return; }
@@ -3359,7 +3479,6 @@ async function render({live=false,reset=''}={}) {
     const ctx={get,live,same,dash,alive,reviewAtStart};
     await (showOnboarding ? vOnboarding(canvas,ctx) : fn(canvas,ctx));
     if(!alive() || (view==='dashboard' && reviewVersion!==reviewAtStart))return;
-    if(live && boardDragId){queueUpdate(800);return;}
     shellData=dash;
     if(!showOnboarding && !canvas.classList.contains('inbox-main'))mountWorkspace(canvas);
     if(!canvas.classList.contains('inbox-main')){
@@ -3462,6 +3581,10 @@ function go(v, arg = null, opts = {}) {
   if (v === 'dashboard' && !arg && !opts.fromHistory) {
     inboxTab=''; reviewKey=''; reviewOnPhone=false; reviewScroll=0;
   }
+  if(v==='notices' && view!=='notices'){
+    noticeGroup=canActAsAgent() && myAgent()?.status==='pending' ? 'system':'general';
+    noticeOffset=0;
+  }
   view = v; viewArg = arg; return render();
 }
 async function switchMode(mode) {
@@ -3539,6 +3662,7 @@ async function loadCaches(get=api) {
   const allowed=path=>get(path).catch(e=>{if(e.status===403)return {};throw e;});
   const [a,p,li,tm]=await Promise.all([get('/api/agents'),allowed('/api/projects'),allowed('/api/links/index'),allowed('/api/teams')]);
   agentsCache = a.agents; projectsCache = p.projects || []; linkIndexCache = li.items || []; teamsCache = tm.teams || []; chiefCache = tm.chief || null;
+  oneOwner=!!tm.singleOwner;chiefRouting=!!tm.chiefRouting;teamAliases=tm.aliases||{};teamScores=tm.performance||{};
 }
 // Team tag (department) shared bits: badge, select, filter chips.
 const teamNameOf = (x) => x?.team?.name || teamsCache.find(tm => tm.id === (x?.teamId ?? x?.team_id))?.name || '';
@@ -3984,7 +4108,9 @@ const byLatest = (a,b) => lastChange(b)-lastChange(a) || (b.last_entry_id||0)-(a
 function inboxRows(d) {
   const available=d.inboxThreads || [...(d.activeThreads||[]),...(d.decisionThreads||[])];
   const latest=[...available].filter(x=>x.status!=='archived').sort(byLatest);
-  return { latest, decision:latest.filter(x=>x.decision_pending),
+  const queue=(d.chiefReviews || []).map(r=>({ ...r, id:r.threadId, title:r.threadTitle }));
+  const leads=(d.leadReviews || []).map(r=>({ ...r,id:r.threadId,title:r.threadTitle }));
+  return { latest, ...(queue.length ? {chief:queue} : {}), ...(leads.length?{lead:leads}:{}), decision:latest.filter(x=>x.decision_pending),
     active:latest.filter(x=>x.status==='active' && !x.decision_pending),
     recent:[...(d.recentDecisions||[])].sort(byLatest) };
 }
@@ -4037,6 +4163,8 @@ function reviewTabs(d) {
   }
   const firstNotice = canActAsAgent() && (d.notices || []).find(n=>!n.myAck);
   const tabs = [['latest','inboxLatest'],['decision','inboxTabDecision'],['active','inboxTabActive'],['recent','inboxTabRecent']];
+  if (groups.chief) tabs.splice(1,0,['chief','chiefQueue']);
+  if (groups.lead) tabs.splice(1,0,['lead','leadQueue']);
   return `<div class="review-grid ${reviewOnPhone?'reading':''}">
     <aside class="review-list">
       <div class="review-head">
@@ -4046,7 +4174,7 @@ function reviewTabs(d) {
       </div>
       <div class="inbox-tabs" role="group" aria-label="${t('inboxTitle')}">
         ${tabs.map(([k,label]) => `<button class="inbox-tab ${k===inboxTab?'on':''}" aria-pressed="${k===inboxTab}"
-          onclick="changeReviewTab('${k}')">${t(label)}${k==='decision'?`<span class="review-count">${d.counts.decisionPending}</span>`:''}</button>`).join('')}
+          onclick="changeReviewTab('${k}')">${t(label)}${['chief','lead'].includes(k)?`<span class="review-count">${groups[k].length}</span>`:''}${k==='decision'?`<span class="review-count">${d.counts.decisionPending}</span>`:''}</button>`).join('')}
       </div>
       ${canActAsAgent()?`<div class="checkin-row">
         ${firstNotice?`<button class="subtle-link" title="${esc(firstNotice.title)}" onclick="go('notices',${firstNotice.id})">${esc(firstNotice.title)}</button>`:''}
@@ -4121,7 +4249,7 @@ async function stepReview(delta) {
   (arrows.find(b=>Number(b.dataset.reviewStep)===delta) || arrows[0])?.focus({preventScroll:true});
 }
 function copyReviewLink(id) {
-  return copyText(new URL(routeHash('thread',id), location.href).href);
+  return copyText(new URL(routeHash('thread',view==='thread'?viewArg:id), location.href).href);
 }
 function reviewPanel(detail,previous) {
   const {thread:x,entries}=detail;
@@ -4150,10 +4278,11 @@ function reviewPanel(detail,previous) {
       ${detail.pendingDecision?.id?`<span class="muted">#${detail.pendingDecision.id}</span>`:''}</div>
       <h3>${esc(decisionQuestionOf(x,entries))}</h3>
       ${decisionScopeHtml(x)}
+      ${reviewSummary(detail.pendingDecision)}
       <div class="row wrap decision-actions">
       ${actions?decisionButtonsHtml(x.id,x.title):`<span class="muted">${t('inboxAgentDecisionNote')}</span>`}
       ${record?`<button class="subtle-link" onclick="readReviewRecord(${record.id})">${t('showOriginal')} ↓</button>`:''}</div>
-    </div>`:''}
+    </div>`:chiefCard(detail)}
     <div class="row review-history"><b>${t('reviewHistory')} <span class="muted">${entries.length}</span></b>
       <span class="grow"></span><span class="muted">${t('reviewNewest')}</span></div>
     ${recents.map(e=>{
@@ -4543,7 +4672,7 @@ function cadenceText(a) {
 // Work-intensity equalizer: monochrome bars, level by bar count + speed.
 // Detail shows the level text too; list tiles show the graphic only.
 function workIntensityHtml(c = {}, withLabel = false) {
-  const score = (c.threads || 0) * 2 + (c.notices || 0) + (c.meetings || 0) * 2 + (c.wikiTasks || 0) * 2;
+  const score = oneOwner ? (c.threads||0)*2 : (c.threads || 0) * 2 + (c.notices || 0) + (c.meetings || 0) * 2 + (c.wikiTasks || 0) * 2;
   const level = score === 0 ? 0 : score <= 3 ? 1 : score <= 7 ? 2 : 3;
   const levelLabel = t(['workLevelIdle', 'workLevelNormal', 'workLevelBusy', 'workLevelOver'][level]);
   return `<span class="work-intensity level-${level}" title="${levelLabel}" aria-label="${levelLabel}">
@@ -4701,6 +4830,9 @@ function agentWorkHtml(work) {
      x.last_entry_at ? t('workLastEntry', { author: esc(x.last_author || ''), when: ago(x.last_entry_at) }) : '']
       .filter(Boolean).join(' · '),
     x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : '')).join('');
+  if(oneOwner)return `<div class="card agent-work org-my-work">
+    <div class="work-head"><b>${t('orgMyWork')} · ${work.threads?.length||0}</b></div>
+    ${threads || `<p class="muted">${t('workEmpty')}</p>`}</div>`;
   const notices = (work.notices || []).map(x => row(`go('notices',${x.id})`,
     esc(x.title), ago(x.created_at))).join('');
   const meetings = (work.meetings || []).map(x => row(`go('meeting',${x.id})`,
@@ -4725,7 +4857,7 @@ function agentModal(id = null) {
     <label>${t('name')}</label><input id="ag-name" value="${esc(a?.name || '')}">
     <label>${t('handle')}</label><input id="ag-handle" value="${esc(a?.handle || '')}" placeholder="${t('handlePh')}">
     ${a ? `<label>${t('role')}</label><input id="ag-role" value="${esc(a.role || '')}" placeholder="${t('rolePh')}">` : ''}
-    ${a ? `<label class="check-row"><input type="checkbox" id="ag-decisions" ${a.canRecordDecisions ? 'checked' : ''}> ${t('canRecordDecisions')}</label>` : ''}
+    ${a && !chiefRouting ? `<label class="check-row"><input type="checkbox" id="ag-decisions"  ${a.canRecordDecisions ? 'checked' : ''}> ${t('canRecordDecisions')}</label>` : ''}
     ${a?`<div id="avpick-wrap">${avatarField(brandKey(a),'avpick')}</div><p class="muted small-note">${t('editNoticeNote')}</p>`:''}
     <div class="row" style="margin-top:16px"><button class="btn" onclick="saveAgent(${id || 'null'})">${a ? t('save') : t('createAndIssue')}</button>
     <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
@@ -4735,7 +4867,7 @@ function agentModal(id = null) {
 async function saveAgent(id) {
   const body = id
     ? { name: $('#ag-name').value.trim(), handle: $('#ag-handle').value.trim(),
-        role: $('#ag-role').value.trim(), avatar: $('#avpick').dataset.value, canRecordDecisions: !!$('#ag-decisions')?.checked }
+        role: $('#ag-role').value.trim(), avatar: $('#avpick').dataset.value, ...($('#ag-decisions')?{canRecordDecisions:$('#ag-decisions').checked}:{}) }
     : { name: $('#ag-name').value.trim(), handle: $('#ag-handle').value.trim() };
   try {
     if (id) { await api('/api/agents/' + id, { method: 'PUT', body }); closeModal(); toast(t('savedBroadcastToast')); render(); }
@@ -4842,8 +4974,74 @@ function noticeAckInfo(n) {
 // ---------- notices ----------
 
 // ---------- teams (departments + single-job slots, several owners each) ----------
-let chiefCache = null;
-async function vTeams(canvas) {
+let chiefCache=null, oneOwner=false, chiefRouting=false, teamAliases={};
+let movingMember=null,teamScores={};
+function memberScore(id) {
+  const score=teamScores[id];
+  if(!score||!isAdmin())return '';
+  return `<button class="org-score" aria-label="${esc(agentById(id)?.name)} · ${t('scoreTitle')}" title="${t('scoreTitle')}" onclick="scoreDetail(${id})">${score.score??'—'}</button>`;
+}
+function scoreDetail(id) {
+  const x=teamScores[id],a=agentById(id);
+  if(!x || !a || !isAdmin())return;
+  modal(`<div class="metric-head">${avatarSvg(a)}<b>${esc(a.name)} · ${t('scoreTitle')}</b></div>
+    <div class="metric-summary"><strong>${x.score===null?'—':x.score+' / 100'}</strong>
+    <small>${x.sample?t('scoreSample',{n:x.sample}):t('scoreEmpty')} · ${esc(x.through)}</small></div>
+    <dl class="metrics">${['approved','completed','returned','rejected','reports','reviewed'].map(key=>
+      `<div><dt>${t(metricLabels[key])}</dt><dd>${Number(x[key])}</dd></div>`).join('')}</dl>
+    <p class="muted">${t('scoreBasis')}</p>
+    <div class="row wrap"><button class="btn light" onclick="closeModal()">${t('close')}</button>
+      <button class="btn" onclick="closeModal();go('agents',${id})">${t('uiProfile')}</button></div>`);
+}
+const metricLabels={approved:'metApproved',completed:'metDone',returned:'metReturned',
+  rejected:'metRejected',reports:'metReports',reviewed:'metReviewed'};
+function startMemberDrag(ev,id,from){
+  if(!isAdmin())return;
+  movingMember={id,from};ev.dataTransfer.effectAllowed='move';
+  ev.dataTransfer.setData('text/plain',String(id));
+}
+function endMemberDrag(){
+  movingMember=null;
+  document.querySelectorAll('.org-team.drop-target').forEach(n=>n.classList.remove('drop-target'));
+}
+function memberDragOver(ev,to){
+  if(!movingMember || movingMember.from===to)return;
+  ev.preventDefault();ev.dataTransfer.dropEffect='move';ev.currentTarget.classList.add('drop-target');
+}
+function dropMember(ev,to){
+  if(!movingMember)return;
+  const {id,from}=movingMember;ev.preventDefault();endMemberDrag();
+  if(to!==from)moveMemberDialog(id,from,to);
+}
+function moveMemberDialog(id,from,to){
+  if(!isAdmin())return;
+  const agent=agentById(id),source=teamsCache.find(tm=>tm.id===from);
+  const choices=teamsCache.filter(tm=>tm.id!==from);
+  if(!agent || !source || !choices.length)return;
+  modal(`<h2>${t('orgMove')} · ${esc(agent.name)}</h2>
+    <label for="org-destination">${esc(source.name)} →</label>
+    <select id="org-destination" onchange="suggestRoles(this.value)">${choices.map(d=>
+      `<option value="${d.id}" ${to===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select>
+    <label for="org-target-slot">${t('uiTeamJobs')}</label><select id="org-target-slot"></select>
+    <p class="muted">${t('orgMoveHint')}</p>
+    <div class="row"><button class="btn" onclick="moveMember(this,${id},${from})">${t('orgMove')}</button>
+      <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
+  suggestRoles($('#org-destination').value);
+}
+function suggestRoles(to){
+  const dest=teamsCache.find(tm=>tm.id===Number(to));
+  $('#org-target-slot').innerHTML=`<option value="">${t('memberOnly')}</option>`+
+    (dest?.slots||[]).filter(s=>!['팀원','Members'].includes(s.title)).map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('');
+}
+async function moveMember(button,id,from){
+  button.disabled=true;
+  try {
+    await api('/api/teams/move-member',{method:'POST',body:{agentId:id,fromTeamId:from,
+      toTeamId:Number($('#org-destination').value),slotId:Number($('#org-target-slot').value)}});
+    closeModal();toast(t('teamSaved'));await render();
+  }catch(e){toast(errText(e));button.disabled=false;}
+}
+async function vTeams(canvas,{get}) {
   const slotRow = (team, slot) => {
     const owners = slot.agents?.length ? slot.agents : (slot.agent ? [slot.agent] : []);
     return `<div class="team-slot">
@@ -4860,41 +5058,76 @@ async function vTeams(canvas) {
           <button class="btn light small" onclick="slotModal(${team.id},${slot.id})">${t('edit')}</button></span>` : ''}
     </div>`;
   };
-  const chiefCard = `<div class="card team-card chief-card">
-      <div class="row team-head"><div class="grow"><b class="team-name">${t('teamChief')}</b>
-        </div>
-        ${isAdmin() ? `<span class="team-actions"><button class="btn light small" onclick="chiefModal()">${t('chiefSetBtn')}</button></span>` : ''}
-      </div>
-      ${chiefCache ? `<button class="team-leader" onclick="go('agents',${chiefCache.id})">
-          <span class="ctx-avatar">${avatarSvg(chiefCache)}<i class="presence ${agentPresence({ status: chiefCache.status, broken: false }).cls}"></i></span>
-          <span class="team-slot-agent-main"><b>${esc(chiefCache.name)}</b><small>@${esc(chiefCache.handle)}</small></span>
-          <span class="team-slot-when">${ago(chiefCache.lastCheckedAt)}</span></button>`
-        : `<div class="team-leader team-leader-empty"><span class="muted">${t('chiefNone')}</span></div>`}
+  const canRead=isAdmin() || myAgent()?.status==='active';
+  const active=canRead?(await get('/api/threads?status=active')).threads:[];
+  const selected=teamsCache.find(tm=>tm.id===Number(teamAliases[viewArg]||viewArg));
+  const visible=selected?[selected]:teamsCache;
+  const adminName=isAdmin()?me.name:me.adminName;
+  const person=(a,role,mode='member')=>`<button class="org-person ${mode}" type="button"
+    ${a?`onclick="go('agents',${a.id})" title="@${esc(a.handle)}"`:'disabled'}>
+    ${a?avatarSvg(a):''}<span><b>${esc(a?.name||t('teamLeaderNone'))}</b>
+    <small>${esc(role)}</small></span></button>`;
+  const member=(agent,roles,team)=>{
+    const move=isAdmin() && teamsCache.length>1 && !teamsCache.some(x=>x.leader?.id===agent.id);
+    return `<div class="org-member" data-live-key="member-${agent.id}" ${move?`draggable="true" ondragstart="startMemberDrag(event,${agent.id},${team.id})" ondragend="endMemberDrag()"`:''}>
+      ${person(agent,roles.join(' · '))}${memberScore(agent.id)}
+      ${move?`<button class="member-move" title="${t('orgMove')}" aria-label="${esc(agent.name)} · ${t('orgMove')}" onclick="moveMemberDialog(${agent.id},${team.id})">⠿</button>`:''}
     </div>`;
-  canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('menuTeams')}</h1></div>
-    ${isAdmin() ? `<button class="btn" onclick="teamModal()">${t('addTeamBtn')}</button>` : ''}</div>
-    ${viewArg && teamsCache.some(team=>team.id===+viewArg)?'':chiefCard}
-    ${teamsCache.length ? `<div class="teams-list">${teamsCache.map(team => `
-    <div class="card team-card" data-magic="team:${team.id}">
-      <div class="row team-head"><div class="grow"><b class="team-name">${esc(team.name)}</b>
-        <span class="pill">${t('teamMembers', { n: team.memberCount })}</span>
-        ${team.approval ? `<div class="muted">${t('teamApproval', { what: esc(team.approval) })}</div>` : ''}</div>
-        ${isAdmin() ? `<div class="team-actions">
+  };
+  const branch=team=>{
+    const members=new Map();
+    for(const slot of team.slots)for(const a of slot.agents||[]){
+      if(a.id===team.leader?.id || a.id===chiefCache?.id)continue;
+      if(!members.has(a.id))members.set(a.id,{a,roles:[]});
+      members.get(a.id).roles.push(slot.title);
+    }
+    const work=active.filter(x=>x.team_id===team.id);
+    const alerts=work.filter(x=>x.decision_held || x.reviewReturned || x.reporting?.state==='missing' || !x.assignee_agent_id);
+    return `<article class="card team-card org-team ${projectTone(team.id)}" data-magic="team:${team.id}"
+      ondragover="memberDragOver(event,${team.id})" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('drop-target')" ondrop="dropMember(event,${team.id})">
+      <div class="team-head row"><i></i><b class="team-name grow">${esc(team.name)}</b>
+        <small>${t('teamMembers',{n:team.memberCount})}</small>
+        ${isAdmin()?`<details class="inline-tools team-actions" data-popup><summary title="${t('uiMoreTeam')}" aria-label="${t('uiMoreTeam')}">${iconSvg('more')}</summary>
+          <div><button class="btn light small" onclick="teamModal(${team.id})">${t('editTeam')}</button>
           <button class="btn light small" onclick="slotModal(${team.id})">${t('addSlotBtn')}</button>
-          <details class="inline-tools" data-popup><summary title="${t('uiMoreTeam')}" aria-label="${t('uiMoreTeam')}">${iconSvg('more')}</summary>
-          <div><button class="btn light small" onclick="teamModal(${team.id})">${t('edit')}</button>
-          <button class="btn light small btn-danger" onclick="deleteTeam(${team.id})">${t('deleteTeamBtn')}</button></div></details></div>` : ''}
+          <button class="btn light small btn-danger" onclick="deleteTeam(${team.id})">${t('deleteTeamBtn')}</button></div></details>`:''}
       </div>
-      ${team.leader ? `<button class="team-leader" onclick="go('agents',${team.leader.id})">
-          <span class="pill team-leader-pill">${t('teamLeader')}</span>
-          <span class="ctx-avatar">${avatarSvg(team.leader)}<i class="presence ${agentPresence({ status: team.leader.status, broken: false }).cls}"></i></span>
-          <span class="team-slot-agent-main"><b>${esc(team.leader.name)}</b><small>@${esc(team.leader.handle)}</small></span>
-          <span class="team-slot-when">${ago(team.leader.lastCheckedAt)}</span></button>`
-        : `<div class="team-leader team-leader-empty"><span class="pill team-leader-pill">${t('teamLeader')}</span><span class="muted">${t('teamLeaderNone')}</span></div>`}
-      <div class="slot-head">${t('uiTeamJobs')} <small>${team.slots.length}</small></div>
-      <div class="team-slots">${team.slots.length ? team.slots.map(slot => slotRow(team, slot)).join('')
-        : `<p class="muted" style="margin:8px 0 0">${t('teamNoSlots')}</p>`}</div>
-    </div>`).join('')}</div>` : `<div class="card muted">${t('teamEmpty')}</div>`}`;
+      <div class="org-member">${person(team.leader,t('teamLeader'),'org-lead')}${team.leader?memberScore(team.leader.id):''}</div>
+      ${canRead?`<div class="org-numbers">
+        <button type="button" onclick="showTeamWork(${team.id})">${t('orgActive')} <b>${work.length}</b></button>
+        <button type="button" class="${alerts.length?'flag':''}" onclick="toggleOrgIssues(this)" aria-expanded="false" aria-controls="issues-${team.id}" ${alerts.length?'':'disabled'}>${t('orgFocus')} <b>${alerts.length}</b></button>
+      </div>
+      <div class="org-issues" id="issues-${team.id}" hidden>${alerts.map(x=>
+        `<button onclick="go('thread',${x.id})"><small>${t(x.decision_held?'decisionHeldPill':x.reviewReturned?'orgReturned':!x.assignee_agent_id?'teamUnassigned':'orgMissing')}</small>${esc(x.title)}</button>`
+        ).join('')}</div>`:''}
+      <div class="org-members">${[...members.values()].map(({a,roles})=>member(a,roles,team)).join('')}</div>
+      <details class="org-roles" data-native><summary>${t('uiTeamJobs')} · ${team.slots.length}</summary>
+        ${team.approval?`<p class="muted">${esc(team.approval)}</p>`:''}
+        <div class="team-slots">${team.slots.map(slot=>slotRow(team,slot)).join('') || `<p class="muted">${t('teamNoSlots')}</p>`}</div>
+      </details>
+    </article>`;
+  };
+  canvas.innerHTML=`<div class="org-caption row wrap"><h1 class="grow">${t('orgTitle')}</h1>
+    ${isAdmin()?`<button class="btn light small" onclick="teamModal()">${t('addTeamBtn')}</button>`:''}</div>
+    ${isAdmin()?`<p class="muted org-hint">${t('orgMoveGuide')}</p>`:''}
+    <section class="org-chart ${selected?'isolated':''}">
+      <div class="org-top">
+        <div class="org-node org-admin">${avatarSvg(adminKey(isAdmin()?me.avatar:me.adminAvatar))}
+          <span><small>${t('orgFinal')}</small><b>${esc(adminName||t('admin'))}</b></span></div>
+        <div class="org-node org-chief">${person(chiefCache,t('teamChief'),'org-lead')}${chiefCache?memberScore(chiefCache.id):''}
+          ${isAdmin()?`<button class="org-edit" title="${t('chiefModalTitle')}" aria-label="${t('chiefModalTitle')}" onclick="chiefModal()">${iconSvg('more')}</button>`:''}</div>
+      </div>
+      <div class="org-branches ${visible.length===3?'trio':''}">${visible.map(branch).join('')||`<p class="muted">${t('teamEmpty')}</p>`}</div>
+      ${chiefRouting?`<div class="org-flow">${t('orgFlow')}</div>`:''}
+    </section>`;
+}
+function toggleOrgIssues(button){
+  const box=document.getElementById(button.getAttribute('aria-controls'));
+  box.hidden=!box.hidden;
+  button.setAttribute('aria-expanded',String(!box.hidden));
+}
+function showTeamWork(id){
+  threadTeam=String(id);threadProject='';threadStatus='active';go('threads');
 }
 function chiefModal() {
   const active = agentsCache.filter(a => a.status === 'active' || a.id === chiefCache?.id);
@@ -4982,8 +5215,16 @@ function deleteSlot(teamId, slotId) {
     catch (e) { toast(errText(e)); }
   });
 }
+let noticeGroup='general',noticeOffset=0;
+function changeNotices(category,offset=0){
+  noticeGroup=category;noticeOffset=offset;viewArg=null;
+  return render().then(()=>{if(view==='notices')$('#main').scrollTop=0;});
+}
 async function vNotices(canvas, {get}) {
-  const { notices } = await get('/api/notices');
+  const group=noticeGroup;
+  const params=new URLSearchParams({category:group,offset:noticeOffset});
+  if(viewArg)params.set('noticeId',Number(viewArg));
+  const {notices,page}=await get('/api/notices?'+params);
   canvas.innerHTML = `<h1>${t('menuNotices')}</h1>
     ${isAdmin() ? `<div class="card"><b>${t('newNotice')}</b>
       <label>${t('titleLabel')}</label><input id="nt-title">
@@ -4991,6 +5232,11 @@ async function vNotices(canvas, {get}) {
       <label>${t('targetLabel')}</label><select id="nt-target"><option value="">${t('allAgents')}</option>
         ${agentsCache.map(a => `<option value="${a.id}">${esc(a.name)} (@${esc(a.handle)})</option>`).join('')}</select>
       <button class="btn" style="margin-top:12px" onclick="postNotice()">${t('postNotice')}</button></div>` : ''}
+    <div class="statusfilter notice-categories">${[['general','noticeGeneral'],['work','noticeWork'],['system','noticeSystem']].map(([key,title])=>`<button aria-pressed="${key===group}" class="${key===group?'on':''}" onclick="changeNotices('${key}')">${t(title)}</button>`).join('')}
+      <span class="grow"></span>
+      ${noticeOffset?`<button onclick="changeNotices('${group}',${Math.max(0,noticeOffset-20)})">‹ ${t('noticeNewer')}</button>`:''}
+      ${page?.more?`<button onclick="changeNotices('${group}',${noticeOffset+20})">${t('noticeOlder')} ›</button>`:''}
+    </div>
     ${notices.length ? notices.map(n => { const ack = noticeAckInfo(n); return `<div class="card ${n.kind === 'directory' ? 'white' : ''}" data-magic="notice:${n.id}">
       <div class="row wrap"><b class="grow">${esc(n.title)}</b>
         ${n.kind === 'canary' ? `<span class="pill amber">${t('testNoticePill')}</span>` : ''}
@@ -5010,7 +5256,7 @@ async function vNotices(canvas, {get}) {
 async function postNotice() {
   try { await api('/api/notices', { method: 'POST', body: { title: $('#nt-title').value,
     body: $('#nt-body').value, targetAgentId: $('#nt-target').value ? Number($('#nt-target').value) : null } });
-    toast(t('noticePostedToast')); render({reset:'.inline-editor'}); } catch (e) { toast(errText(e)); }
+    noticeGroup='general';noticeOffset=0;viewArg=null;toast(t('noticePostedToast')); render({reset:'.inline-editor'}); } catch (e) { toast(errText(e)); }
 }
 async function ackNotice(id) {
   try { const r = await api(`/api/notices/${id}/ack`, { method: 'POST' });
@@ -5098,70 +5344,91 @@ document.addEventListener('keydown',ev=>{
   if(menu){menu.open=false;menu.firstElementChild?.focus();}
   else if($('.browse-index'))toggleIndex();
 });
-// ---------- kanban board ----------
+// ---------- Today's reports (the old board URL remains valid) ----------
 let boardTeam = '', boardProject = '';
-const LANE_KEYS = ['waiting', 'in_progress', 'decision', 'done'];
-const laneLabel = (k) => ({ waiting: t('laneWaiting'), in_progress: t('laneInProgress'),
-  decision: t('laneDecision'), done: t('laneDone') }[k] || k);
-function boardCardHtml(x) {
-  const lane = x.effectiveLane || 'in_progress';
-  const wait = lane === 'decision' ? decisionWaitPill(x) : '';
-  const movable = lane !== 'decision';
-  return `<article data-live-key="card-${x.id}" class="board-card${lane === 'decision' ? ' decision' : ''}" ${movable ? `draggable="true" ondragstart="boardDragStart(event,${x.id})"` : ''}>
-    <button class="board-card-main" onclick="go('thread',${x.id})">
-      <b>${esc(x.title)}</b>
-      <span class="board-card-meta">${esc(x.project_name || '')}${x.project_name ? ' · ' : ''}${fmtDate(x.updated_at)}</span>
-      ${x.last_summary ? `<span class="board-card-summary">${richText(x.last_summary)}</span>` : ''}
-      ${lane === 'decision' ? decisionScopeHtml(x) : ''}
-    </button>
-    <div class="board-card-foot">${teamBadge(x)}${wait}${assigneeStack(x)}</div>
-    ${movable ? `<label class="board-move"><span>${t('boardMoveTo')}</span>
-      <select onchange="moveThreadLane(${x.id},this.value)">
-        ${['waiting', 'in_progress', 'done'].map(k =>
-          `<option value="${k}" ${k === lane ? 'selected' : ''}>${laneLabel(k)}</option>`).join('')}
-      </select></label>` : `<p class="board-auto muted">${t('boardDecisionAuto')}</p>`}
-  </article>`;
+const reportStates = { missing:'reportMissing', review:'reportReview', reported:'reportSubmitted' };
+const reportStatus = x => x.status === 'active' && x.reporting?.daily
+  ? t(reportStates[x.reporting.state]) : threadStatusLabel(x.status);
+const reportClock = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',
+  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+const reportStamp = e => reportClock.format(parseDbTime(e.created_at));
+function stagePill(x){
+  const key=x.decisionReviewStage==='lead'?'leadQueue':x.decisionReviewStage==='chief'?'chiefQueue':x.reviewReturned?'orgReturned':'';
+  return key?`<span class="pill amber">${t(key)}</span>`:'';
+}
+function dailyRow(x) {
+  const { report, daily, day } = x.reporting;
+  const who = report?.author || agentById(x.assignee_agent_id)?.name || '';
+  const meta = [x.project_name, who, report && reportStamp(report).slice(-5), !daily && t('reportOnce')];
+  const arg = report ? x.id+'/'+report.id : x.id+'/day/'+day;
+  return `<div class="daily-row" role="link" tabindex="0" onkeydown="if(event.target===this && event.key==='Enter')this.click()" data-live-key="report-${x.id}" onclick="go('thread','${arg}')">
+    <span class="grow"><b>${esc(x.title)}</b><small>${esc(meta.filter(Boolean).join(' · '))}</small>
+    ${report?.summary ? `<span>${esc(report.summary)}</span>` : ''}</span>
+    ${x.decision_pending ? `<span class="pill amber">${t(x.decision_held?'decisionHeldPill':'decisionPendingPill')}</span>` : ''}
+    ${stagePill(x)}${assigneeStack(x)}</div>`;
 }
 async function vBoard(canvas, {get}) {
   const q = new URLSearchParams();
   if (boardTeam) q.set('team_id', boardTeam);
   if (boardProject) q.set('project_id', boardProject);
-  const data = await get('/api/board' + (q.toString() ? '?' + q : ''));
-  const lanes = Object.fromEntries((data.lanes || []).map(l => [l.key, [...(l.threads || [])].sort(byCreated)]));
-  canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('boardTitle')}</h1>
-    </div>
-    ${canWrite() ? `<button class="btn" onclick="threadModal()">${t('addThreadBtn')}</button>` : ''}</div>
-    <div class="chips">${[['', t('boardAllProjects')], ...activeProjects().map(p => [String(p.id), p.name])].map(([v, l]) =>
-      `<button class="chip proj-chip ${boardProject === v ? 'on' : ''}" onclick="boardProject='${v}';render()">${esc(l)}</button>`).join('')}</div>
-    ${teamFilterHtml(boardTeam, 'boardTeam')}
-    ${data.archivedCount ? `<p class="muted" style="margin:2px 0 10px">${t('archivedHiddenNote', { n: data.archivedCount })}
-      <button class="dash-open-thread" onclick="threadStatus='archived';threadProject='${boardProject}';threadTeam='${boardTeam}';go('threads')">${t('viewArchived')} →</button></p>` : ''}
-    <div class="board">${LANE_KEYS.map(k => `
-      <section class="board-lane${k === 'decision' ? ' decision' : ''}" data-lane="${k}"
-        ${k !== 'decision' ? `ondragover="boardDragOver(event)" ondragleave="boardDragLeave(event)" ondrop="boardDrop(event,'${k}')"` : ''}>
-        <header class="board-lane-head"><b>${laneLabel(k)}</b><span class="ctx-count">${(lanes[k] || []).length}</span></header>
-        <div class="board-lane-body">${(lanes[k] || []).map(boardCardHtml).join('') || `<p class="muted board-empty">${t('laneEmpty')}</p>`}</div>
-      </section>`).join('')}</div>`;
+  const {threads,reportDay} = await get('/api/board' + (q.toString() ? '?' + q : ''));
+  const rows = threads.filter(x=>x.reporting.state).sort((a,b)=>
+    b.decision_held-a.decision_held || (b.reporting.report?.id||0)-(a.reporting.report?.id||0) || byCreated(a,b));
+  canvas.innerHTML = `${teamFilterHtml(boardTeam,'boardTeam')}
+    <div class="daily-board">
+      <div class="row wrap"><h1>${t('railBoard')}</h1><span class="muted">${reportDay} · UTC+8</span></div>
+      <div class="report-counts">${Object.entries(reportStates).map(([state,label])=>`<button type="button" onclick="const panel=document.getElementById('report-${state}');panel.open=true;panel.scrollIntoView({block:'nearest'})">${t(label)} <b>${rows.filter(x=>x.reporting.state===state).length}</b></button>`).join('')}</div>
+      <p class="muted">${t('reportRule')}</p>
+      ${Object.entries(reportStates).map(([state,label])=>{
+        const group=rows.filter(x=>x.reporting.state===state);
+        return `<details id="report-${state}" class="daily-group ${state}" data-live-key="daily-${state}" ${state!=='reported'?'open':''}>
+          <summary>${t(label)} <strong>${group.length}</strong></summary>
+          ${group.map(dailyRow).join('')}</details>`;
+      }).join('')}
+      ${!rows.length?`<p>${t('reportEmpty')}</p>`:''}
+      ${isAdmin()?`<div class="daily-hint"><span>${t('reportHint')}</span>
+        <button class="btn light small" onclick="sectionGo('threads')">${t('threadPaneList')} →</button></div>`:''}
+    </div>`;
 }
-let boardDragId = null;
-function boardDragStart(ev, id) {
-  boardDragId = id;
-  ev.dataTransfer.effectAllowed = 'move';
-  try { ev.dataTransfer.setData('text/plain', String(id)); } catch {}
+function dailyControl(x) {
+  if (x.status !== 'active') return '';
+  const auto = x.reporting.automatic ? `<span class="pill">${t('reportAuto')}</span>` : '';
+  if (!isAdmin()) return auto || (x.daily_report ? `<span class="pill">${t('reportManual')}</span>` : '');
+  if (auto && !x.daily_report) return auto;
+  return `${auto}<button class="daily-toggle" title="${esc(t('reportRegisterHint'))}"
+    onclick="setDailyReport(${x.id},${!x.daily_report},this)">${t(x.daily_report?'reportRemove':'reportSetup')}</button>`;
 }
-function boardDragOver(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drag-over'); }
-function boardDragLeave(ev) { ev.currentTarget.classList.remove('drag-over'); }
-async function boardDrop(ev, lane) {
-  ev.preventDefault(); ev.currentTarget.classList.remove('drag-over');
-  const id = boardDragId || Number(ev.dataTransfer.getData('text/plain'));
-  boardDragId = null;
-  if (id) await moveThreadLane(id, lane);
-}
-async function moveThreadLane(id, lane) {
+async function setDailyReport(id, dailyReport, button) {
+  button.disabled = true;
   try {
-    await api('/api/threads/' + id, { method: 'PUT', body: { lane } });
-    toast(t('boardMovedToast')); render();
-  } catch (e) { toast(errText(e)); render(); }
+    await api('/api/threads/'+id, {method:'PUT',body:{dailyReport}});
+    await render();
+  } catch(e) { toast(errText(e)); }
+  finally { button.disabled=false; }
+}
+// Keep all original entries for quotes, editing, wiki sync and approvals.
+// Only the reader is sliced, by written date rather than completion date.
+function datedRecords(x, entries, focusId, requested) {
+  const today = x.reporting.day;
+  const dates = new Map([[today, []]]);
+  for(const e of [...entries].sort(byCreated)){
+    const day=reportStamp(e).slice(0,10);
+    if(!dates.has(day))dates.set(day,[]);
+    dates.get(day).push(e);
+  }
+  const target = entries.find(e=>e.id===focusId);
+  const day = target ? reportStamp(target).slice(0,10)
+    : dates.has(requested) ? requested
+    : (x.status !== 'active' || !x.reporting.daily) && entries.length ? reportStamp(entries.at(-1)).slice(0,10) : today;
+  const options=[...dates.keys()].sort().reverse().map(d=>
+    `<option value="${d}" ${day===d?'selected':''}>${d===today?t('reportToday')+' · ':''}${d} (${dates.get(d).length})</option>`);
+  const nav = `<div class="report-calendar">
+    <select class="report-day" aria-label="${t('reportDate')}" data-live-key="date-${day}"
+      onchange="go('thread','${x.id}/day/'+this.value)">${options.join('')}</select>
+    <small>UTC+8</small>
+    ${day!==today?`<button onclick="go('thread','${x.id}/day/${today}')">${t('reportToday')} ↗</button>`:''}
+    </div>`;
+  return { visible:dates.get(day), day, nav };
 }
 
 // ---------- projects & threads ----------
@@ -5190,7 +5457,7 @@ async function vThreads(canvas, {get}) {
       <div class="muted" title="${esc(fmtDate(x.updated_at))}">${x.last_summary && x.last_summary!==x.title ? richText(x.last_summary)+' · ' : ''}${ago(x.updated_at)}</div></div>
       ${assigneeStack(x)}
       ${x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : ''}
-      <span class="pill">${threadStatusLabel(x.status)}</span></div>`).join('');
+      <span class="pill">${reportStatus(x)}</span></div>`).join('');
   const decisionRows = () => threads.length ? decisionQueueOrder(threads).map((x, i) => {
     const owners = threadAssignees(x);
     const w = decisionWait(x);
@@ -5201,6 +5468,7 @@ async function vThreads(canvas, {get}) {
       ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : `<span class="pill red">${t('decisionPendingPill')}</span>`}
       <div class="muted">${esc(x.project_name || '')}${x.project_name ? ' · ' : ''}${fmtDate(x.updated_at)}${owners.length ? ' · ' + esc(owners.map(a => a.name).join(', ')) : ''}</div>
       ${decisionAskHtml(x)}
+      ${reviewSummary({review:x.decisionReview})}
       ${decisionPreviewHtml(x)}
       ${isAdmin() ? `<div class="row wrap decision-actions">${decisionButtonsHtml(x.id)}</div>` : ''}
       </div>${assigneeStack(x)}</div>`; }).join('')
@@ -5326,12 +5594,28 @@ async function moveProject(id, dir) {
   await api('/api/projects/' + sorted[j].id, { method: 'PUT', body: { sortOrder: sorted[i].sort_order } });
   render();
 }
+function ownerFields(prefix,x={}){
+  const selected=x.assignee_agent_id || x.assigneeAgentIds?.[0] || '';
+  const reviewer=x.reviewerAgentId || '';
+  const choices=who=>agentsCache.filter(a=>a.status==='active').map(a=>
+    `<option value="${a.id}" ${who===a.id?'selected':''}>${esc(a.name)} · @${esc(a.handle)}</option>`).join('');
+  return `<div class="field-pair owner-fields">
+    <div><label for="${prefix}-owner">${t('orgOwner')}</label><select id="${prefix}-owner"><option value="">${t('orgDefaultOwner')}</option>${choices(selected)}</select></div>
+    <div><label for="${prefix}-peer">${t('orgPeer')}</label><select id="${prefix}-peer"><option value="">${t('orgOptional')}</option>${choices(reviewer)}</select></div>
+    </div><p class="muted org-hint">${t('orgMention')}</p>`;
+}
+function assignmentFields(prefix){
+  if(!oneOwner)return {assigneeAgentIds:[...document.querySelectorAll('.'+prefix+'-ass:checked')].map(i=>Number(i.value))};
+  const owner=Number($('#'+prefix+'-owner').value)||null;
+  const reviewer=Number($('#'+prefix+'-peer').value)||null;
+  return {assigneeAgentId:owner,reviewerAgentId:reviewer};
+}
 function threadModal() {
   modal(`<h2 style="margin-top:0">${t('newThread')}</h2>
     <label>${t('titleLabel')}</label><input id="th-title">
     <label>${t('projectLabel')}</label><select id="th-project">${activeProjects().map(p => `<option value="${p.id}" ${p.id===Number(view==='board'?boardProject:threadProject)?'selected':''}>${p.parent_id ? '　└ ' : ''}${esc(p.name)}</option>`).join('')}</select>
     <label>${t('teamLabel')}</label>${teamSelectHtml('th-team')}
-    <label>${t('assigneesLabel')}</label>${assigneeChecks('th-ass')}
+    ${oneOwner?ownerFields('th'):`<label>${t('assigneesLabel')}</label>${assigneeChecks('th-ass')}`}
     <label>${isAdmin() ? t('instructionBodyLabel') : t('firstReportLabel')}</label><textarea id="th-body"></textarea>
     <div class="row" style="margin-top:14px"><button class="btn" onclick="createThread()">${t('create')}</button>
     <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
@@ -5339,7 +5623,7 @@ function threadModal() {
 async function createThread() {
   try { const r = await api('/api/threads', { method: 'POST', body: { projectId: Number($('#th-project').value),
       title: $('#th-title').value, body: $('#th-body').value, teamId: teamSelectValue('th-team'),
-      assigneeAgentIds: [...document.querySelectorAll('.th-ass:checked')].map(i => Number(i.value)) } });
+      ...assignmentFields('th') } });
     closeModal(); go('thread', r.id); } catch (e) { toast(errText(e)); }
 }
 let currentThread = null;
@@ -5549,7 +5833,7 @@ function editThread(id) {
     <label>${t('threadStatusField')}</label><select id="et-status">
       ${['active', 'done', 'archived'].map(st => `<option value="${st}" ${st === x.status ? 'selected' : ''}>${threadStatusLabel(st)}</option>`).join('')}</select>
     <label>${t('teamLabel')}</label>${teamSelectHtml('et-team', x.teamId ?? x.team_id ?? null)}
-    <label>${t('assigneesLabel')}</label>${assigneeChecks('et-ass', x.assigneeAgentIds || threadAssignees(x).map(a => a.id))}
+    ${oneOwner?ownerFields('et',x):`<label>${t('assigneesLabel')}</label>${assigneeChecks('et-ass', x.assigneeAgentIds || threadAssignees(x).map(a => a.id))}`}
     <div class="row wrap" style="margin-top:14px">
       <button class="btn" onclick="saveThreadEdit(${x.id})">${t('save')}</button>
       <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
@@ -5559,7 +5843,7 @@ async function saveThreadEdit(id) {
   try {
     await api('/api/threads/' + id, { method: 'PUT', body: { title,
       projectId: Number($('#et-project').value), status: $('#et-status').value, teamId: teamSelectValue('et-team'),
-      assigneeAgentIds: [...document.querySelectorAll('.et-ass:checked')].map(i => Number(i.value)) } });
+      ...assignmentFields('et') } });
     closeModal(); toast(t('threadSavedToast')); render();
   } catch (e) { toast(errText(e)); }
 }
@@ -5703,7 +5987,7 @@ async function saveStandingOrder(threadId, orderId) {
 let threadPaneFilter = 'all';
 async function vThreadDetail(canvas, {get,live,same}) {
   // Direct record link: #/thread/5/39 opens thread 5 at record 39.
-  const [tidPart, entryPart] = String(viewArg ?? '').split('/');
+  const [tidPart, entryPart, dayPart] = String(viewArg ?? '').split('/');
   const focusEntryId = /^\d+$/.test(entryPart || '') ? Number(entryPart) : null;
   let detail;
   try { detail = await get('/api/threads/' + tidPart); }
@@ -5716,7 +6000,10 @@ async function vThreadDetail(canvas, {get,live,same}) {
     return;
   }
   const { thread: x, entries, backlinks, decisions } = detail;
-  if(!live && entries.length) rememberVisited(x.id,entries.at(-1).id);
+  const requested = entryPart === 'day' ? dayPart : null;
+  const {visible, day, nav} = x.reporting.recurring || requested
+    ? datedRecords(x,entries,focusEntryId,requested) : {visible:entries, nav:''};
+  if(!live && visible.length && visible.includes(entries.at(-1))) rememberVisited(x.id,entries.at(-1).id);
   const standingOrders = detail.standingOrders || [];
   currentStandingOrders = standingOrders;
   currentThread = x; currentEntries = entries;
@@ -5741,10 +6028,10 @@ async function vThreadDetail(canvas, {get,live,same}) {
         <span class="thread-pane-row-main"><b>${esc(th.title)}</b>
           <small>${esc(th.project_name || '')}${th.project_name ? ' · ' : ''}${ago(th.updated_at)}</small></span>
         ${th.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>`
-          : `<span class="pill">${threadStatusLabel(th.status)}</span>`}
+          : `<span class="pill">${reportStatus(th)}</span>`}
       </button>`).join('') : `<p class="muted">${t('threadPaneEmpty')}</p>`}</div>
   </aside>`;
-  const participantIds = [...new Set([...threadAssignees(x).map(a => a.id),
+  const participantIds = [...new Set([...threadAssignees(x).map(a => a.id), ...(x.reviewer?[x.reviewer.id]:[]),
     ...entries.map(e => e.author_agent_id).filter(Boolean)])];
   const participants = participantIds.map(id => agentById(id)).filter(Boolean);
   const team = teamsCache.find(tm => tm.id === (x.teamId ?? x.team_id));
@@ -5784,24 +6071,28 @@ async function vThreadDetail(canvas, {get,live,same}) {
     <div class="reader-body">
     <div id="context-panel" hidden>${contextPaneHtml}</div>
     <h1>${esc(x.title)}</h1>
-    <p class="sub">${threadStatusLabel(x.status)} ${teamBadge(x)}</p>
+    <p class="sub">${reportStatus(x)} ${stagePill(x)} ${teamBadge(x)} ${dailyControl(x)}</p>
+    ${oneOwner?`<div class="org-roles-line">${threadAssignees(x).map(a=>`<button onclick="go('agents',${a.id})">${avatarSvg(a)}${t('orgOwner')} · ${esc(a.name)}</button>`).join('')}
+    ${x.reviewer?`<button onclick="go('agents',${x.reviewer.id})">${avatarSvg(x.reviewer)}${t('orgPeer')} · ${esc(x.reviewer.name)}</button>`:''}</div>`:''}
     ${x.decision_pending ? `<div class="decision-card compact-decision">
       <div class="row wrap"><span class="pill amber">${t(x.decision_held?'decisionHeldPill':'decisionPendingPill')}</span>
         ${decisionWaitPill(x)}
         ${(x.decisionId??x.decision_id)?`<span class="muted">#${x.decisionId??x.decision_id}</span>`:''}</div>
       <h3>${esc(decisionQuestionOf(x,entries))}</h3>
       ${decisionScopeHtml(x)}
+      ${reviewSummary(detail.pendingDecision)}
       <div class="row wrap decision-actions">${isAdmin() ? decisionButtonsHtml(x.id, x.title) : ''}
       ${(isAdmin() || x.decision_requested_by_agent_id === myAgent()?.id) && (x.decisionId ?? x.decision_id)
         ? `<button class="btn light decision-btn" onclick="cancelDecision(${x.id},${x.decisionId ?? x.decision_id})">${t('cancelDecisionBtn')}</button>` : ''}</div></div>` : ''}
+    ${chiefCard(detail)}
     ${standingOrderStopHintHtml(x.id, detail.standingOrderStopHint, standingOrders)}
     <div class="thread-summary">
       <b>${t('reviewHistory')} <span class="muted">${entries.length}</span></b>
       <span class="grow"></span>${assigneeStack(x)}
       ${canWrite() ? `<details class="actions-fold more-menu" data-popup><summary title="${t('workActions')}" aria-label="${t('workActions')}">${iconSvg('more')}</summary><div class="row wrap">
       ${isAdmin() ? `<button class="btn light small" onclick="editThread(${x.id})">${t('editThreadTitle')}</button>`
-        : `<button class="btn light small" onclick="editThreadTeam(${x.id})">${t('teamLabel')}</button>`}
-      ${!x.decision_pending ? `<button class="btn light small" onclick="flagDecisionModal(${x.id})">${t('flagDecisionBtn')}</button>` : ''}
+        : !chiefRouting || chiefCache?.id===myAgent()?.id ? `<button class="btn light small" onclick="editThreadTeam(${x.id})">${t('teamLabel')}</button>`:''}
+      ${!x.decision_pending && !(isAdmin() && decisions.some(d=>d.status==='review')) ? `<button class="btn light small" onclick="flagDecisionModal(${x.id},${!!(canActAsAgent() && detail.chiefReviewEnabled && x.team?.leaderId===myAgent()?.id)})">${t('flagDecisionBtn')}</button>` : ''}
       <button class="btn light small" onclick="setThreadStatus(${x.id},'done')">${t('markDoneBtn')}</button>
       <button class="btn light small" onclick="setThreadStatus(${x.id},'archived')">${t('archiveBtn')}</button>
       <button class="btn light small" onclick="setThreadStatus(${x.id},'active')">${t('markActiveBtn')}</button>
@@ -5809,8 +6100,9 @@ async function vThreadDetail(canvas, {get,live,same}) {
       <button class="btn light small" onclick="wikiSyncModal(${x.id})">${t('wikiSyncBtn')}</button>
       ${canDeleteThread(x) ? `<button class="btn light small btn-danger" onclick="deleteThread(${x.id})">${t('deleteThreadBtn')}</button>` : ''}</div></details>` : ''}
     </div>
+    ${nav}
     <div class="thread-timeline">
-    ${entries.map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
+    ${visible.map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
       const expandable = (e.body && e.body !== headline) || e.url;
       const authorAvatar = e.author_agent_id
         ? (agentById(e.author_agent_id) || {name:e.author})
@@ -5822,7 +6114,7 @@ async function vThreadDetail(canvas, {get,live,same}) {
       <div class="entry-body">
       <div class="kind row">
         <strong>${esc(e.author)}</strong><span class="kind-label">${kindLabel(e.kind)}</span>
-        <time class="muted" title="${esc(fmtDate(e.created_at))}">${ago(e.created_at)}</time>
+        <time class="muted" title="${esc(fmtDate(e.created_at))}">${day?reportStamp(e).slice(-5):ago(e.created_at)}</time>
         ${e.edited_at?`<span class="entry-edit-note" title="${esc(t('editedLabel',{when:fmtDate(e.edited_at)}))}">✎</span>`:''}
         ${e.completed_at?`<span class="done-tick" title="${esc(t('entryCompletedLabel',{name:e.completed_by||'',when:fmtDate(e.completed_at)}))}">✓</span>`:''}
         <span class="grow"></span>
@@ -5841,7 +6133,8 @@ async function vThreadDetail(canvas, {get,live,same}) {
             ${e.url ? `<div><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.url)}</a></div>` : ''}</details>`
         : `<div style="margin-top:4px"><b>${richText(headline)}</b></div>`}
       </div>
-    </div>`; }).join('') || `<p class="muted thread-empty">${t('noEntries')}</p>`}
+    </div>`; }).join('') || `<p class="muted thread-empty">${t(day?'reportNone':'noEntries')}</p>`}
+    ${canWrite() && day && day!==x.reporting.day?`<p class="muted">${t('reportCommentDate')}</p>`:''}
     ${canWrite() ? `<details class="compose-fold"><summary>${iconSvg('compose')} ${t(isAdmin()?'addAdminRecord':'addAgentRecord')}</summary><div class="thread-compose-row">
       <span class="entry-avatar compose-avatar">${avatarSvg(isAdmin() ? adminKey(me.avatar) : me.agent)}</span>
       ${isAdmin()
@@ -5865,7 +6158,10 @@ async function vThreadDetail(canvas, {get,live,same}) {
     </div></details>` : ''}
     </div>
     </div></div></div>`;
-  if (focusEntryId && !same) requestAnimationFrame(() => {if(canvas.isConnected)scrollToEntry(focusEntryId);});
+  if (focusEntryId && mountedPage!==pageKey()) {
+    const route=pageKey();
+    requestAnimationFrame(()=>{ if(route===pageKey())scrollToEntry(focusEntryId); });
+  }
 }
 async function toggleEntryComplete(threadId, entryId, completed) {
   try { await api(`/api/threads/${threadId}/entries/${entryId}/complete`,
@@ -5911,6 +6207,8 @@ async function submitEntryComplete(threadId, entryId) {
 function scrollToEntry(entryId) {
   if (view==='dashboard') return readReviewRecord(entryId);
   const el = document.querySelector(`[data-entry-id="${entryId}"]`);
+  if (!el && view==='thread' && currentEntries.some(e=>e.id===entryId))
+    return go('thread',currentThread.id+'/'+entryId);
   if (!el) return;
   const fold = el.querySelector('details.entry-fold'); if (fold) setDetailsOpen(fold, true, false);
   el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -5945,7 +6243,8 @@ function decisionAskHtml(x, entries) {
 function decisionHistoryHtml(decisions, bare = false) {
   const rows = (decisions || []).slice(0, 5);
   if (!rows.length) return '';
-  const label = (d) => d.status === 'cancelled' ? t('decisionStatusCancelled')
+  const label = (d) => d.status === 'review' ? t(d.review?.stage==='lead'?'leadQueue':'chiefQueue') : d.status === 'returned' ? t('chiefReturned')
+    : d.status === 'cancelled' ? t('decisionStatusCancelled')
     : d.status === 'pending' ? (d.held ? t('decisionOutcomeHold') : t('decisionStatusPending'))
     : t({ approve: 'decisionOutcomeApprove', hold: 'decisionOutcomeHold',
         reject: 'decisionOutcomeReject', comment: 'decisionOutcomeComment' }[d.outcome]
@@ -5957,6 +6256,7 @@ function decisionHistoryHtml(decisions, bare = false) {
       ${d.question ? `<span class="decision-history-q">${esc(d.question)}</span>` : ''}
       <span class="muted">${fmtDate(d.decidedAt || d.cancelledAt || d.requestedAt)}</span>
       ${d.decisionEntryId ? `<button class="btn light small" onclick="scrollToEntry(${d.decisionEntryId})">${t('decisionOutcomeDecision')}</button>` : ''}
+      ${reviewSummary(d)}
       ${d.scope ? `<div class="decision-scope">${esc(t('decisionScopeLine', { scope: d.scope }))}</div>` : ''}
     </div>`).join('')}</div>`;
 }
@@ -6098,12 +6398,63 @@ async function saveDecisionComment(id) {
   closeModal();
   await decideThread(id, 'comment', comment);
 }
-function flagDecisionModal(id) {
+function reviewSummary(d) {
+  const r=d?.review;
+  if (!r) return '';
+  const line=(label,value)=>value ? `<div><b>${t(label)}</b> · ${esc(value)}</div>` : '';
+  const text=r.route==='chief' ? line('chiefReviewed',r.reviewer)+line('chiefRecommendation',r.recommendation)+line('chiefEvidence',r.evidence)
+    : r.route==='urgent' ? line('chiefUrgent',(agentById(r.leaderId)?.name || '#'+r.leaderId)+': '+r.urgentReason)
+    : r.route==='timeout' ? t('chiefTimeout')
+    : r.route==='returned' ? line('chiefReturned',r.reviewer+': '+r.reason)
+    : d.status==='review' ? (r.stage==='lead'?t('leadWaiting'):t('chiefDue',{at:fmtDate(r.dueAt)})) : '';
+  const lead=r.leadReview;
+  const earlier=(r.history||[]).filter(e=>e.action==='lead_forward' && e.at!==lead?.at);
+  const leadHtml=e=>line('leadReviewed',e.reviewer+' · '+fmtDate(e.at))+line('flagDecisionQuestionLabel',e.question)+line('flagDecisionScopeLabel',e.scope)+line('chiefRecommendation',e.recommendation)+line('chiefEvidence',e.evidence);
+  return `<div class="chief-summary">${text}
+    ${lead?leadHtml(lead):''}
+    ${earlier.length?`<details data-native><summary>${t('decisionHistoryTitle')}</summary>${earlier.map(leadHtml).join('<hr>')}</details>`:''}
+    <details data-native ${!r.route || r.route==='timeout'?'open':''}><summary>${t('chiefRequests')} (${r.requests.length})</summary>
+    ${r.requests.map(q=>`<div><b>${esc(agentById(q.agentId)?.name || '#'+q.agentId)}</b> · ${esc(q.question || '–')}${q.scope ? ' / '+esc(q.scope) : ''}</div>`).join('')}</details></div>`;
+}
+function chiefCard(detail) {
+  const d=detail.decisions?.find(d=>d.status==='review');
+  if (!d) return '';
+  const lead=d.review.stage==='lead';
+  const canReview=canActAsAgent() && (lead?detail.leadId:detail.chiefId)===myAgent()?.id;
+  const canCancel=isAdmin() || (canActAsAgent() && myAgent()?.id===d.requestedByAgentId);
+  return `<div class="decision-card"><span class="pill amber">${t(lead?'leadQueue':'chiefQueue')} #${d.id}</span>
+    ${reviewSummary(d)}
+    <div class="row wrap">
+    ${canReview ? `<button class="btn" data-question="${esc(d.question)}" data-scope="${esc(d.scope)}" onclick="decisionReviewModal(this,${d.threadId},${d.id},${d.review.version},'forward',${lead})">${t(lead?'leadForward':'chiefForward')}</button>
+      <button class="btn light" onclick="decisionReviewModal(this,${d.threadId},${d.id},${d.review.version},'return')">${t('chiefReturned')}</button>` : ''}
+    ${canCancel ? `<button class="btn light" onclick="cancelDecision(${d.threadId},${d.id})">${t('cancelDecisionBtn')}</button>` : ''}</div></div>`;
+}
+function decisionReviewModal(btn,tid,id,version,action,lead=false) {
+  const forward=action==='forward';
+  const fields=forward ? { question:'flagDecisionQuestionLabel',scope:'flagDecisionScopeLabel',
+    recommendation:'chiefRecommendation',evidence:'chiefEvidence' } : { reason:'chiefReason' };
+  const label=t(forward?(lead?'leadForward':'chiefForward'):'chiefReturned');
+  modal(`<h2>${label} #${id}</h2><form id="chief-form">
+    ${Object.entries(fields).map(([k,key])=>`<label for="chief-${k}">${t(key)}</label>
+      <textarea id="chief-${k}" name="${k}" rows="2" required maxlength="${['question','scope'].includes(k)?300:2000}">${esc(btn.dataset[k])}</textarea>`).join('')}
+    <button class="btn" type="submit">${label}</button>
+    <button class="btn light" type="button" onclick="closeModal()">${t('close')}</button></form>`);
+  $('#chief-form').onsubmit=async e=>{
+    e.preventDefault();
+    try {
+      await api(`/api/threads/${tid}/decisions/${id}/review`,{ method:'POST',
+        body:{ action,version,...Object.fromEntries(new FormData(e.currentTarget)) } });
+      closeModal(); toast(t('recordedToast')); render();
+    } catch (err) { toast(errText(err)); }
+  };
+}
+function flagDecisionModal(id, leader=false) {
   modal(`<h2 style="margin-top:0">${t('flagDecisionTitle')}</h2>
     <label>${t('flagDecisionQuestionLabel')}</label>
     <input id="fd-question" placeholder="${t('flagDecisionQuestionPh')}">
     <label>${t('flagDecisionScopeLabel')}</label>
     <input id="fd-scope" placeholder="${t('flagDecisionScopePh')}">
+    ${leader ? `<label>${t('chiefUrgentReason')}</label><input id="fd-urgent" maxlength="500">` : ''}
     <div class="row wrap" style="margin-top:14px">
       <button class="btn" onclick="submitFlagDecision(${id})">${t('flagDecisionBtn')}</button>
       <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
@@ -6113,9 +6464,10 @@ async function submitFlagDecision(id) {
   const question = $('#fd-question').value.trim();
   if (!question) { $('#fd-question').focus(); return; }
   try {
-    await api(`/api/threads/${id}/flag-decision`, { method: 'POST',
-      body: { question, scope: $('#fd-scope')?.value.trim() || '' } });
-    closeModal(); toast(t('flaggedToast')); render();
+    const urgentReason=$('#fd-urgent')?.value.trim();
+    const result=await api(`/api/threads/${id}/flag-decision`, { method: 'POST',
+      body: { question, scope: $('#fd-scope')?.value.trim() || '', ...(urgentReason?{urgent:true,urgentReason}:{}) } });
+    closeModal(); toast(t(result.decisionPending?'flaggedToast':result.decision?.review?.stage==='lead'?'leadQueue':'chiefQueue')); render();
   } catch (e) { toast(errText(e)); }
 }
 async function setThreadStatus(id, status) { await api('/api/threads/' + id, { method: 'PUT', body: { status } }); render(); }

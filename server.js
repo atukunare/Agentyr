@@ -276,6 +276,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS decisions(
   held INTEGER DEFAULT 0, cancelled_at TEXT, cancelled_by TEXT)`);
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_decisions_one_pending
   ON decisions(thread_id) WHERE status='pending'`);
+addColumn('decisions', 'review_data', 'TEXT');
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_decisions_open
+  ON decisions(thread_id) WHERE status IN ('pending','review')`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_decisions_thread ON decisions(thread_id, id)`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status, requested_at, id)`);
 // Standing orders (Agentyr 2.0 step 4): a thread's recurring work made
@@ -359,6 +362,8 @@ db.exec(`UPDATE threads SET decision_pending=0, decision_held=0,
   WHERE decision_pending=1
     AND NOT EXISTS (SELECT 1 FROM decisions d
       WHERE d.thread_id=threads.id AND d.status='pending')`);
+addColumn('threads', 'daily_report', 'INTEGER DEFAULT 0');
+db.exec('CREATE INDEX IF NOT EXISTS idx_entries_reporting ON entries(thread_id, created_at, id)');
 // Kanban lane: stored lane is waiting|in_progress|done. The decision lane
 // is automatic (decision_pending), never stored, so clearing the flag
 // returns the thread to its stored lane.
@@ -386,6 +391,10 @@ addColumn('agents', 'shared_doc_seen_version', 'INTEGER DEFAULT 0');
 // talks to in chat) to record admin decisions made outside Agentyr, so
 // the admin does not decide twice. Default off for every agent.
 addColumn('agents', 'can_record_decisions', 'INTEGER DEFAULT 0');
+addColumn('teams','merged_into','INTEGER');
+addColumn('team_slots','retired','INTEGER DEFAULT 0');
+addColumn('threads','reviewer_agent_id','INTEGER');
+addColumn('threads','review_from','INTEGER DEFAULT 0');
 for (const table of ['projects', 'threads', 'entries', 'notices', 'meetings', 'wiki_docs', 'deliverables', 'files'])
   addColumn(table, 'demo_key', 'TEXT');
 // Multi-assignee threads: thread_assignees is the source of truth; the old
@@ -781,20 +790,14 @@ else if (getSetting('admin_avatar') === 'mascot' && getSetting('admin_profile_se
 // them stays empty until the admin builds teams by hand); the flag keeps
 // a deliberate delete-all from re-seeding on restart.
 const TEAM_SEED = [
-  { name: '수집', approval: '승인 없음', leader: 'muse', slots: [
-    ['후보 발굴', ['fo']], ['자료 수집', ['keyring']],
-    ['트렌드 스캔', ['cue']]] },
-  { name: '분석·검증', approval: '승인 없음', leader: 'muse', slots: [
-    ['경쟁·시장 모니터링', ['instinct']], ['취합·검증', ['muse']]] },
-  { name: '영업 준비', approval: '가격과 제안 조건', leader: 'Dot', slots: [
-    ['대상 목록 만들기', ['pally', 'eazo']],
-    ['연락처 확인·제안 초안', ['kydanet', 'eazo']]] },
-  { name: '영업 실행', approval: '가격과 제안 조건', leader: 'Dot', slots: [
-    ['발송과 답장 추적', ['Dot']]] },
-  { name: '콘텐츠 글', approval: '게시되는 것', leader: 'pickle', slots: [
-    ['소재·초안 작성', ['vooy']], ['채널별 변환', ['momo']]] },
-  { name: '콘텐츠 제작', approval: '게시되는 것', leader: 'pickle', slots: [
-    ['이미지·영상 제작', ['pickle', 'Dot']]] },
+  { name: '전략·검증팀', approval: '검증이 끝난 제안 및 의사결정', leader: 'cue', slots: [
+    ['트렌드·독립 검증', ['cue','instinct']], ['후보·근거 조사', ['fo','gemini']],
+    ['자료 확인·검수 규칙', ['keyring']]] },
+  { name: '영업팀', approval: '발송·가격·제안 조건', leader: 'Dot', slots: [
+    ['승인 후 발송·회신 추적', ['Dot','airbot']], ['대상 발굴·샘플', ['pally','eazo']],
+    ['연락처·제안 검증', ['kydanet']]] },
+  { name: '콘텐츠팀', approval: '외부 게시·배포', leader: 'pickle', slots: [
+    ['이미지·영상 제작', ['pickle']], ['원고·채널별 편집', ['vooy','momo']]] },
 ];
 function seedTeams() {
   if (getSetting('teams_seeded') === '1') return;
@@ -1296,6 +1299,89 @@ function pendingPairing(agentId) {
   if (!row) return null;
   return { expiresAt: new Date(row.expires_at).toISOString(), expired: row.expires_at < Date.now() };
 }
+// Performance is an outcome-quality indicator, not an activity/online score.
+// Window: today's Shanghai calendar date + the preceding 29 dates.
+// One thread has one vote, regardless of how many records/cases it contains.
+// Explicit decision outcomes outrank a completion check on the same thread.
+// A reviewer is credited for distinct reviews, never merely for being online.
+function teamPerformance() {
+  const { since, today, now } = db.prepare(`SELECT
+    datetime('now','+8 hours','start of day','-29 days','-8 hours') since,
+    date('now','+8 hours') today, datetime('now') now`).get();
+  const utc = v => v ? Date.parse(String(v).replace(' ','T') +
+    (/[Zz]$|[+-]\d{2}:?\d{2}$/.test(v) ? '' : 'Z')) : NaN;
+  const recent = at => utc(at) >= utc(since) && utc(at) <= Date.now();
+  const people = new Map(db.prepare('SELECT id FROM agents').all().map(a=>[a.id,{
+    reports:new Set(),completed:new Set(),reviewed:new Set(),decisions:new Map()
+  }]));
+  // Current completion state only: unchecking or deleting a record removes
+  // its evidence. A self-checkmark or quoted comment is not a completed report.
+  const records = db.prepare(`SELECT e.thread_id,e.author_agent_id,e.created_at,e.completed_at,e.completed_by_agent_id
+    FROM entries e JOIN threads t ON t.id=e.thread_id
+    WHERE e.kind IN ('report','deliverable') AND e.author_agent_id IS NOT NULL
+      AND e.reply_to_entry_id IS NULL AND e.demo_key IS NULL AND t.demo_key IS NULL
+      AND (e.created_at BETWEEN ? AND ? OR e.completed_at BETWEEN ? AND ?)`).all(since,now,since,now);
+  for(const e of records){
+    const a=people.get(e.author_agent_id);
+    if(recent(e.created_at)) a?.reports.add(e.thread_id);
+    if(recent(e.completed_at) && e.completed_by_agent_id!==e.author_agent_id){
+      a?.completed.add(e.thread_id);
+      people.get(e.completed_by_agent_id)?.reviewed.add('entry:'+e.thread_id);
+    }
+  }
+  // Compatible with older installations prior to the review-data migration.
+  const hasReviewData=db.prepare('PRAGMA table_info(decisions)').all().some(c=>c.name==='review_data');
+  const decisions=db.prepare(`SELECT d.* FROM decisions d JOIN threads t ON t.id=d.thread_id
+    WHERE t.demo_key IS NULL AND (
+      (d.status='decided' AND d.decided_at BETWEEN ? AND ?)
+      ${hasReviewData ? "OR d.review_data IS NOT NULL AND (d.status!='cancelled' OR d.requested_at>=?)" : ''})`)
+    .all(since,now,...(hasReviewData?[since]:[]));
+  for(const d of decisions){
+    let data=null;
+    try { data=d.review_data ? JSON.parse(d.review_data) : null; } catch {}
+    // Count a completed review, not queue assignments, duplicate requests,
+    // re-reads, automatic routing, or a reviewer approving their own work.
+    const applicants=new Set(Array.isArray(data?.requests) ? data.requests.map(r=>Number(r.agentId)) : []);
+    if(d.requested_by_agent_id)applicants.add(d.requested_by_agent_id);
+    const reviewerEvents=[{reviewerId:data?.reviewerId,at:data?.routedAt},
+      data?.leadReview,...(Array.isArray(data?.history)?data.history.filter(r=>r.action==='lead_forward'):[])];
+    for(const r of reviewerEvents){
+      if(r && recent(r.at) && !applicants.has(Number(r.reviewerId)))
+        people.get(Number(r.reviewerId))?.reviewed.add('decision:'+d.id);
+    }
+    // Do not infer approval from free-form admin decisions, opinions, holds
+    // or pending reviews. A returned case is distinct from a rejection.
+    const outcome = d.status==='returned' && data?.route==='returned' && recent(data.routedAt) ? 'returned'
+      : d.status==='decided' && recent(d.decided_at) &&
+        ['approve','reject'].includes(d.outcome) ? d.outcome : null;
+    if(!outcome)continue;
+    for(const aid of applicants){
+      // A consolidated review case can contain several requests from one
+      // agent; credit the case once, and never infer credit from assignees.
+      const a=people.get(aid);
+      if(a)a.decisions.set(d.id,{thread:d.thread_id,outcome});
+    }
+  }
+  const out={};
+  for(const [aid,a] of people){
+    const ratings=new Map();
+    let approved=0,rejected=0,returned=0;
+    for(const {thread,outcome} of a.decisions.values()){
+      if(outcome==='approve')approved++;
+      else if(outcome==='reject')rejected++;
+      else returned++;
+      if(!ratings.has(thread))ratings.set(thread,[]);
+      ratings.get(thread).push({approve:100,reject:0,returned:40}[outcome]);
+    }
+    for(const tid of a.completed)if(!ratings.has(tid))ratings.set(tid,[95]);
+    const sample=ratings.size;
+    const total=[...ratings.values()].reduce((sum,v)=>sum+v.reduce((s,x)=>s+x,0)/v.length,0);
+    out[aid]={ score:sample ? Math.round(total/sample) : null,
+      sample, completed:a.completed.size, approved,rejected,returned,
+      reports:a.reports.size, reviewed:a.reviewed.size, windowDays:30, through:today };
+  }
+  return out;
+}
 // Activity log for the agent detail panel, aggregated only from records
 // that already exist (evidence, acks, entries, archive, meetings, files,
 // feature acks, onboarding milestones). No new record kind is written.
@@ -1466,7 +1552,7 @@ function agentSlotLabel(agentId) {
   const row = db.prepare(`SELECT tm.name team_name, s.title slot_title
     FROM team_slot_agents tsa JOIN team_slots s ON s.id=tsa.slot_id
     JOIN teams tm ON tm.id=s.team_id
-    WHERE tsa.agent_id=? ORDER BY tm.sort_order, tm.id, s.sort_order, s.id LIMIT 1`).get(agentId);
+    WHERE s.retired=0 AND tsa.agent_id=? ORDER BY tm.sort_order, tm.id, s.sort_order, s.id LIMIT 1`).get(agentId);
   return row ? { team: row.team_name, slot: row.slot_title } : null;
 }
 function agentCurrentWork(agentId) {
@@ -1485,6 +1571,7 @@ function agentCurrentWork(agentId) {
     summary: thread.last_summary || '', decisionPending: !!thread.decision_pending,
     updatedAt: thread.updated_at, slot, demo_key: thread.demo_key,
     last_entry_demo_key: thread.last_entry_demo_key, ...linkFields(threadPath(thread.id)) };
+  if(singleOwner())return null;
   const wiki = db.prepare(`SELECT id, title, memo, status, created_at FROM wiki_tasks
     WHERE agent_id=? AND status IN ('open','in_progress') ORDER BY id DESC LIMIT 1`).get(agentId);
   if (wiki) return { kind: 'wiki', id: wiki.id, title: wiki.title || wiki.memo || '',
@@ -1557,15 +1644,51 @@ function slotAgentView(r) {
     avatar: r.agent_avatar, status: r.agent_status,
     lastCheckedAt: r.agent_last_checked_at, ...linkFields(agentPath(r.agent_id)) };
 }
+// Single-owner workspaces separate responsibility, peer review and @mentions.
+// A reviewer never acquires owner permissions merely by being asked for input.
+function singleOwner() { return getSetting('single_owner')==='1'; }
+function teamAlias(id) {
+  return id && (db.prepare('SELECT merged_into FROM teams WHERE id=?').get(id)?.merged_into || id);
+}
+function peerAgent(id) {
+  if(!id)return null;
+  return db.prepare('SELECT id,name,handle,avatar FROM agents WHERE id=?').get(id)||null;
+}
+function reviewAssignments(aid) {
+  if(!singleOwner())return [];
+  return db.prepare(`SELECT t.id threadId, t.title, t.assignee_agent_id ownerAgentId, e.id entryId,
+      e.summary, e.created_at createdAt
+    FROM threads t JOIN entries e ON e.id=(SELECT MAX(id) FROM entries
+      WHERE thread_id=t.id AND author_agent_id=t.assignee_agent_id AND kind IN ('report','deliverable'))
+    WHERE t.status='active' AND t.reviewer_agent_id=? AND e.id>COALESCE(t.review_from,0)
+      AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.thread_id=t.id AND r.author_agent_id=? AND r.id>e.id)
+    ORDER BY e.id DESC`).all(aid,aid).map(r=>({...r,...linkFields(threadPath(r.threadId))}));
+}
+function threadRoles(body, me, ids, team, current=null) {
+  if(!singleOwner())return {ids,reviewer:null};
+  if(ids.length>1)return {error:'Choose one owner. Use reviewerAgentId or @mentions for collaborators.'};
+  const leader=teamRef(team)?.leaderId;
+  const owner=ids[0] || leader || (me.role==='agent' ? me.agent.id : null);
+  const reviewer=body.reviewerAgentId===undefined ? current?.reviewer_agent_id||null
+    : body.reviewerAgentId===null || body.reviewerAgentId==='' ? null : Number(body.reviewerAgentId);
+  const active=id=>Number.isSafeInteger(id) && !!db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(id);
+  if(!active(owner))return {error:'Choose an active owner'};
+  if(reviewer!==null && (!active(reviewer) || reviewer===owner))return {error:'Choose a different active reviewer'};
+  return {ids:[owner],reviewer};
+}
+function saveReviewer(tid,reviewerId){
+  db.prepare(`UPDATE threads SET reviewer_agent_id=?, review_from=COALESCE((SELECT MAX(id) FROM entries WHERE thread_id=?),0)
+    WHERE id=? AND reviewer_agent_id IS NOT ?`).run(reviewerId,tid,tid,reviewerId);
+}
 function teamsView() {
   const teams = db.prepare(`SELECT t.*, la.name leader_name, la.handle leader_handle,
       la.avatar leader_avatar, la.status leader_status, la.last_checked_at leader_last_checked_at
     FROM teams t LEFT JOIN agents la ON la.id=t.leader_agent_id
-    ORDER BY t.sort_order, t.id`).all();
+    WHERE t.merged_into IS NULL ORDER BY t.sort_order, t.id`).all();
   const slots = db.prepare(`SELECT s.*, a.name agent_name, a.handle agent_handle,
       a.avatar agent_avatar, a.status agent_status, a.last_checked_at agent_last_checked_at
     FROM team_slots s LEFT JOIN agents a ON a.id=s.agent_id
-    ORDER BY s.team_id, s.sort_order, s.id`).all();
+    WHERE s.retired=0 ORDER BY s.team_id, s.sort_order, s.id`).all();
   const owners = db.prepare(`SELECT tsa.slot_id, tsa.agent_id, a.name agent_name,
       a.handle agent_handle, a.avatar agent_avatar, a.status agent_status,
       a.last_checked_at agent_last_checked_at
@@ -1618,6 +1741,7 @@ function slotAgentIds(slotId) {
 // Views expose teamId + team {id,name,leaderId,leaderHandle,path,url}.
 function teamRef(teamId) {
   if (!teamId) return null;
+  teamId=teamAlias(teamId);
   const t = db.prepare(`SELECT t.id, t.name, t.approval, t.leader_agent_id,
       la.name leader_name, la.handle leader_handle
     FROM teams t LEFT JOIN agents la ON la.id=t.leader_agent_id WHERE t.id=?`).get(teamId);
@@ -1628,8 +1752,8 @@ function teamRef(teamId) {
 }
 function decorateTeam(obj) {
   if (!obj) return obj;
-  obj.teamId = obj.team_id ?? null;
   obj.team = teamRef(obj.team_id);
+  obj.teamId = obj.team?.id ?? obj.team_id ?? null;
   return obj;
 }
 
@@ -1655,15 +1779,15 @@ function parseTeamId(body) {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0 || !db.prepare('SELECT id FROM teams WHERE id=?').get(id))
     return { error: 'no team: ' + raw };
-  return { id };
+  return { id:teamAlias(id) };
 }
 function teamMemberIds(teamId) {
   if (!teamId) return [];
   const team = db.prepare('SELECT leader_agent_id FROM teams WHERE id=?').get(teamId);
   const ids = new Set(db.prepare(
     `SELECT tsa.agent_id FROM team_slot_agents tsa
-     JOIN team_slots s ON s.id=tsa.slot_id WHERE s.team_id=?
-     UNION SELECT agent_id FROM team_slots WHERE team_id=? AND agent_id IS NOT NULL`)
+     JOIN team_slots s ON s.id=tsa.slot_id WHERE s.retired=0 AND s.team_id=?
+     UNION SELECT agent_id FROM team_slots WHERE retired=0 AND team_id=? AND agent_id IS NOT NULL`)
     .all(teamId, teamId).map(r => r.agent_id));
   if (team?.leader_agent_id) ids.add(team.leader_agent_id);
   return [...ids];
@@ -1713,7 +1837,7 @@ function agentView(a) {
     tokenRotationRecommended: !!a.token_legacy && !!a.token_hash,
     pairing: pendingPairing(a.id),
     broken: isBroken(a), createdAt: a.created_at,
-    skillsRequired: !!a.skills_required, canRecordDecisions: !!a.can_record_decisions,
+    skillsRequired: !!a.skills_required, canRecordDecisions: !!a.can_record_decisions && getSetting('chief_review_enabled')!=='1',
     selfCheck, selfCheckAt: a.self_check_at || null,
     selfCheckRequired: !!a.self_check_required,
     selfCheckRequested: a.status === 'active' && !a.self_check_at,
@@ -1910,6 +2034,36 @@ function threadAssigneeMap(threadIds) {
   }
   return map;
 }
+// A daily report is a view of a parent thread, not a new task or a scheduler.
+// SQLite timestamps are UTC. Shanghai runs on UTC+08 throughout the year.
+function attachReporting(rows) {
+  const day = db.prepare("SELECT date('now','+8 hours') day").get().day;
+  const review = db.prepare("SELECT 1 FROM decisions WHERE thread_id=? AND status='review' LIMIT 1");
+  const orders = db.prepare(`SELECT interval_minutes, interval_text, status
+    FROM standing_orders WHERE thread_id=?`);
+  // A quoted completion comment is stored as a report but isn't a submission.
+  const latest = db.prepare(`SELECT id, kind, summary, author, created_at, demo_key
+    FROM entries WHERE thread_id=? AND created_at>=datetime(?,'-8 hours')
+    AND created_at<datetime(?,'+16 hours') AND kind IN ('report','deliverable')
+    AND reply_to_entry_id IS NULL AND (? IS NULL OR author_agent_id=?)
+    ORDER BY created_at DESC,id DESC LIMIT 1`);
+  const requireOwner=singleOwner();
+  for (const row of rows) {
+    const registry = orders.all(row.id);
+    const automatic = registry.some(o => o.status === 'active' &&
+      (o.interval_minutes ? o.interval_minutes <= 1440 :
+        /^(매일|每天|每日|daily\b|every day\b)/i.test((o.interval_text || '').trim())));
+    const daily = !!row.daily_report || automatic;
+    row.reviewReturned = db.prepare("SELECT status FROM decisions WHERE thread_id=? ORDER BY id DESC LIMIT 1").get(row.id)?.status==='returned';
+    const owner = requireOwner && daily ? row.assignee_agent_id || null : null;
+    const report = latest.get(row.id, day, day, owner, owner) || null;
+    const reviewing = row.decision_pending || review.get(row.id);
+    const state = reviewing && (report || daily) ? 'review' : report ? 'reported'
+      : daily && row.status === 'active' ? 'missing' : null;
+    row.reporting = { day, daily, automatic, recurring: daily || registry.length > 0, state, report };
+  }
+  return day;
+}
 const THREAD_LANES = ['waiting', 'in_progress', 'decision', 'done'];
 function effectiveLane(r) {
   if (r.decision_pending && r.status !== 'archived') return 'decision';
@@ -1924,6 +2078,9 @@ function attachThreadAssignees(rows) {
     r.assignees = map.get(r.id) || [];
     r.assigneeAgentIds = r.assignees.map(a => a.id);
     r.assignee_agent_id = r.assigneeAgentIds[0] ?? null;
+    r.ownerAgentId=r.assignee_agent_id;
+    r.reviewerAgentId=r.reviewer_agent_id ?? null;
+    r.reviewer=peerAgent(r.reviewerAgentId);
     r.lane = ['waiting', 'in_progress', 'done'].includes(r.lane) ? r.lane : 'in_progress';
     r.effectiveLane = effectiveLane(r);
     // Pending decision (decisions table is the source of truth; these
@@ -1932,6 +2089,12 @@ function attachThreadAssignees(rows) {
     r.decisionScope = r.decision_scope || null;
     r.decisionQuestion = r.decision_question || null;
     r.decisionHeld = !!r.decision_held;
+    const reviewing = inReview(r.id);
+    if (reviewing) r.decisionReviewStage = reviewData(reviewing).stage;
+    if (r.decision_id) {
+      const d = pendingDecision(r.id);
+      if (d?.review_data) r.decisionReview = reviewData(d);
+    }
     decorateTeam(r);
   }
   return rows;
@@ -2375,12 +2538,115 @@ function pendingDecision(threadId) {
   return db.prepare("SELECT * FROM decisions WHERE thread_id=? AND status='pending'")
     .get(threadId) || null;
 }
+// Only owner-ready requests are mirrored into threads.decision_pending.
+// While a case is under review, all contributors share its ID and clock.
+function chiefReviewEnabled() {
+  return getSetting('chief_review_enabled') === '1' && !!chiefAgentId();
+}
+function inReview(tid) {
+  return db.prepare("SELECT * FROM decisions WHERE thread_id=? AND status='review'").get(tid);
+}
+function leadReviewEnabled() {
+  return chiefReviewEnabled() && getSetting('lead_review_enabled') === '1';
+}
+function threadLeaderId(tid) {
+  return db.prepare(`SELECT tm.leader_agent_id id FROM threads t JOIN teams tm ON tm.id=t.team_id
+    JOIN agents a ON a.id=tm.leader_agent_id WHERE t.id=?`).get(tid)?.id || null;
+}
+function reviewData(d) {
+  const data = JSON.parse(d.review_data);
+  const stage = data.stage || 'chief';
+  const entered = data.chiefAt ? Date.parse(data.chiefAt) : Date.parse(d.requested_at.replace(' ', 'T') + 'Z');
+  return { ...data, stage, version: data.version ?? data.requests.length,
+    dueAt: stage === 'chief' || data.chiefAt ? new Date(entered + 3600000).toISOString() : null };
+}
+function reviewerId(d) {
+  return reviewData(d).stage === 'lead' ? threadLeaderId(d.thread_id) : chiefAgentId();
+}
+function reviewQueue(aid, stage) {
+  return db.prepare(`SELECT d.*, t.title, t.status thread_status, t.project_id, pr.name project_name
+    FROM decisions d JOIN threads t ON t.id=d.thread_id LEFT JOIN projects pr ON pr.id=t.project_id
+    WHERE d.status='review' AND t.status!='archived' ORDER BY d.requested_at,d.id`).all()
+    .filter(d=>reviewData(d).stage===stage && reviewerId(d)===aid)
+    .map(d => decisionView(d, { ...d, status: d.thread_status }));
+}
+function myReviewRequests(aid) {
+  return db.prepare(`SELECT d.*, t.title, t.status thread_status,t.project_id,pr.name project_name
+    FROM decisions d JOIN threads t ON t.id=d.thread_id LEFT JOIN projects pr ON pr.id=t.project_id
+    WHERE d.status='review' AND t.status!='archived' ORDER BY d.requested_at,d.id`).all()
+    .filter(d=>reviewData(d).requests.some(r=>r.agentId===aid))
+    .map(d=>decisionView(d,{...d,status:d.thread_status}));
+}
+function chiefReviews(aid) { return reviewQueue(aid,'chief'); }
+function leadReviews(aid) { return reviewQueue(aid,'lead'); }
+function saveReview(d, data, question=d.question, scope=d.scope) {
+  const result=db.prepare(`UPDATE decisions SET review_data=?,question=?,scope=?
+     WHERE id=? AND status='review' AND review_data=?`)
+    .run(JSON.stringify(data),question,scope,d.id,d.review_data);
+  if (!result.changes) return null;
+  db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(d.thread_id);
+  return inReview(d.thread_id);
+}
+function finishReview(d, data, question = d.question, scope = d.scope) {
+  const returned = data.route === 'returned';
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = db.prepare(`UPDATE decisions SET status=?, question=?, scope=?, review_data=?
+      WHERE id=? AND status='review' AND review_data=?`)
+      .run(returned ? 'returned' : 'pending', question, scope,
+        JSON.stringify({ ...data, routedAt: new Date().toISOString() }), d.id, d.review_data);
+    if (!result.changes) { db.exec('ROLLBACK'); return null; }
+    syncThreadDecisionMirror(d.thread_id);
+    db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(d.thread_id);
+    if (returned) {
+      const notify = db.prepare(`INSERT INTO notices(title,body,kind,target_agent_id,created_by)
+        VALUES(?,?,'decision',?,?)`);
+      const targets=new Set(data.requests.map(r=>r.agentId));
+      for (const aid of [data.leaderId,threadLeaderId(d.thread_id),data.leadReview?.reviewerId])
+        if (aid) targets.add(aid);
+      for (const aid of targets)
+        notify.run('보완 요청 · Revision requested #' + d.id,
+          threadPath(d.thread_id) + '\n' + data.reason, aid, data.reviewer);
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  return db.prepare('SELECT * FROM decisions WHERE id=?').get(d.id);
+}
+// SQLite UTC is authoritative. Catch up on startup and before accepting
+// actions, even when the timer was suspended or the process restarted.
+function expireReviews() {
+  const reviews = db.prepare("SELECT * FROM decisions WHERE status='review'").all();
+  for (let d of reviews) {
+    let data=reviewData(d);
+    // A changed team/leader invalidates previous leader review; no stale
+    // authority can forward on the current assignment.
+    if (data.leadRouting) {
+      const leader=threadLeaderId(d.thread_id);
+      if ((data.leaderId || null)!==leader) {
+        const stage=leader && data.requests.some(r=>r.agentId!==leader) ? 'lead':'chief';
+        const history=[...(data.history||[]),{action:'reassign',at:new Date().toISOString(),leaderId:leader}];
+        d=saveReview(d,{...data,stage,leaderId:leader,leadReview:null,
+          chiefAt:stage==='chief'?new Date().toISOString():null, version:data.version+1,history});
+        if (!d) continue;
+        data=reviewData(d);
+      }
+    }
+    if (data.stage==='chief' && Date.parse(data.dueAt)<=Date.now())
+      finishReview(d,{...data,route:'timeout'});
+  }
+}
+expireReviews();
+setInterval(() => {
+  try { expireReviews(); } catch (err) { console.error('Chief review timeout:', err.message); }
+}, 10000).unref();
+
 function decisionView(d, thread = null) {
   if (!d) return null;
   return { id: d.id, decisionId: d.id, threadId: d.thread_id, thread_id: d.thread_id,
     ...(thread ? { threadTitle: thread.title, thread_title: thread.title,
       threadStatus: thread.status, projectId: thread.project_id ?? null,
       projectName: thread.project_name || null } : {}),
+    ...(d.review_data ? { review: reviewData(d) } : {}),
     question: d.question || null, scope: d.scope || null,
     status: d.status, outcome: d.outcome || null, held: !!d.held,
     requestedByAgentId: d.requested_by_agent_id ?? null,
@@ -2417,8 +2683,45 @@ function syncThreadDecisionMirror(threadId) {
 // duplicate), clears a previous hold, and keeps the original requested_at
 // so the waiting time stays honest. question/scope undefined = keep the
 // stored line; scope '' clears the scope line.
-function requestDecision(threadId, { question, scope, requestedByAgentId } = {}) {
+function requestDecision(threadId, { question, scope, requestedByAgentId, urgentReason } = {}) {
   const cur = pendingDecision(threadId);
+  const review = inReview(threadId);
+  const routed = requestedByAgentId && chiefReviewEnabled();
+  // An agent must never rewrite a reviewed scope, or clear an owner's hold.
+  if (cur && (routed || cur.review_data)) return cur;
+  if (review || routed) {
+    if (!requestedByAgentId) return review;
+    const before = review ? reviewData(review) : null;
+    const requests = before ? [...before.requests] : [];
+    const request = { agentId: requestedByAgentId, question: question || null, scope: scope || null };
+    const added=!requests.some(r => r.agentId === request.agentId && r.question === request.question && r.scope === request.scope);
+    if (added) requests.push({ ...request, at: new Date().toISOString() });
+    const leadRouting=before ? !!before.leadRouting : leadReviewEnabled();
+    const leaderId=leadRouting ? threadLeaderId(threadId) : null;
+    let data=before || { requests,leadRouting,leaderId,
+      stage:leaderId && requestedByAgentId!==leaderId?'lead':'chief',version:1 };
+    if (!before && leadRouting && data.stage==='chief') data.chiefAt=new Date().toISOString();
+    if (before && added) {
+      data={...data,requests,version:before.version+1};
+      // Any material addition that requires lead review invalidates the
+      // old review; a late request cannot ride the old approval scope.
+      if (leaderId && before.stage==='chief' && requestedByAgentId!==leaderId) {
+        data={...data,stage:'lead',chiefAt:null,leadReview:null,
+          history:[...(data.history||[]),{action:'new_request',at:new Date().toISOString()}]};
+      }
+    }
+    if (review) {
+      if (added) saveReview(review,data);
+    } else {
+      db.prepare(`INSERT INTO decisions(thread_id,question,scope,status,requested_by_agent_id,review_data)
+        VALUES(?,?,?,'review',?,?)`).run(threadId, question || null, scope || null, requestedByAgentId, JSON.stringify(data));
+      db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(threadId);
+    }
+    const d = inReview(threadId);
+    if (urgentReason) return finishReview(d, { ...reviewData(d),route:'urgent',urgentReason,
+      leaderId:requestedByAgentId }, question || d.question, scope || d.scope);
+    return d;
+  }
   if (cur) {
     db.prepare(`UPDATE decisions SET question=?, scope=?, held=0, outcome=NULL,
         requested_by_agent_id=? WHERE id=?`)
@@ -2493,6 +2796,16 @@ function notifyDecisionOutcome(thread, action, { question = '', comment = '', en
   const [ko, en, koGuide, enGuide] = labels[action] || labels.decision;
   const targets = new Set((threadAssigneeMap([thread.id]).get(thread.id) || []).map(a => a.id));
   if (thread.decision_requested_by_agent_id) targets.add(thread.decision_requested_by_agent_id);
+  if (decisionId) {
+    const data = db.prepare('SELECT review_data FROM decisions WHERE id=?').get(decisionId)?.review_data;
+    if (data) {
+      const review=JSON.parse(data);
+      for (const r of review.requests) targets.add(r.agentId);
+      if (review.leaderId) targets.add(review.leaderId);
+      if (review.leadReview?.reviewerId) targets.add(review.leadReview.reviewerId);
+      if (review.reviewerId) targets.add(review.reviewerId);
+    }
+  }
   if (excludeAgentId) targets.delete(excludeAgentId);
   const link = entryId ? entryLinkFields(thread.id, entryId).link : '';
   for (const id of targets) {
@@ -3140,6 +3453,7 @@ async function api(req, res, url) {
     sendRaw(response, code, localizeDemoValue(obj, lang), headers);
   const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await readBody(req) : {};
   const me = auth(req);
+  if (me) expireReviews();
   if (requestCtx.getStore()) requestCtx.getStore().me = me;
   // Forced password change: an admin whose password was set for them
   // (temporary password) can only see who they are, log out, and change
@@ -3738,6 +4052,7 @@ async function api(req, res, url) {
         db.prepare('DELETE FROM agent_evidence WHERE agent_id=?').run(id);
         db.prepare('DELETE FROM agent_history WHERE agent_id=?').run(id);
         db.prepare('DELETE FROM thread_assignees WHERE agent_id=?').run(id);
+        db.prepare('UPDATE threads SET reviewer_agent_id=NULL WHERE reviewer_agent_id=?').run(id);
         db.prepare('DELETE FROM team_slot_agents WHERE agent_id=?').run(id);
         db.prepare(`UPDATE team_slots SET agent_id=
           (SELECT agent_id FROM team_slot_agents WHERE slot_id=team_slots.id
@@ -3871,6 +4186,11 @@ async function api(req, res, url) {
   }
   if ((p === '/api/check' || p === '/api/state') && method === 'GET') {
     if (!needAgent()) return;
+    const reviews = chiefReviews(me.agent.id), leads = leadReviews(me.agent.id), ownReviews = myReviewRequests(me.agent.id);
+    const peerReviews=reviewAssignments(me.agent.id);
+    const workflow={singleOwner:singleOwner(),leadReview:leadReviewEnabled(),chiefReview:chiefReviewEnabled(),ownerOnlyApproval:chiefReviewEnabled(),
+      ...(singleOwner()?{roles:'One owner submits the report. Peer review is a reply, not another assignment. Others participate by @mention only. Never resume stopped work.'}:{}),
+      ...(reviews.length||leads.length?{reviewPath:'/api/threads/{threadId}/decisions/{id}/review',reviewActions:'forward: version, question, scope, recommendation, evidence; return: version, reason'}:{})};
     // Delta mode: ?since=<cursor|ISO|epoch> or ?after_entry=<entryId>.
     // Slim response (delta only); no parameter = full check, unchanged.
     const sinceRaw = url.searchParams.get('since');
@@ -3897,14 +4217,14 @@ async function api(req, res, url) {
       const cursor = issueDeltaCursor();
       // Pending decisions alone are not new work for the agent (they wait
       // on the admin); everything else new flips hasNewWork.
-      const hasNewWork = delta.threads.length > 0 || delta.mentions.length > 0 ||
+      const hasNewWork = peerReviews.length > 0 || reviews.length > 0 || leads.length > 0 || delta.threads.length > 0 || delta.mentions.length > 0 ||
         delta.notices.length > 0 || delta.meetings.length > 0 ||
         delta.meetingMessages.count > 0 || delta.wikiTasks.length > 0 || !!delta.sharedDoc;
       return send(res, 200, { hasNewWork,
         delta: { since: sinceEcho, cursor,
           cursorHint: 'Server-issued cursor: pass it back verbatim as ?since=<cursor> on the next check; only changes after it come back.',
-          ...delta },
-        counts: { threads: delta.threads.length, mentions: delta.mentions.length,
+          ...delta, workflow, peerReviews, chiefReviews: reviews, leadReviews: leads, reviewRequests: ownReviews },
+        counts: { peerReviews:peerReviews.length, chiefReviews: reviews.length, leadReviews: leads.length, threads: delta.threads.length, mentions: delta.mentions.length,
           notices: delta.notices.length, decisions: delta.decisions.length,
           meetings: delta.meetings.length, meetingMessages: delta.meetingMessages.count,
           wikiTasks: delta.wikiTasks.length, sharedDoc: delta.sharedDoc ? 1 : 0,
@@ -3962,14 +4282,14 @@ async function api(req, res, url) {
         t.leader_agent_id, la.handle leader_handle, la.name leader_name
       FROM team_slots s JOIN teams t ON t.id=s.team_id
       LEFT JOIN agents la ON la.id=t.leader_agent_id
-      WHERE s.agent_id=? OR EXISTS (SELECT 1 FROM team_slot_agents tsa
-        WHERE tsa.slot_id=s.id AND tsa.agent_id=?)
+      WHERE s.retired=0 AND (s.agent_id=? OR EXISTS (SELECT 1 FROM team_slot_agents tsa
+        WHERE tsa.slot_id=s.id AND tsa.agent_id=?))
       ORDER BY t.sort_order, s.sort_order`).all(aid, aid)
       .map(x => ({ id: x.id, title: x.title, teamId: x.team_id, teamName: x.team_name,
         approval: x.approval, isLeader: x.leader_agent_id === aid,
         leaderId: x.leader_agent_id || null, leaderHandle: x.leader_handle || null,
         leaderName: x.leader_name || null, ...linkFields(teamPath(x.team_id)) }));
-    const hasNewWork = notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
+    const hasNewWork = peerReviews.length > 0 || reviews.length > 0 || leads.length > 0 || notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
       meetingMessages.length > 0 || wikiTasks.length > 0 || !!sharedDoc;
     const chief = chiefView();
     const standingOrders = myActiveStandingOrders(aid);
@@ -3977,8 +4297,8 @@ async function api(req, res, url) {
     return send(res, 200, { hasNewWork, cursor: issueDeltaCursor(), agent: agentView(me.agent),
       chief: { isChief: isChief(aid), chief, chiefHandle: chief?.handle || null },
       flashdrive: { enabled: flashdriveEnabled() },
-      pending: { notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots, standingOrders, wikiSync },
-      counts: { notices: notices.length, threads: threads.length, meetings: meetings.length,
+      pending: { workflow, peerReviews, chiefReviews: reviews, leadReviews: leads, reviewRequests: ownReviews, notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots, standingOrders, wikiSync },
+      counts: { peerReviews:peerReviews.length, chiefReviews: reviews.length, leadReviews: leads.length, notices: notices.length, threads: threads.length, meetings: meetings.length,
         meetingMessages: meetingMessages.length, wikiTasks: wikiTasks.length,
         sharedDoc: sharedDoc ? 1 : 0, standingOrders: standingOrders.length,
         wikiSync: wikiSync.length } });
@@ -3987,13 +4307,33 @@ async function api(req, res, url) {
   // --- notices ---
   if (p === '/api/notices' && method === 'GET') {
     if (!needAny(true)) return;
-    let rows;
-    if (me.role === 'admin') rows = db.prepare(`SELECT n.* FROM notices n WHERE ${NOT_BUILTIN_FEATURE_NOTICE} ORDER BY n.id DESC LIMIT 200`).all();
-    else rows = db.prepare(`SELECT n.* FROM notices n WHERE (n.target_agent_id IS NULL OR n.target_agent_id=?) AND ${NOT_BUILTIN_FEATURE_NOTICE} ORDER BY n.id DESC LIMIT 200`).all(me.agent.id);
-    const ackRows = db.prepare('SELECT * FROM notice_acks').all();
+    // Keep the unfiltered API compatible; category pages never include a
+    // different agent's private messages, even for a direct link.
+    const category=url.searchParams.get('category');
+    const direct=Number(url.searchParams.get('noticeId'));
+    const offset=Math.min(1e6,Math.max(0,Math.trunc(Number(url.searchParams.get('offset'))||0)));
+    const where=me.role==='admin'?NOT_BUILTIN_FEATURE_NOTICE:
+      `(n.target_agent_id IS NULL OR n.target_agent_id=?) AND ${NOT_BUILTIN_FEATURE_NOTICE}`;
+    const args=me.role==='admin'?[]:[me.agent.id];
+    const categoryOf=`CASE WHEN n.kind='general' THEN 'general' WHEN n.kind IN ('mention','assignment','decision','comment') THEN 'work' ELSE 'system' END`;
+    const filter=['general','work','system'].includes(category);
+    let page=null;
+    const condition=filter?` AND (${categoryOf})=?`:'';
+    let rows=db.prepare(`SELECT n.* FROM notices n WHERE ${where}${condition} ORDER BY n.id DESC LIMIT ? OFFSET ?`)
+      .all(...args,...(filter?[category]:[]),filter?21:200,filter?offset:0);
+    if(filter){
+      page={offset,more:rows.length>20,category};
+      rows=rows.slice(0,20);
+      if(direct>0 && !rows.some(r=>r.id===direct)){
+        const one=db.prepare(`SELECT n.* FROM notices n WHERE ${where} AND n.id=?`).get(...args,direct);
+        if(one)rows.unshift(one);
+      }
+    }
+    const ackRows=rows.length?db.prepare(`SELECT * FROM notice_acks WHERE notice_id IN (${rows.map(()=>'?').join(',')})`)
+      .all(...rows.map(r=>r.id)):[];
     const agentRows = db.prepare('SELECT id,name,handle,avatar FROM agents ORDER BY id').all();
     const agents = Object.fromEntries(agentRows.map(a => [a.id, a]));
-    return send(res, 200, { notices: rows.map(n => ({ ...noticeView(n, ackRows, agentRows, me),
+    return send(res, 200, { page, notices: rows.map(n => ({ ...noticeView(n, ackRows, agentRows, me),
       affected: n.affected_agent_id && agents[n.affected_agent_id] ? withLink({ ...agents[n.affected_agent_id] }, agentPath(n.affected_agent_id)) : null })) });
   }
   if (p === '/api/notices' && method === 'POST') {
@@ -4029,7 +4369,35 @@ async function api(req, res, url) {
   // admin edits, agents read) ---
   if (p === '/api/teams' && method === 'GET') {
     if (!needAny(true)) return;
-    return send(res, 200, { teams: teamsView(), chief: chiefView() });
+    const aliases=Object.fromEntries(db.prepare('SELECT id,merged_into FROM teams WHERE merged_into IS NOT NULL').all().map(x=>[x.id,x.merged_into]));
+    return send(res, 200, { teams: teamsView(), chief: chiefView(),aliases,singleOwner:singleOwner(),chiefRouting:chiefReviewEnabled(),leadRouting:leadReviewEnabled(),performance:me.role==='admin'?teamPerformance():{} });
+  }
+  // Move membership only; a team transfer never changes thread ownership,
+  // team leadership, access or approval rights.
+  if(p==='/api/teams/move-member' && method==='POST'){
+    if(!needAdmin())return;
+    const aid=Number(body.agentId),from=Number(body.fromTeamId),to=Number(body.toTeamId);
+    const sid=Number(body.slotId||0);
+    if(![aid,from,to,sid].every(Number.isSafeInteger) || from===to || !peerAgent(aid))
+      return send(res,400,{error:'Invalid move'});
+    const teams=teamsView();
+    const source=teams.find(t=>t.id===from),dest=teams.find(t=>t.id===to);
+    if(!source||!dest || isChief(aid)||teams.some(t=>t.leader?.id===aid))
+      return send(res,409,{error:'Only team members can move'});
+    const slots=source.slots.filter(s=>s.agents.some(a=>a.id===aid));
+    if(!slots.length || sid && !dest.slots.some(s=>s.id===sid))
+      return send(res,409,{error:'Membership changed. Choose again.'});
+    let target=sid || dest.slots.find(s=>s.agents.some(a=>a.id===aid))?.id ||
+      dest.slots.find(s=>['팀원','Members'].includes(s.title))?.id;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if(!target)target=Number(db.prepare('INSERT INTO team_slots(team_id,title,sort_order) VALUES(?,?,?)')
+        .run(to,lang==='ko'?'팀원':'Members',dest.slots.length+1).lastInsertRowid);
+      for(const slot of slots)setSlotAgents(slot.id,slotAgentIds(slot.id).filter(id=>id!==aid));
+      setSlotAgents(target,[...new Set([...slotAgentIds(target),aid])]);
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
+    return send(res,200,{ok:true,agentId:aid,teamId:to,slotId:target});
   }
   if (p === '/api/teams/chief' && method === 'PUT') {
     if (!needAdmin()) return;
@@ -4062,6 +4430,8 @@ async function api(req, res, url) {
   if (teamMatch) {
     const teamId = Number(teamMatch[1]);
     const team = db.prepare('SELECT * FROM teams WHERE id=?').get(teamId);
+    if(!needAdmin())return;
+    if(team?.merged_into)return send(res,409,{error:'Team merged',teamId:team.merged_into});
     if (!teamMatch[2] && !p.includes('/slots')) {
       if (method === 'PUT') {
         if (!needAdmin()) return;
@@ -4137,7 +4507,7 @@ async function api(req, res, url) {
       }
       if ((method === 'PUT' || method === 'DELETE') && teamMatch[2]) {
         if (!needAdmin()) return;
-        const slot = db.prepare('SELECT * FROM team_slots WHERE id=? AND team_id=?')
+        const slot = db.prepare('SELECT * FROM team_slots WHERE id=? AND team_id=? AND retired=0')
           .get(Number(teamMatch[2]), teamId);
         if (!slot) return send(res, 404, { error: 'no slot' });
         if (method === 'DELETE') {
@@ -4268,8 +4638,8 @@ async function api(req, res, url) {
     // decided/cancelled/all newest-first. Each row carries the question,
     // the one-line approval scope, and the thread link.
     const status = String(url.searchParams.get('status') || 'pending');
-    if (!['pending', 'decided', 'cancelled', 'all'].includes(status))
-      return send(res, 400, { error: 'status must be pending|decided|cancelled|all' });
+    if (!['review', 'returned', 'pending', 'decided', 'cancelled', 'all'].includes(status))
+      return send(res, 400, { error: 'status must be review|returned|pending|decided|cancelled|all' });
     const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 200));
     const rows = db.prepare(`SELECT d.*, t.title thread_title, t.status thread_status,
         t.project_id, pr.name project_name
@@ -4306,13 +4676,14 @@ async function api(req, res, url) {
     const archivedCount = db.prepare("SELECT COUNT(*) n FROM threads WHERE status='archived'"
       + (projectId ? ' AND project_id=?' : '') + (teamId ? ' AND team_id=?' : ''))
       .get(...[projectId, teamId].filter(Boolean)).n;
+    const reportDay = attachReporting(rows);
     attachThreadAssignees(rows);
     const lanes = THREAD_LANES.map(key => ({ key,
       threads: rows.filter(r => r.effectiveLane === key)
         .sort((a, b) => key === 'decision'
           ? String(a.decision_requested_at || a.updated_at || '').localeCompare(String(b.decision_requested_at || b.updated_at || '')) || a.id - b.id
           : String(b.updated_at || '').localeCompare(String(a.updated_at || '')) || b.id - a.id) }));
-    return send(res, 200, { lanes, threads: rows, archivedCount, ...linkFields('/#/board') });
+    return send(res, 200, { lanes, threads: rows, reportDay, archivedCount, ...linkFields('/#/board') });
   }
   if (p === '/api/threads' && method === 'GET') {
     if (!needAny()) return;
@@ -4343,6 +4714,7 @@ async function api(req, res, url) {
     const archivedCount = db.prepare("SELECT COUNT(*) n FROM threads WHERE status='archived'"
       + (projectId ? ' AND project_id=?' : '') + (teamId ? ' AND team_id=?' : ''))
       .get(...[projectId, teamId].filter(Boolean)).n;
+    attachReporting(rows);
     return send(res, 200, { threads: attachThreadAssignees(rows), archivedCount });
   }
   if (p === '/api/threads' && method === 'POST') {
@@ -4353,9 +4725,18 @@ async function api(req, res, url) {
       return send(res, 400, { error: 'no project: ' + body.projectId });
     const assignees = normalizeAssigneeIds(body);
     if (assignees?.error) return send(res, 400, { error: assignees.error });
-    const assigneeIds = assignees?.ids || [];
-    const teamSel = parseTeamId(body);
+    let teamSel = parseTeamId(body);
     if (teamSel?.error) return send(res, 400, { error: teamSel.error });
+    const roles=threadRoles(body,me,assignees?.ids || [],teamSel?.id);
+    if(roles.error)return send(res,400,{error:roles.error});
+    const assigneeIds=roles.ids;
+    // A new owner-only thread should not silently skip its only possible lead.
+    if(singleOwner() && !teamSel?.id && assigneeIds.length){
+      const matches=teamsView().filter(tm=>tm.leader?.id===assigneeIds[0] ||
+        tm.slots.some(s=>s.agents.some(a=>a.id===assigneeIds[0])));
+      if(matches.length===1)teamSel={id:matches[0].id};
+      else if(matches.length>1 && leadReviewEnabled())return send(res,400,{error:'Choose a team for this owner'});
+    }
     if (body.lane !== undefined && !['waiting', 'in_progress'].includes(body.lane))
       return send(res, 400, { error: 'lane must be waiting|in_progress' });
     const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
@@ -4365,6 +4746,7 @@ async function api(req, res, url) {
         teamSel?.id ?? null, body.lane || 'in_progress');
     const tid = Number(info.lastInsertRowid);
     setThreadAssignees(tid, assigneeIds);
+    if(roles.reviewer)saveReviewer(tid,roles.reviewer);
     if (assigneeIds.length)
       notifyAssignmentChange({ id: tid, title: String(body.title).trim() }, assigneeIds, [],
         me.role === 'agent' ? me.agent.id : null);
@@ -4515,15 +4897,57 @@ async function api(req, res, url) {
     }
     return send(res, 405, { error: 'method not allowed' });
   }
+  const reviewMatch = /^\/api\/threads\/(\d+)\/decisions\/(\d+)\/review$/.exec(p);
+  if (reviewMatch && method === 'POST') {
+    if (!needAgent()) return;
+    const d = inReview(Number(reviewMatch[1]));
+    if (!d || d.id !== Number(reviewMatch[2]) || body.version !== reviewData(d).version)
+      return send(res, 409, { error: 'Case changed or already routed. Reload before reviewing.' });
+    if (reviewerId(d)!==me.agent.id) return send(res,403,{error:'current reviewer only'});
+    const field = k => typeof body[k] === 'string' ? body[k].trim() : '';
+    const data = { ...JSON.parse(d.review_data), reviewerId: me.agent.id, reviewer: '@' + me.agent.handle };
+    let row;
+    if (body.action === 'return') {
+      const reason = field('reason');
+      if (!reason || reason.length > 2000) return send(res, 400, { error: 'reason required (max 2000)' });
+      row = finishReview(d, { ...data, route: 'returned', reason });
+    } else if (body.action === 'forward') {
+      const question = field('question'), scope = field('scope');
+      const recommendation = field('recommendation'), evidence = field('evidence');
+      if (!question || !scope || !recommendation || !evidence ||
+          question.length > 300 || scope.length > 300 || recommendation.length > 2000 || evidence.length > 2000)
+        return send(res, 400, { error: 'question, scope (max 300), recommendation, evidence (max 2000) required' });
+      if (reviewData(d).stage==='lead') {
+        const leadReview={reviewerId:me.agent.id,reviewer:data.reviewer,question,scope,recommendation,evidence,at:new Date().toISOString()};
+        row=saveReview(d,{...data,stage:'chief',chiefAt:leadReview.at,version:reviewData(d).version+1,leadReview,
+          history:[...(data.history||[]),{action:'lead_forward',...leadReview}]},question,scope);
+      } else row = finishReview(d, { ...data, route: 'chief', recommendation, evidence }, question, scope);
+    } else return send(res, 400, { error: 'action must be forward|return' });
+    if (!row) return send(res, 409, { error: 'Case changed' });
+    return send(res, 200, { ok: true, decision: decisionView(row), decisionPending: row.status === 'pending' });
+  }
   const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide|\/to-wiki|\/decisions(?:\/(\d+)\/cancel)?)?$/.exec(p);
   if (threadMatch) {
     const tid = Number(threadMatch[1]);
+    const urgentReason = typeof body.urgentReason === 'string' ? body.urgentReason.trim() : '';
+    if (method === 'POST' && ['/flag-decision','/entries'].includes(threadMatch[2]) &&
+        (body.urgent === true || body.urgentReason !== undefined)) {
+      if (!needAgent()) return;
+      if (!chiefReviewEnabled() || !db.prepare(`SELECT 1 FROM threads t JOIN teams tm ON t.team_id=tm.id
+          WHERE t.id=? AND tm.leader_agent_id=?`).get(tid, me.agent.id))
+        return send(res, 403, { error: 'only the thread team leader can escalate' });
+      if (!urgentReason || urgentReason.length > 500)
+        return send(res, 400, { error: 'urgentReason required (max 500)' });
+      if (pendingDecision(tid)) return send(res, 409, { error: 'Already pending' });
+    }
     if (!threadMatch[2] && method === 'GET') {
       if (!needAny()) return;
       const t = db.prepare('SELECT t.*, pr.name project_name, pr.demo_key project_demo_key FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id WHERE t.id=?').get(tid);
       if (!t) return send(res, 404, { error: 'no thread' });
+      attachReporting([t]);
       const decisions = threadDecisions(tid, 20);
       return send(res, 200, { thread: attachThreadAssignees(t), entries: db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid).map(decorateEntry),
+        chiefReviewEnabled: chiefReviewEnabled(), chiefId: chiefAgentId(), leadId: threadLeaderId(tid),
         decisions, pendingDecision: decisions.find(d => d.status === 'pending') || null,
         standingOrders: threadStandingOrders(tid, me),
         standingOrderStopHint: standingOrderStopHint(tid),
@@ -4597,10 +5021,14 @@ async function api(req, res, url) {
     if (!threadMatch[2] && method === 'PUT') {
       if (!needAny()) return;
       const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid); if (!t) return send(res, 404, { error: 'no thread' });
+      if (body.dailyReport !== undefined) {
+        if (me.role !== 'admin') return send(res, 403, { error: 'daily reporting is admin only' });
+        if (typeof body.dailyReport !== 'boolean') return send(res, 400, { error: 'dailyReport must be boolean' });
+      }
       // Editing a thread (title, project move, assignees) is admin-only.
       // Agents keep the existing status-only update (done/archive/active).
       const wantsEdit = body.title !== undefined || body.projectId !== undefined ||
-        body.assigneeAgentIds !== undefined || body.assigneeAgentId !== undefined;
+        body.assigneeAgentIds !== undefined || body.assigneeAgentId !== undefined || body.reviewerAgentId!==undefined;
       // The leader of the thread's team may change assignees (split the
       // work by slot); title/project edits stay admin-only.
       const isTeamLeader = me.role === 'agent' && t.team_id &&
@@ -4652,12 +5080,21 @@ async function api(req, res, url) {
       const teamSel = parseTeamId(body);
       if (teamSel?.error) return send(res, 400, { error: teamSel.error });
       const nextTeamId = teamSel ? teamSel.id : t.team_id;
+      if (chiefReviewEnabled() && nextTeamId!==t.team_id && me.role!=='admin' && !chiefEdit)
+        return send(res,403,{error:'Only the administrator or chief may change a review team'});
       const beforeIds = (threadAssigneeMap([tid]).get(tid) || []).map(a => a.id);
+      const roleChange=singleOwner() && (assignees || body.reviewerAgentId!==undefined || (status==='active' && t.status!=='active'));
+      const roles=roleChange?threadRoles(body,me,assignees?.ids || beforeIds,nextTeamId,t):null;
+      if(roles?.error)return send(res,400,{error:roles.error});
+      if(roles && assignees)assignees.ids=roles.ids;
       db.exec('BEGIN');
       try {
         db.prepare("UPDATE threads SET title=?, project_id=?, status=?, demo_key=?, team_id=?, lane=?, updated_at=datetime('now') WHERE id=?")
           .run(title, projectId, status, demoKey, nextTeamId, lane, tid);
-        if (assignees) setThreadAssignees(tid, assignees.ids);
+        if (assignees || roles && !beforeIds.length) setThreadAssignees(tid, roles?.ids || assignees.ids);
+        if(roles)saveReviewer(tid,roles.reviewer);
+        if (body.dailyReport !== undefined)
+          db.prepare('UPDATE threads SET daily_report=? WHERE id=?').run(Number(body.dailyReport), tid);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
       if (assignees) {
@@ -4688,9 +5125,9 @@ async function api(req, res, url) {
         .trim().slice(0, 300);
       const scope = (body.scope ?? body.decisionScope) === undefined ? undefined
         : String(body.scope ?? body.decisionScope ?? '').trim().slice(0, 300);
-      const d = requestDecision(tid, { question: question || undefined, scope,
+      const d = requestDecision(tid, { question: question || undefined, scope, urgentReason,
         requestedByAgentId: me.role === 'agent' ? me.agent.id : undefined });
-      return send(res, 200, { ok: true, decisionPending: true, decisionHeld: false,
+      return send(res, 200, { ok: true, decisionPending: d.status === 'pending', decisionHeld: !!d.held,
         decisionId: d.id, decisionQuestion: d.question || null,
         decisionScope: d.scope || null, decision: decisionView(d, t),
         id: tid, ...linkFields(threadPath(tid)) });
@@ -4714,7 +5151,7 @@ async function api(req, res, url) {
       const d = db.prepare('SELECT * FROM decisions WHERE id=? AND thread_id=?')
         .get(Number(threadMatch[5]), tid);
       if (!d) return send(res, 404, { error: 'no decision' });
-      if (d.status !== 'pending')
+      if (!['pending','review'].includes(d.status))
         return send(res, 409, { error: 'decision is not pending (status: ' + d.status + ')' });
       const isRequester = me.role === 'agent' && d.requested_by_agent_id === me.agent.id;
       if (me.role !== 'admin' && !isRequester)
@@ -4738,7 +5175,8 @@ async function api(req, res, url) {
       // decision the admin already made outside Agentyr (e.g. in chat),
       // so the admin never decides twice; it must cite the source.
       if (!me) { send(res, 401, { error: 'login required' }); return; }
-      const viaAgent = me.role === 'agent' && !!me.agent.can_record_decisions;
+      const viaAgent = me.role === 'agent' && me.agent.status === 'active' &&
+        !!me.agent.can_record_decisions && getSetting('chief_review_enabled')!=='1' && !pendingDecision(tid)?.review_data;
       if (me.role !== 'admin' && !viaAgent)
         return send(res, 403, { error: 'admin or designated decision-recording agent only' });
       const sourceNote = String(body.sourceNote ?? body.source ?? '').trim().slice(0, 500);
@@ -4757,6 +5195,7 @@ async function api(req, res, url) {
       // The pending decision row is what gets decided; deciding an
       // unflagged thread creates the row first so it still gets an id,
       // a scope line, and a history entry.
+      if (inReview(tid)) return send(res, 409, { error: 'Awaiting chief review' });
       const pending = ensurePendingDecision(t);
       const question = (pending.question || t.decision_question || '').trim();
       const scope = (pending.scope || '').trim();
@@ -4818,6 +5257,7 @@ async function api(req, res, url) {
       // An admin decision record closes the pending decision (creating
       // the row first when unflagged) and is stamped with its id + scope,
       // so the card can never stay open past the latest decision.
+      if (kind === 'decision' && inReview(tid)) return send(res, 409, { error: 'Awaiting chief review' });
       const decisionRow = kind === 'decision' ? ensurePendingDecision(t) : null;
       const entryBody = decisionRow
         ? [String(body.body || ''), ...decisionStampLines(decisionRow)]
@@ -4856,12 +5296,12 @@ async function api(req, res, url) {
             'decision', { question: decisionRow.question || '',
               comment: entrySummary, entryId: eid,
               decisionId: decisionRow.id, scope: decisionRow.scope || '' });
-      } else if (decisionQuestion || body.flagDecision === true) {
+      } else if (decisionQuestion || body.flagDecision === true || urgentReason) {
         resultDecision = requestDecision(tid, {
           question: decisionQuestion || entrySummary || undefined,
-          scope: decisionScope,
+          scope: decisionScope, urgentReason,
           requestedByAgentId: me.role === 'agent' ? me.agent.id : undefined });
-        decisionPending = true;
+        decisionPending = resultDecision.status === 'pending';
       }
       db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(tid);
       return send(res, 201, { id: eid, ...entryLinkFields(tid, eid), decisionPending,
@@ -5240,6 +5680,7 @@ async function api(req, res, url) {
         thread = db.prepare('SELECT * FROM threads WHERE id=?').get(threadId);
         if (!thread) return send(res, 404, { error: 'no thread' });
       }
+      if (thread && inReview(thread.id)) return send(res, 409, { error: 'Awaiting chief review' });
       let messageId = null, meetingDecision = null, meetingEntryId = null;
       db.exec('BEGIN');
       try {
@@ -6149,7 +6590,7 @@ async function api(req, res, url) {
         FROM decisions d JOIN threads t ON t.id=d.thread_id
         LEFT JOIN projects pr ON pr.id=t.project_id
         LEFT JOIN agents ra ON ra.id=d.requested_by_agent_id
-        WHERE d.status IN ('decided','cancelled')
+        WHERE d.status IN ('decided','cancelled','returned')
         ORDER BY COALESCE(d.decided_at, d.cancelled_at, d.requested_at) DESC, d.id DESC LIMIT 8`).all()
         .map(d => ({ ...decisionView(d, { title: d.thread_title, status: d.thread_status,
             project_id: d.project_id, project_name: d.project_name }),
@@ -6175,7 +6616,9 @@ async function api(req, res, url) {
         done: db.prepare("SELECT COUNT(*) n FROM wiki_docs WHERE status='done'").get().n,
       };
     }
-    return send(res, 200, { agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), activeThreads: attachThreadAssignees(activeThreads), recentDecisions, upcomingMeetings, wikiCounts, teamSummaries, chief: chiefView(),
+    return send(res, 200, { chiefReviews: canSeeBoard && me.role === 'agent' ? chiefReviews(me.agent.id) : [],
+      leadReviews: canSeeBoard && me.role === 'agent' ? leadReviews(me.agent.id) : [],
+      agents, recent: recent.map(decorateEntry), projects, notices, decisionThreads: attachThreadAssignees(decisionThreads), activeThreads: attachThreadAssignees(activeThreads), recentDecisions, upcomingMeetings, wikiCounts, teamSummaries, chief: chiefView(),
       counts: { agents: agents.length, broken: agents.filter(a => a.broken).length,
         pendingAgents: agents.filter(a => a.status === 'pending').length,
         decisionPending: db.prepare("SELECT COUNT(*) n FROM threads WHERE decision_pending=1 AND status!='archived'").get().n,
@@ -6184,6 +6627,13 @@ async function api(req, res, url) {
         activeProjects: db.prepare("SELECT COUNT(DISTINCT project_id) n FROM threads WHERE status='active'").get().n,
         wikiFresh: wikiCounts.fresh,
         unusedDeliverables: db.prepare("SELECT COUNT(*) n FROM deliverables WHERE status='unused' AND COALESCE(is_test,0)=0").get().n,
+        generalNoticeUnacked: me.role === 'admin'
+          ? db.prepare(`SELECT COUNT(DISTINCT n.id) n FROM notices n JOIN agents a
+             ON a.status='active' AND (n.target_agent_id IS NULL OR n.target_agent_id=a.id)
+             LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=a.id
+             WHERE n.kind='general' AND k.notice_id IS NULL`).get().n
+          : db.prepare(`SELECT COUNT(*) n FROM notices n LEFT JOIN notice_acks k ON k.notice_id=n.id AND k.agent_id=?
+             WHERE n.kind='general' AND (n.target_agent_id IS NULL OR n.target_agent_id=?) AND k.notice_id IS NULL`).get(me.agent.id,me.agent.id).n,
         noticeUnacked: me.role === 'admin'
           ? db.prepare(`SELECT COUNT(*) n FROM agents a JOIN notices n
               ON n.kind!='canary' AND (n.target_agent_id IS NULL OR n.target_agent_id=a.id) AND ${NOT_BUILTIN_FEATURE_NOTICE}
