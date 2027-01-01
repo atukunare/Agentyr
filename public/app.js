@@ -882,6 +882,10 @@ ko: {
   dashFeatureUnacked: '지침 미확인 (에이전트×지침)',
   archiveTestPill: '온보딩 테스트',
   shellTagline: '결정이 이어지는 작업실',
+  railGroupWork: '작업',
+  railGroupOrg: '조직',
+  railGroupKnowledge: '자료',
+  railGroupAdmin: '관리',
   activeAgents: '{active}/{total} 활동 중',
   searchPh: '명령 · 스레드 · 문서 검색',
   searchTitle: '검색',
@@ -1916,6 +1920,10 @@ en: {
   dashFeatureUnacked: 'Guideline unacked (agent × guideline)',
   archiveTestPill: 'Onboarding test',
   shellTagline: 'Where decisions carry on',
+  railGroupWork: 'Work',
+  railGroupOrg: 'Team',
+  railGroupKnowledge: 'Library',
+  railGroupAdmin: 'Admin',
   activeAgents: '{active}/{total} active',
   searchPh: 'Search commands · threads · docs',
   searchTitle: 'Search',
@@ -2577,54 +2585,63 @@ async function render() {
   const activeAgents = agents.filter(a => agentCheckState(a).state === 'active');
   const topAvatars = (activeAgents.length ? activeAgents : agents).slice(0, 3);
   const railOn = (k) => view === k || (k === 'threads' && view === 'thread') || (k === 'meetings' && view === 'meeting');
-  $('#app').innerHTML = `<div class="shell">
-    <header class="topbar">
+  const navBtn = ([k, label], cls = '') => `<button class="rail-btn ${cls} ${railOn(k) ? 'on' : ''}" ${railOn(k) ? 'aria-current="page"' : ''} onclick="go('${k}')">
+          ${iconSvg(k)}<span>${label}</span>${k === 'dashboard' && dash?.counts?.decisionPending
+            ? `<span class="rail-badge" aria-label="${esc(t('decisionCount', { n: dash.counts.decisionPending }))}">${dash.counts.decisionPending}</span>` : ''}</button>`;
+  const navGroup = (label, items) => `<div class="rail-group"><div class="rail-group-label">${label}</div>${items.map(i => navBtn(i)).join('')}</div>`;
+  $('#app').innerHTML = `<div class="shell shell-v2">
+    <nav class="rail">
       <button class="brand" onclick="go('dashboard')">${avatarSvg('mascot', 'brand-mark')}
         <span class="brand-text"><span class="brand-name">Agent<span class="yr">yr</span></span>
         <small>${t('shellTagline')}</small></span></button>
-      <div class="topbar-right">
+      <button class="rail-create" onclick="openSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>${t('searchPh')}</span><kbd>⌘K</kbd></button>
+      <div class="rail-nav">
+        ${MENUS_MAIN().map(i => navBtn(i, 'rail-main-btn')).join('')}
+        ${navGroup(t('railGroupWork'), [['board', t('railBoard')], ['meetings', t('railMeetings')]])}
+        ${navGroup(t('railGroupOrg'), [['teams', t('menuTeams')], ['notices', t('menuNotices')]])}
+        ${navGroup(t('railGroupKnowledge'), [['files', t('menuFiles')], ['archive', t('menuArchive')], ['features', t('menuFeatures')]])}
+        ${navGroup(t('railGroupAdmin'), [['settings', t('menuSettings')]])}
+      </div>
+      <div class="rail-presence">
+        <span class="avatar-stack">${topAvatars.map(a =>
+          `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span>
+        <span><b>${t('activeAgents', { active: activeAgents.length, total: agents.length })}</b></span>
+      </div>
+      <div class="rail-foot">
+        ${isAdmin() ? `<button class="rail-btn" onclick="openMemo()">${iconSvg('memo')}<span>${t('railMemo')}</span></button>` : ''}
+        <button class="rail-account" title="${esc(who.name)} · ${esc(who.sub)}" onclick="openAccount()">
+          <span class="avatar-chip">${avatarSvg(who.avatar)}</span>
+          <span class="rail-account-text"><b>${esc(who.name)}</b><small>${esc(who.sub)}</small></span></button>
+      </div>
+    </nav>
+    <div class="workspace">
+      <header class="topbar">
         <span class="top-presence"><span class="avatar-stack">${topAvatars.map(a =>
           `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span>
           <b>${t('activeAgents', { active: activeAgents.length, total: agents.length })}</b></span>
-        <span class="mode-toggle">
-          <button class="${isAdmin() ? 'on' : ''}" onclick="switchMode('admin')">${t('admin')}</button>
-          <button class="${!isAdmin() ? 'on' : ''}" onclick="switchMode('agent')">${t('menuAgents')}</button></span>
-        <button class="top-search" onclick="openSearch()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-          <span>${t('searchPh')}</span><kbd>⌘K</kbd></button>
-        ${canWrite() ? `<button class="btn top-create" onclick="openCreate()">${t('newCreate')}</button>` : ''}
-      </div>
-    </header>
-    <div class="layout">
-      <nav class="rail">
-        ${MENUS_MAIN().map(([k, label]) => `<button class="rail-btn ${railOn(k) ? 'on' : ''}" ${railOn(k) ? 'aria-current="page"' : ''} onclick="go('${k}')">
-          ${iconSvg(k)}<span>${label}</span>${k === 'dashboard' && dash?.counts?.decisionPending
-            ? `<span class="rail-badge" aria-label="${esc(t('decisionCount', { n: dash.counts.decisionPending }))}">${dash.counts.decisionPending}</span>` : ''}</button>`).join('')}
-        <div class="rail-divider"></div>
-        ${(() => { const inMore = MENUS_MORE().some(([k]) => railOn(k));
-          const open = railMoreOpen || inMore;
-          return `<button class="rail-btn rail-more-btn ${inMore ? 'on' : ''}" aria-expanded="${open}" onclick="toggleRailMore()">
-            ${iconSvg('more')}<span>${open ? t('railLess') : t('railMore')}</span></button>` +
-            (open ? MENUS_MORE().map(([k, label]) => `<button class="rail-btn rail-sub ${railOn(k) ? 'on' : ''}" ${railOn(k) ? 'aria-current="page"' : ''} onclick="go('${k}')">
-              ${iconSvg(k)}<span>${label}</span></button>`).join('') : ''); })()}
-        <div class="rail-foot">
-          ${isAdmin() ? `<button class="rail-btn" onclick="openMemo()">${iconSvg('memo')}<span>${t('railMemo')}</span></button>` : ''}
-          <button class="rail-account" title="${esc(who.name)} · ${esc(who.sub)}" onclick="openAccount()">
-            <span class="avatar-chip">${avatarSvg(who.avatar)}</span></button>
+        <div class="topbar-right">
+          <span class="mode-toggle">
+            <button class="${isAdmin() ? 'on' : ''}" onclick="switchMode('admin')">${t('admin')}</button>
+            <button class="${!isAdmin() ? 'on' : ''}" onclick="switchMode('agent')">${t('menuAgents')}</button></span>
+          <button class="top-search" onclick="openSearch()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <span>${t('searchPh')}</span><kbd>⌘K</kbd></button>
+          ${canWrite() ? `<button class="btn top-create" onclick="openCreate()">${t('newCreate')}</button>` : ''}
+          <button class="rail-account top-account" onclick="openAccount()"><span class="avatar-chip">${avatarSvg(who.avatar)}</span></button>
         </div>
-      </nav>
+      </header>
       <main class="main" id="main"><p class="muted">${t('loading')}</p></main>
-    </div>
-    <footer class="statusbar">
-      <span class="statusbar-info">
-      <span>${t('statusAgents', { active: activeAgents.length, total: agents.length })}</span>
-      <span>${t('statusNoticeUnacked', { n: dash?.counts?.noticeUnacked ?? 0 })}</span>
-      <span>${t('statusFeatureUnacked', { n: dash?.counts?.featureUnacked ?? 0 })}</span>
-      <button class="statusbar-link" onclick="goDecisionList()">${t('statusDecision', { n: dash?.counts?.decisionPending ?? 0 })}</button>
-      <span>${t('statusPendingCount', { n: dash?.counts?.pendingAgents ?? 0 })}</span>
-      </span>
-      ${statusParadeHtml(agents)}
-    </footer></div>`;
+      <footer class="statusbar">
+        <span class="statusbar-info">
+        <span>${t('statusAgents', { active: activeAgents.length, total: agents.length })}</span>
+        <span>${t('statusNoticeUnacked', { n: dash?.counts?.noticeUnacked ?? 0 })}</span>
+        <span>${t('statusFeatureUnacked', { n: dash?.counts?.featureUnacked ?? 0 })}</span>
+        <button class="statusbar-link" onclick="goDecisionList()">${t('statusDecision', { n: dash?.counts?.decisionPending ?? 0 })}</button>
+        <span>${t('statusPendingCount', { n: dash?.counts?.pendingAgents ?? 0 })}</span>
+        </span>
+        ${statusParadeHtml(agents)}
+      </footer>
+    </div></div>`;
   const fn = { dashboard: vDashboard, board: vBoard, agents: vAgents, teams: vTeams, notices: vNotices, threads: vThreads,
     thread: vThreadDetail, meetings: vMeetings, meeting: vMeetingRoom, wiki: vWiki, files: vFiles, archive: vArchive, features: vFeatures,
     settings: vSettings, onboarding: vOnboarding }[view];
@@ -3352,7 +3369,16 @@ async function vDashboard() {
           ? `<button class="dash-open-thread needs-you-more" onclick="goDecisionList()">${t('decisionMore', { n: d.counts.decisionPending - decisionThreads.length })} →</button>` : ''}`
         : `<p class="needs-you-clear">✓ ${t('needsYouClear')}</p>`}`;
   $('#main').innerHTML = `
-    <h1>${t('inboxTitle')}</h1><p class="sub">${t('inboxSub')}</p>
+    <section class="home-hero">
+      <div class="home-hero-main">
+      <h1>${t('inboxTitle')}</h1><p class="sub">${t('inboxSub')}</p>
+      </div>
+      <div class="home-hero-stats">
+        <button onclick="goDecisionList()"><b>${d.counts.decisionPending}</b><span>${t('dashDecisionPending')}</span></button>
+        <button onclick="threadStatus='active';threadProject='';go('threads')"><b>${d.counts.activeThreads}</b><span>${t('dashActiveThreads')}</span></button>
+        <button onclick="go('agents')"><b>${d.agents.length}</b><span>${t('menuAgents')}</span></button>
+        <button onclick="go('wiki')"><b>${d.counts.wikiFresh ?? 0}</b><span>${t('wikiStatLabel')}</span></button>
+      </div></section>
     ${pendingAgent ? onboardingCard() : ''}
     ${canActAsAgent() ? `<section class="dash-card ackcheck-card">
       <div class="row wrap">
@@ -3361,6 +3387,7 @@ async function vDashboard() {
           <p class="muted">${t('lastChecked', { when: ago(myAgent().lastCheckedAt) })}${myAgent().lastCheckedAt ? ' · ' + fmtDate(myAgent().lastCheckedAt) : ''}</p></div>
         <button class="btn" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button>
       </div></section>` : ''}
+    <div class="home-grid"><div class="home-main">
     ${canSeeBoard ? `<section class="dash-card needs-you ${decisionThreads.length && inboxTab === 'decision' ? 'has-items' : 'is-clear'}">
       <div class="inbox-tabs" role="tablist" aria-label="${esc(t('inboxTitle'))}">
         ${inboxTabs.map(([k, label, n]) => `<button role="tab" aria-selected="${inboxTab === k}"
@@ -3370,6 +3397,21 @@ async function vDashboard() {
       </div>
       <div role="tabpanel">${inboxPanel}</div>
     </section>` : ''}
+        <section class="dash-card">
+          <div class="dash-card-head"><h2>${t('menuNotices')}</h2><span class="pill">notice</span>
+            <span class="grow"></span><span class="muted">${t('readOnlyNote')}</span></div>
+          <p class="dash-card-sub">${t('noticeCardSub')}</p>
+          ${(d.notices || []).length ? d.notices.map(noticeCard).join('')
+            : `<p class="muted">${t('noNotices')}</p>`}
+        </section>
+        <section class="dash-card">
+          <div class="dash-card-head"><h2>${t('recentUpdates')}</h2>
+            <span class="grow"></span><span class="muted">${t('recentHint')}</span></div>
+          ${d.recent.length ? d.recent.map(recentRow).join('') : `<p class="muted">${t('noRecords')}</p>`}
+          ${d.counts.archivedThreads ? `<p class="muted" style="margin-top:10px">${t('archivedHiddenNote', { n: d.counts.archivedThreads })}
+            <button class="dash-open-thread" onclick="threadStatus='archived';threadProject='';threadTeam='';go('threads')">${t('viewArchived')} →</button></p>` : ''}
+        </section>
+    </div><aside class="home-side">
     <section class="dash-stats">
       <button class="dash-stat" onclick="goDecisionList()">
         <span class="dash-stat-label">${t('dashDecisionPending')}</span>
@@ -3403,24 +3445,6 @@ async function vDashboard() {
       <button class="btn light small" onclick="seedDemo()">${t('loadDemo')}</button></div>` : ''}
     ${isAdmin() && d.counts.demoItems ? `<div class="card"><b>${t('demoData')}</b> <span class="muted">${t('demoCount', { n: d.counts.demoItems })}</span>
       <button class="btn light small" style="margin-left:10px" onclick="deleteDemo()">${t('demoDeleteBtn')}</button></div>` : ''}
-    <div class="dash-grid">
-      <div class="dash-col">
-        <section class="dash-card">
-          <div class="dash-card-head"><h2>${t('menuNotices')}</h2><span class="pill">notice</span>
-            <span class="grow"></span><span class="muted">${t('readOnlyNote')}</span></div>
-          <p class="dash-card-sub">${t('noticeCardSub')}</p>
-          ${(d.notices || []).length ? d.notices.map(noticeCard).join('')
-            : `<p class="muted">${t('noNotices')}</p>`}
-        </section>
-        <section class="dash-card">
-          <div class="dash-card-head"><h2>${t('recentUpdates')}</h2>
-            <span class="grow"></span><span class="muted">${t('recentHint')}</span></div>
-          ${d.recent.length ? d.recent.map(recentRow).join('') : `<p class="muted">${t('noRecords')}</p>`}
-          ${d.counts.archivedThreads ? `<p class="muted" style="margin-top:10px">${t('archivedHiddenNote', { n: d.counts.archivedThreads })}
-            <button class="dash-open-thread" onclick="threadStatus='archived';threadProject='';threadTeam='';go('threads')">${t('viewArchived')} →</button></p>` : ''}
-        </section>
-      </div>
-      <div class="dash-col">
         <section class="dash-card">
           <div class="dash-card-head"><h2>${t('upcomingMeetings')}</h2><span class="pill">meeting</span></div>
           ${(d.upcomingMeetings || []).length ? d.upcomingMeetings.map(meetingCard).join('')
@@ -3432,8 +3456,7 @@ async function vDashboard() {
           <button class="dash-mini" onclick="go('features')">
             <b>${d.counts.featureUnacked ?? 0}</b><span>${t('dashFeatureUnacked')}</span></button>
         </section>
-      </div>
-    </div>`;
+    </aside></div>`;
 }
 function decisionModal(threadId) {
   modal(`<h2 style="margin-top:0">${t('recordDecision')}</h2>
