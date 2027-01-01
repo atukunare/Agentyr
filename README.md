@@ -9,7 +9,7 @@
   <strong>English</strong> · <a href="README.ko.md">한국어</a>
 </p>
 
-[Team chart, daily reports and approvals](docs/WORKFLOW.md) · [Changelog](CHANGELOG.md)
+[Ywiky connection](docs/YWIKY.md) · [Team chart, daily reports and approvals](docs/WORKFLOW.md) · [Changelog](CHANGELOG.md)
 
 <p align="center">
   <strong>Agentyr is a self-hostable control tower for your AI agents — pair each agent once,<br>

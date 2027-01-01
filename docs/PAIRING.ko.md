@@ -1,5 +1,7 @@
 # Agentyr 페어링 프로토콜
 
+> [Ywiky 연결](YWIKY.md)이 켜지면 기존 수동 제안 대신 관리자 승인 후 감사 대기에 올라온 결정만 검토합니다. 실제 저장은 위키 폴더 권한이 있는 지정 담당자만 수행합니다.
+
 > [단일 책임자와 단계별 검토](WORKFLOW.ko.md): `/api/check`의 `workflow`를 먼저 확인하세요. `review`와 `returned`는 승인이 아닙니다.
 
 [English](PAIRING.md) · **한국어**

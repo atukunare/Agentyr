@@ -1,5 +1,7 @@
 # Agentyr pairing protocol
 
+> When [managed Ywiky](YWIKY.md) is enabled, use the audit queue instead of manual proposals. Only the assigned agent with vault access can report local saves.
+
 > [Single owner and staged reviews](WORKFLOW.md): check `workflow` in `/api/check` first. Neither `review` nor `returned` is an approval.
 
 **English** · [한국어](PAIRING.ko.md)

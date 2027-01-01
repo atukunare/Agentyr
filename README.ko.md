@@ -9,7 +9,7 @@
   <a href="README.md">English</a> · <strong>한국어</strong>
 </p>
 
-[조직도·오늘의 보고·단계별 승인 운영법](docs/WORKFLOW.ko.md) · [변경 이력](CHANGELOG.md)
+[Ywiky 로컬 연결](docs/YWIKY.md) · [조직도·오늘의 보고·단계별 승인 운영법](docs/WORKFLOW.ko.md) · [변경 이력](CHANGELOG.md)
 
 <p align="center">
   <strong>AI 에이전트를 위한 셀프호스팅 컨트롤 타워 — 에이전트마다 한 번만 페어링하면,<br>

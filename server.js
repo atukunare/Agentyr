@@ -2226,6 +2226,107 @@ function standingOrderStopHint(threadId) {
 }
 
 
+// A managed Ywiky workspace keeps project structure separate from decision
+// content. Existing notes stay put; arbitrary wiki text is never a local job.
+addColumn('wiki_sync_proposals','ywiky_decision_id','INTEGER');
+addColumn('decisions','ywiky_approved_project','INTEGER');
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_ywiky_decision ON wiki_sync_proposals(ywiky_decision_id)
+  WHERE ywiky_decision_id IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS ywiky_receipts(
+    project_id INTEGER PRIMARY KEY, wiki_doc_id INTEGER NOT NULL, agent_id INTEGER NOT NULL,
+    revision TEXT NOT NULL, checked_at TEXT NOT NULL);`);
+function ywConfig(){
+  const cfg=JSON.parse(getSetting('ywiky_v1','{}'));
+  const active=id=>Number.isSafeInteger(id) && !!db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(id);
+  const capable=Array.isArray(cfg.capable)?[...new Set(cfg.capable.filter(active))]:[];
+  const owner=capable.includes(cfg.owner)?cfg.owner:null;
+  const team=cfg.team && db.prepare('SELECT id FROM teams WHERE id=? AND merged_into IS NULL').get(cfg.team)?.id || null;
+  return {enabled:cfg.enabled===true,owner,team,capable};
+}
+function ywIndex(){
+  if(!ywConfig().enabled)return;
+  const projects=db.prepare("SELECT id,name FROM projects WHERE demo_key IS NULL AND archived_at IS NULL").all();
+  let count=0;
+  for(const p of projects){
+    const current=db.prepare('SELECT id FROM wiki_docs WHERE project_id=? AND sync_canonical=1 ORDER BY id LIMIT 1').get(p.id);
+    if(current)continue;
+    const matched=db.prepare("SELECT id FROM wiki_docs WHERE project_id=? AND lower(trim(title))=lower(trim(?)) AND demo_key IS NULL ORDER BY id LIMIT 1").get(p.id,p.name);
+    if(matched)db.prepare('UPDATE wiki_docs SET sync_canonical=1 WHERE id=?').run(matched.id);
+    else {
+      const link=`[[project:${p.id}]]`;
+      db.prepare(`INSERT INTO wiki_docs(project_id,title,body,created_by,sync_canonical)
+        VALUES(?,?,?,'Agentyr',1)`).run(p.id,p.name,link);
+    }
+    count++;
+  }
+  return count;
+}
+function ywClean(value){
+  return String(value||'').replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/[\[\]<>`]/g,'').trim().slice(0,700);
+}
+function ywAuditItems(){
+  return db.prepare(`SELECT d.id, t.project_id projectId, d.thread_id threadId, e.id entryId, d.decided_at decidedAt,
+     p.name projectName, t.title, d.question, d.scope
+    FROM decisions d JOIN threads t ON t.id=d.thread_id
+    JOIN projects p ON p.id=t.project_id JOIN entries e ON e.id=d.decision_entry_id AND e.thread_id=t.id
+    WHERE d.status='decided' AND d.outcome='approve' AND e.kind='decision'
+      AND (d.ywiky_approved_project=t.project_id OR (d.ywiky_approved_project IS NULL AND e.author_admin_id IS NOT NULL))
+      AND e.author_agent_id IS NULL
+      AND p.archived_at IS NULL AND p.demo_key IS NULL AND t.demo_key IS NULL AND e.demo_key IS NULL
+      AND t.status!='archived'
+      AND NOT EXISTS (SELECT 1 FROM wiki_sync_sources s JOIN wiki_sync_proposals r ON r.id=s.proposal_id
+         WHERE s.entry_id=e.id AND r.status!='rejected')
+      AND NOT EXISTS (SELECT 1 FROM wiki_sync_proposals w WHERE w.ywiky_decision_id=d.id)
+    ORDER BY d.id`).all().map(r=>({...r,question:ywClean(r.question||r.title),scope:ywClean(r.scope)}));
+}
+function ywManifest(cfg=ywConfig()){
+  if(!cfg.enabled)return [];
+  const jobs=db.prepare(`SELECT p.id projectId, p.name, w.id docId
+    FROM projects p JOIN wiki_docs w ON w.project_id=p.id AND w.sync_canonical=1
+    WHERE p.archived_at IS NULL AND p.demo_key IS NULL AND w.demo_key IS NULL
+    ORDER BY p.sort_order,p.id`).all();
+  const records=db.prepare(`SELECT id proposalId,ywiky_decision_id decisionId,thread_id threadId,title,body,
+      decided_at decidedAt FROM wiki_sync_proposals
+      WHERE status IN ('approved','applied') AND ywiky_decision_id IS NOT NULL AND project_id=? AND wiki_doc_id=?
+      ORDER BY id`);
+  const receipt=db.prepare("SELECT agent_id,revision,checked_at FROM ywiky_receipts WHERE project_id=?");
+  return jobs.map(row=>{
+    const items=records.all(row.projectId,row.docId);
+    const revision=wikiSyncHash(JSON.stringify([row.projectId,row.docId,row.name,items]));
+    const ack=receipt.get(row.projectId);
+    const ready=!!cfg.owner && ack?.agent_id===cfg.owner && ack.revision===revision;
+    return {...row,items,revision,ready,checkedAt:ready?ack.checked_at:null};
+  });
+}
+function ywRole(cfg,aid){
+  return {writer:!!aid && cfg.enabled && cfg.owner===aid, auditor:!!aid && cfg.enabled &&
+    !!cfg.team && teamMemberIds(cfg.team).includes(aid)};
+}
+function ywState(me){
+  const cfg=ywConfig(),role=ywRole(cfg,me.agent?.id);
+  const projects=ywManifest(cfg).map(({items,...p})=>({...p,decisions:items.length}));
+  const audit=cfg.enabled && (role.auditor || me.role==='admin')?ywAuditItems():[];
+  const here=JSON.parse(getSetting('ywiky_last_check','{}'));
+  return {...cfg,...role,projects,audit,checkedAt:cfg.enabled && cfg.owner && here.owner===cfg.owner?here.at:null,
+    pending:projects.filter(x=>!x.ready).length};
+}
+function ywCheck(aid){
+  const cfg=ywConfig();
+  if(!cfg.enabled)return null;
+  const role=ywRole(cfg,aid);
+  if(!role.auditor&&!role.writer)return {managed:true};
+  const audit=role.auditor?ywAuditItems().map(x=>x.id):[];
+  return {managed:true,...role,audit,localPending:role.writer?ywManifest(cfg).filter(p=>!p.ready).length:0,
+    ...(audit.length?{auditPath:'/api/ywiky',afterVerification:'POST /api/ywiky/audit/{decisionId} with entryId and projectId. Only verified administrator approvals. No external action.'}:{}),
+    ...(role.writer?{localOnly:'A local writer with vault access must save and verify each project file. Never mark a download as saved.'}:{})};
+}
+function ywAtomic(fn){
+  db.exec('BEGIN IMMEDIATE');
+  try{const value=fn();db.exec('COMMIT');return value;}
+  catch(e){db.exec('ROLLBACK');throw e;}
+}
+if(ywConfig().enabled)ywAtomic(ywIndex);
+
 // ---- Ywiky approval sync (Agentyr 2.0 step 5) ----
 // Statuses: pending (awaiting approval) -> conflict (target changed,
 // parked for re-review, never overwritten) -> approved (appended to the
@@ -2344,7 +2445,7 @@ function wikiSyncView(r, me = null) {
     appliedNote: r.applied_note || '',
     awaitingLocal: r.status === 'approved',
     canApprove: me ? canApproveWikiSync(me) : false,
-    canApply: me ? canApplyWikiSync(me, r, thread) : false,
+    managed: !!r.ywiky_decision_id, canApply: !!me && !r.ywiky_decision_id && canApplyWikiSync(me,r,thread),
     ...linkFields('/#/wiki') };
 }
 // What this agent must act on, cursor-independent like pending decisions:
@@ -3496,6 +3597,86 @@ async function api(req, res, url) {
     return true;
   };
 
+  // The web server never receives local paths, user files or a second token.
+  if(p==='/api/ywiky' && method==='GET'){
+    if(!needAny())return;
+    return send(res,200,ywState(me));
+  }
+  if(p==='/api/admin/ywiky' && method==='PUT'){
+    if(!needAdmin())return;
+    if(typeof body.enabled!=='boolean')return send(res,400,{error:'enabled required'});
+    const cfg=ywConfig();
+    if(!body.enabled){
+      setSetting('ywiky_v1',JSON.stringify({...cfg,enabled:false}));
+      return send(res,200,ywState(me));
+    }
+    const {owner,team,capable}=body;
+    if(!Array.isArray(capable)||!capable.includes(owner)||!capable.every(id=>Number.isSafeInteger(id)&&
+      db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(id))||
+      (team!=null&&(!Number.isSafeInteger(team)||!db.prepare("SELECT 1 FROM teams WHERE id=? AND merged_into IS NULL").get(team))))
+      return send(res,400,{error:'Choose a local-capable agent and a valid audit team or leave the team unset'});
+    if(db.prepare("SELECT 1 FROM wiki_sync_proposals WHERE ywiky_decision_id IS NULL AND status IN ('pending','conflict','approved')").get())
+      return send(res,409,{error:'Finish previous wiki proposals first'});
+    ywAtomic(()=>{
+      setSetting('ywiky_v1',JSON.stringify({enabled:true,owner,capable:[...new Set(capable)],team:team??null}));
+      if(!cfg.enabled || cfg.owner!==owner)setSetting('ywiky_last_check','{}');
+      ywIndex();
+    });
+    return send(res,200,ywState(me));
+  }
+  if(p==='/api/ywiky/queue' && method==='GET'){
+    if(!needAgent())return;
+    const cfg=ywConfig();
+    if(!ywRole(cfg,me.agent.id).writer || me.preview)return send(res,403,{error:'Assigned local writer required'});
+    return send(res,200,{owner:cfg.owner,projects:ywManifest(cfg)});
+  }
+  if(p==='/api/ywiky/receipt' && method==='POST'){
+    if(!needAgent())return;
+    const cfg=ywConfig();
+    if(!ywRole(cfg,me.agent.id).writer)return send(res,403,{error:'Assigned local writer required'});
+    const rows=body.verified, jobs=ywManifest(cfg);
+    if(!Array.isArray(rows)||!rows.length||new Set(rows.map(r=>r?.projectId)).size!==rows.length ||
+       !rows.every(r=>r && jobs.some(j=>j.projectId===r.projectId&&j.docId===r.docId&&j.revision===r.revision)))
+      return send(res,409,{error:'Missing or outdated readback. Reload the queue.'});
+    const at=nowIso();
+    ywAtomic(()=>{
+      for(const r of rows){
+        db.prepare(`INSERT OR REPLACE INTO ywiky_receipts(project_id,wiki_doc_id,agent_id,revision,checked_at)
+          VALUES(?,?,?,?,?)`).run(r.projectId,r.docId,cfg.owner,r.revision,at);
+        db.prepare(`UPDATE wiki_sync_proposals SET status='applied',applied_by=?,applied_by_agent_id=?,applied_at=?
+          WHERE project_id=? AND wiki_doc_id=? AND status='approved' AND ywiky_decision_id IS NOT NULL`)
+          .run(me.agent.name,cfg.owner,at,r.projectId,r.docId);
+      }
+      setSetting('ywiky_last_check',JSON.stringify({owner:cfg.owner,at}));
+    });
+    return send(res,200,{ok:true,count:rows.length,at});
+  }
+  const auditMatch=/^\/api\/ywiky\/audit\/(\d+)$/.exec(p);
+  if(auditMatch && method==='POST'){
+    if(!needAgent())return;
+    const cfg=ywConfig(),id=Number(auditMatch[1]);
+    if(!ywRole(cfg,me.agent.id).auditor)return send(res,403,{error:'Assigned audit team required'});
+    const item=ywAuditItems().find(x=>x.id===id);
+    if(!item || body.entryId!==item.entryId || body.projectId!==item.projectId)
+      return send(res,409,{error:'Only outstanding administrator-approved decisions can be audited'});
+    const doc=canonicalWikiDoc(item.projectId);
+    if(!doc?.sync_canonical)return send(res,409,{error:'No canonical project document'});
+    const title=item.question, timestamp=nowIso();
+    // No user-supplied replacement text can ride along with the approval.
+    const addition=`${item.decidedAt.slice(0,10)} UTC · #${item.id} · ${lang==='ko'?'관리자 승인':'Admin approved'}${item.scope?'\n\n'+item.scope:''}`;
+    const pid=ywAtomic(()=>{
+      const proposal=Number(db.prepare(`INSERT INTO wiki_sync_proposals
+          (project_id,wiki_doc_id,thread_id,title,body,status,created_by,created_by_agent_id,decided_by,decided_at,ywiky_decision_id)
+          VALUES(?,?,?,?,?,'approved',?,?,'Admin',?,?)`)
+          .run(item.projectId,doc.id,item.threadId,title,addition,me.agent.name,me.agent.id,item.decidedAt,id).lastInsertRowid);
+      db.prepare('INSERT INTO wiki_sync_sources(proposal_id,entry_id,thread_id) VALUES(?,?,?)').run(proposal,item.entryId,item.threadId);
+      const block=`\n\n## ${title}\n\n${addition}\n\n[[thread:${item.threadId}]] · #${item.entryId}\n${wikiSyncMarker(proposal)}`;
+      db.prepare("UPDATE wiki_docs SET body=coalesce(body,'') || ?,updated_at=datetime('now') WHERE id=?").run(block,doc.id);
+      return proposal;
+    });
+    return send(res,201,{ok:true,proposalId:pid,docId:doc.id,at:timestamp});
+  }
+
   // Bridge agents admin API (settings card; key stays server-side).
   if (p.startsWith('/api/admin/bridges')) {
     await bridge.handleApi({ p, method, body,
@@ -4187,7 +4368,7 @@ async function api(req, res, url) {
   if ((p === '/api/check' || p === '/api/state') && method === 'GET') {
     if (!needAgent()) return;
     const reviews = chiefReviews(me.agent.id), leads = leadReviews(me.agent.id), ownReviews = myReviewRequests(me.agent.id);
-    const peerReviews=reviewAssignments(me.agent.id);
+    const peerReviews=reviewAssignments(me.agent.id),ywiky=ywCheck(me.agent.id);
     const workflow={singleOwner:singleOwner(),leadReview:leadReviewEnabled(),chiefReview:chiefReviewEnabled(),ownerOnlyApproval:chiefReviewEnabled(),
       ...(singleOwner()?{roles:'Use current GET /api/teams for roles and current thread.ownerAgentId for responsibility, not historical rosters in notices. Team slots and approval notes are reference only, not a task queue or permission. One owner submits each report. Peer review is a reply, not another assignment. Others participate by @mention. Never resume stopped work.',
         assignment:'Team leads assign their own threads as needed with PUT /api/threads/{threadId}: assigneeAgentId and optional reviewerAgentId. Assignment is not approval.'}:{}),
@@ -4218,13 +4399,13 @@ async function api(req, res, url) {
       const cursor = issueDeltaCursor();
       // Pending decisions alone are not new work for the agent (they wait
       // on the admin); everything else new flips hasNewWork.
-      const hasNewWork = peerReviews.length > 0 || reviews.length > 0 || leads.length > 0 || delta.threads.length > 0 || delta.mentions.length > 0 ||
+      const hasNewWork = !!(ywiky?.audit?.length || ywiky?.localPending) || peerReviews.length > 0 || reviews.length > 0 || leads.length > 0 || delta.threads.length > 0 || delta.mentions.length > 0 ||
         delta.notices.length > 0 || delta.meetings.length > 0 ||
         delta.meetingMessages.count > 0 || delta.wikiTasks.length > 0 || !!delta.sharedDoc;
       return send(res, 200, { hasNewWork,
         delta: { since: sinceEcho, cursor,
           cursorHint: 'Server-issued cursor: pass it back verbatim as ?since=<cursor> on the next check; only changes after it come back.',
-          ...delta, workflow, peerReviews, chiefReviews: reviews, leadReviews: leads, reviewRequests: ownReviews },
+          ...delta, workflow, ywiky, peerReviews, chiefReviews: reviews, leadReviews: leads, reviewRequests: ownReviews },
         counts: { peerReviews:peerReviews.length, chiefReviews: reviews.length, leadReviews: leads.length, threads: delta.threads.length, mentions: delta.mentions.length,
           notices: delta.notices.length, decisions: delta.decisions.length,
           meetings: delta.meetings.length, meetingMessages: delta.meetingMessages.count,
@@ -4290,7 +4471,7 @@ async function api(req, res, url) {
         approval: x.approval, isLeader: x.leader_agent_id === aid,
         leaderId: x.leader_agent_id || null, leaderHandle: x.leader_handle || null,
         leaderName: x.leader_name || null, ...linkFields(teamPath(x.team_id)) }));
-    const hasNewWork = peerReviews.length > 0 || reviews.length > 0 || leads.length > 0 || notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
+    const hasNewWork = !!(ywiky?.audit?.length || ywiky?.localPending) || peerReviews.length > 0 || reviews.length > 0 || leads.length > 0 || notices.length > 0 || threads.length > 0 || meetings.length > 0 ||
       meetingMessages.length > 0 || wikiTasks.length > 0 || !!sharedDoc;
     const chief = chiefView();
     const standingOrders = myActiveStandingOrders(aid);
@@ -4298,7 +4479,7 @@ async function api(req, res, url) {
     return send(res, 200, { hasNewWork, cursor: issueDeltaCursor(), agent: agentView(me.agent),
       chief: { isChief: isChief(aid), chief, chiefHandle: chief?.handle || null },
       flashdrive: { enabled: flashdriveEnabled() },
-      pending: { workflow, peerReviews, chiefReviews: reviews, leadReviews: leads, reviewRequests: ownReviews, notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots, standingOrders, wikiSync },
+      pending: { workflow, ywiky, peerReviews, chiefReviews: reviews, leadReviews: leads, reviewRequests: ownReviews, notices, assignedThreads: threads, upcomingMeetings: meetings, meetingMessages, wikiTasks, sharedDoc, teamSlots, standingOrders, wikiSync },
       counts: { peerReviews:peerReviews.length, chiefReviews: reviews.length, leadReviews: leads.length, notices: notices.length, threads: threads.length, meetings: meetings.length,
         meetingMessages: meetingMessages.length, wikiTasks: wikiTasks.length,
         sharedDoc: sharedDoc ? 1 : 0, standingOrders: standingOrders.length,
@@ -4556,6 +4737,7 @@ async function api(req, res, url) {
     const info = db.prepare('INSERT INTO projects(name,parent_id,sort_order) VALUES(?,?,?)')
       .run(String(body.name).trim(), body.parentId || null, max + 1);
     const pid = Number(info.lastInsertRowid);
+    ywIndex();
     return send(res, 201, { id: pid, ...linkFields(projectPath(pid)) });
   }
   const projMatch = /^\/api\/projects\/(\d+)$/.exec(p);
@@ -4570,6 +4752,10 @@ async function api(req, res, url) {
              : nameEdited ? String(body.name) : cur.name,
            body.sortOrder !== undefined ? Number(body.sortOrder) : cur.sort_order,
            nameEdited ? null : cur.demo_key, cur.id);
+    if(ywConfig().enabled && body.name!==undefined){
+      db.prepare("UPDATE wiki_docs SET title=?,updated_at=datetime('now') WHERE project_id=? AND sync_canonical=1 AND title=?")
+        .run(String(body.name).trim(),cur.id,cur.name);
+    }
     return send(res, 200, { ok: true, id: cur.id, ...linkFields(projectPath(cur.id)) });
   }
   const projActionMatch = /^\/api\/projects\/(\d+)\/(archive|unarchive)$/.exec(p);
@@ -4598,6 +4784,7 @@ async function api(req, res, url) {
         threadCount = db.prepare(`UPDATE threads SET status=COALESCE(status_before_project_archive,'active'),
             status_before_project_archive=NULL, archived_via_project_id=NULL, updated_at=datetime('now')
           WHERE archived_via_project_id=?`).run(rootId).changes;
+        ywIndex();
         broadcastProjectNotice('unarchived', cur, threadCount);
       }
       db.exec('COMMIT');
@@ -4951,6 +5138,7 @@ async function api(req, res, url) {
       attachReporting([t]);
       const decisions = threadDecisions(tid, 20);
       return send(res, 200, { thread: attachThreadAssignees(t), entries: db.prepare('SELECT * FROM entries WHERE thread_id=? ORDER BY id').all(tid).map(decorateEntry),
+        ywikyEnabled:ywConfig().enabled, ywikyDocId:t.project_id && ywConfig().enabled?canonicalWikiDoc(t.project_id)?.id:null,
         chiefReviewEnabled: chiefReviewEnabled(), chiefId: chiefAgentId(), leadId: threadLeaderId(tid),
         decisions, pendingDecision: decisions.find(d => d.status === 'pending') || null,
         standingOrders: threadStandingOrders(tid, me),
@@ -5231,6 +5419,10 @@ async function api(req, res, url) {
         if (action === 'hold') holdDecision(tid);
         else decidedRow = closeDecision(tid, { outcome: action,
           decidedBy: viaAgent ? '@' + me.agent.handle : adminDisplayName(), entryId: eid });
+        // Environment-password admins may not yet have a numeric account.
+        // Persist positive proof of the authenticated path and original project.
+        if (action==='approve' && me.role==='admin' && !viaAgent && decidedRow && t.project_id)
+          db.prepare('UPDATE decisions SET ywiky_approved_project=? WHERE id=?').run(t.project_id,decidedRow.id);
         db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(tid);
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -5813,6 +6005,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/wiki/sync-proposals' && method === 'POST') {
     if (!needAny()) return;
+    if(ywConfig().enabled)return send(res,409,{error:'Ywiky: use the audit queue for administrator-approved decisions'});
     const rawIds = body.entryIds ?? body.entry_ids;
     if (!Array.isArray(rawIds) || !rawIds.length)
       return send(res, 400, { error: 'entryIds required (the selected source records)' });
@@ -5919,6 +6112,8 @@ async function api(req, res, url) {
     const proposal = db.prepare('SELECT * FROM wiki_sync_proposals WHERE id=?').get(proposalId);
     if (!proposal) return send(res, 404, { error: 'no wiki sync proposal' });
     const action = wikiSyncMatch[2] || '';
+    if(proposal.ywiky_decision_id && method!=='GET')
+      return send(res,409,{error:'Managed decisions require the assigned local agent to verify the saved project'});
     const actor = me.role === 'admin' ? adminDisplayName() : me.agent.name;
     const actorAgentId = me.role === 'agent' ? me.agent.id : null;
     if (!action && method === 'GET')
@@ -6082,7 +6277,7 @@ async function api(req, res, url) {
     const td = db.prepare('SELECT * FROM wiki_task_docs').all();
     const syncProposals = db.prepare('SELECT * FROM wiki_sync_proposals ORDER BY id DESC')
       .all().map(r => wikiSyncView(r, me));
-    return send(res, 200, { docs: docs.map(d => withLink(decorateTeam(d), wikiDocPath(d.id))),
+    return send(res, 200, { ywiky:ywState(me), docs: docs.map(d => withLink(decorateTeam(d), wikiDocPath(d.id))),
       syncProposals,
       tasks: tasks.map(t => ({ ...wikiTaskView({ ...t }), docIds: td.filter(x => x.task_id === t.id).map(x => x.doc_id) })) });
   }
@@ -6103,6 +6298,10 @@ async function api(req, res, url) {
     if (!needAny()) return;
     const doc = db.prepare('SELECT * FROM wiki_docs WHERE id=?').get(Number(wikiDocMatch[1]));
     if (!doc) return send(res, 404, { error: 'no wiki doc' });
+    if(ywConfig().enabled && doc.sync_canonical){
+      if(me.role!=='admin')return send(res,403,{error:'Project document: use the approved decision queue'});
+      if(body.projectId!==undefined&&Number(body.projectId)!==doc.project_id)return send(res,409,{error:'Project document cannot be reassigned'});
+    }
     const teamSel = parseTeamId(body);
     if (teamSel?.error) return send(res, 400, { error: teamSel.error });
     db.prepare("UPDATE wiki_docs SET title=?, body=?, project_id=?, team_id=?, updated_at=datetime('now') WHERE id=?")
@@ -6166,6 +6365,8 @@ async function api(req, res, url) {
       if (!docBody) return send(res, 400, { error: 'body required' });
       const thread = task.thread_id ? db.prepare('SELECT * FROM threads WHERE id=?').get(task.thread_id) : null;
       const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
+      if(ywConfig().enabled && body.wikiDocId && db.prepare('SELECT 1 FROM wiki_docs WHERE id=? AND sync_canonical=1').get(Number(body.wikiDocId)))
+        return send(res,409,{error:'Managed documents cannot be replaced by task submissions'});
       let did;
       db.exec('BEGIN');
       try {

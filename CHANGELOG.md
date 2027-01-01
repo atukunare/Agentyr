@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- **[Ywiky](docs/YWIKY.md)**: project documents, audit of administrator-approved decisions and a designated local Markdown writer with readback receipts.
+
 - **Organization chart:** connected chief, team leads and members; create a team with a name and lead, then assign work per thread. No approval notes or pre-defined jobs are required.
 - **Teams:** organization chart, drag or tap to transfer a member, administrator-only 30-day outcome scores and drill-down counts.
 - **Work:** optional single accountable owner and one peer reviewer, plus mentions. Today’s reports replaces the Kanban UI without removing the existing board API.
