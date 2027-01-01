@@ -93,23 +93,7 @@ try {
   check('empty DB: first-run onboarding needed + host-based public URL',
     r.json.onboarding.needed === true && r.json.onboarding.agentCount === 0 &&
     r.json.onboarding.profileSet === false && r.json.avatar === 'person' && r.json.publicUrl === BASE, JSON.stringify(r.json));
-  const avatarPixels = Buffer.alloc(160*160*4, 127).toString('base64');
-  check('profile upload is admin only', (await req('PUT','/api/admin/profile',{body:{avatarPixels}})).status===401);
-  check('profile rejects unprocessed files', (await req('PUT','/api/admin/profile',
-    {cookie:admin,body:{avatarPixels:'not pixels'}})).status===400);
-  const profileRes=await req('PUT','/api/admin/profile',{cookie:admin,body:{avatarPixels}});
-  const photoPath='/api/admin-avatar/'+profileRes.json.avatar;
-  const storedPhoto=await fetch(BASE+photoPath,{headers:{Cookie:admin}});
-  const png=Buffer.from(await storedPhoto.arrayBuffer());
-  check('stored profile image has a private URL and a fixed PNG size',
-    profileRes.status===200 && storedPhoto.status===200 && storedPhoto.headers.get('content-type')==='image/png' &&
-    png.subarray(1,4).toString()==='PNG' && png.readUInt32BE(16)===160 && png.readUInt32BE(20)===160 &&
-    (await req('GET',photoPath)).status===401);
-  check('sessions return a reference not image data',
-    (await req('GET','/api/me',{cookie:admin})).json.avatar===profileRes.json.avatar &&
-    /^pic-0-[a-f0-9]{20}$/.test(profileRes.json.avatar));
   r = await req('PUT', '/api/admin/profile', { cookie: admin, body: { name: 'Park', avatar: 'mascot' } });
-  check('switching back to a preset retires the upload',(await req('GET',photoPath,{cookie:admin})).status===404);
   check('onboarding step 1: admin profile saved', r.status === 200 && r.json.onboarding.profileSet === true);
   r = await req('GET', '/api/me', { cookie: admin });
   check('onboarding still needed until first agent exists', r.json.onboarding.needed === true);
@@ -312,15 +296,7 @@ try {
   // is registered into the library, once, keyed by its relative path.
   const fdMount = path.join(dataDir, 'flashdrive');
   fs.mkdirSync(path.join(fdMount, 'from-mac'), { recursive: true });
-  // The scanner compares integer Date.now() with fractional filesystem mtimes.
-  // Make the fixture a settled file even when written in the scan's millisecond.
-  const writeDriveFixture = (content, ageMs) => {
-    const file = path.join(fdMount, 'from-mac', 'hello.txt');
-    fs.writeFileSync(file, content);
-    const modified = new Date(Date.now() - ageMs);
-    fs.utimesSync(file, modified, modified);
-  };
-  writeDriveFixture('from mac', 2000);
+  fs.writeFileSync(path.join(fdMount, 'from-mac', 'hello.txt'), 'from mac');
   fs.writeFileSync(path.join(fdMount, '.DS_Store'), 'junk');
   fs.writeFileSync(path.join(fdMount, 'half.part'), 'junk');
   r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
@@ -337,7 +313,7 @@ try {
   r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
   check('reverse sync re-scan registers nothing twice (incl. outbound copies)',
     r.status === 200 && r.json.imported === 0 && r.json.synced === 0, JSON.stringify(r.json));
-  writeDriveFixture('from mac, edited longer', 1000);
+  fs.writeFileSync(path.join(fdMount, 'from-mac', 'hello.txt'), 'from mac, edited longer');
   r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
   const r2 = await req('GET', '/api/files', { cookie: admin });
   check('edited drive file refreshes the same library record, no duplicate',
@@ -401,8 +377,6 @@ try {
     r.status === 403 && r.json.error === 'Onboarding incomplete', JSON.stringify(r.json));
   r = await req('GET', '/api/threads', { token: tok1 });
   check('pending agent work endpoint -> 403', r.status === 403);
-  check('live stream requires a signed-in viewer', (await req('GET','/api/live/stream')).status===401);
-  check('pending agents cannot subscribe', (await req('GET','/api/live/stream',{token:tok1})).status===403);
   r = await req('POST', '/api/agent/intro', { token: tok1, body: { connectionType: 'api', intervalMinutes: 30,
     quietHours: '23:00-08:00', intro: '수집 담당', name: 'Hacked', handle: 'hacked',
     role: '수집·리서치', avatar: 'pickle',
@@ -1144,12 +1118,12 @@ try {
     r.json.agents.find(a => a.id === agent1).currentWork.url === `${BASE}/#/thread/${oldThread}`);
   const appSrcNeeds = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   const cssSrcNeeds = fs.readFileSync(path.join(root, 'public', 'style.css'), 'utf8');
-  check('frontend review list + wait pill + preview + current work wired (ko/en)',
-    appSrcNeeds.includes('review-list') && appSrcNeeds.includes('decisionWaitPill') &&
+  check('frontend needs-you tray + wait pill + preview + current work wired (ko/en)',
+    appSrcNeeds.includes('needs-you') && appSrcNeeds.includes('decisionWaitPill') &&
     appSrcNeeds.includes('decisionPreviewHtml') && appSrcNeeds.includes('currentWorkLineHtml') &&
     appSrcNeeds.includes('decision-rank') && appSrcNeeds.includes('오래 기다린 순') &&
     appSrcNeeds.includes('Only what needs a person') &&
-    cssSrcNeeds.includes('.review-grid') && cssSrcNeeds.includes('.decision-preview') &&
+    cssSrcNeeds.includes('.needs-you.has-items') && cssSrcNeeds.includes('.decision-preview') &&
     cssSrcNeeds.includes('.current-work'));
   // Step 3 decision inbox: active zone excludes decision-pending threads,
   // recent zone records closed decisions; rail is 4 menus + 더보기 and the
@@ -1162,49 +1136,17 @@ try {
     JSON.stringify((r.json.activeThreads || []).map(x => x.id)));
   check('inbox recent zone is an array before approvals close',
     Array.isArray(r.json.recentDecisions));
-  check('review inbox keeps routing, permissions and project grouping',
-    appSrcNeeds.includes('reviewPanel(data,previous)') && appSrcNeeds.includes('parentSection(view)') &&
-    appSrcNeeds.includes('groupReviews()') && appSrcNeeds.includes('pinProject(') &&
-    appSrcNeeds.includes('const actions = isAdmin() && x.decision_pending && !previous') &&
-    appSrcNeeds.includes('workspaceShell(dash, who, agents)') &&
-    appSrcNeeds.includes('showSettingsPane(key)') && appSrcNeeds.includes('function agentPreferences()') &&
-    cssSrcNeeds.includes('.review-grid.reading .review-list') && cssSrcNeeds.includes('.phone-back'));
-  check('frontend inbox tabs + 3-menu rail + three-pane thread + measured presence wired',
+  check('frontend inbox tabs + 4-menu rail + three-pane thread + measured presence wired',
     appSrcNeeds.includes('inboxTabDecision') && appSrcNeeds.includes('inboxTabActive') &&
     appSrcNeeds.includes('inboxTabRecent') && appSrcNeeds.includes("menuDashboard: '받은함'") &&
-    appSrcNeeds.includes("menuWiki: '위키'") &&
+    appSrcNeeds.includes("menuWiki: '지식'") &&
     appSrcNeeds.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
-    /const MENUS_MAIN = [^;]*'wiki'/.test(appSrcNeeds) && !/const MENUS_MAIN = [^;]*'agents'/.test(appSrcNeeds) &&
-    appSrcNeeds.includes("['settings','menuSettings'],['agents','menuAgents'],['teams','menuTeams']") &&
+    appSrcNeeds.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
     appSrcNeeds.includes('thread-panes') && appSrcNeeds.includes('threadPaneFilter') &&
     appSrcNeeds.includes('agentCheckState') && appSrcNeeds.includes('agentPresenceUnknown') &&
     appSrcNeeds.includes('searchNoResults') &&
     cssSrcNeeds.includes('.inbox-tab') && cssSrcNeeds.includes('.thread-panes') &&
     cssSrcNeeds.includes('.rail-badge') && cssSrcNeeds.includes(':focus-visible'));
-  check('workspace index is shared by projects, wiki, agents, teams and settings',
-    appSrcNeeds.includes('mountWorkspace(canvas)') && appSrcNeeds.includes('projectIndex()') &&
-    appSrcNeeds.includes('indexRecords(body,rows)') && appSrcNeeds.includes('workspace-index') &&
-    cssSrcNeeds.includes('.workspace-layout.browse-index') && cssSrcNeeds.includes('var(--index-size)'));
-  check('thread reader has hidden context and per-entry actions',
-    appSrcNeeds.includes('id="context-panel" hidden') && appSrcNeeds.includes('more-menu" data-popup') &&
-    appSrcNeeds.includes('focusComposer()') && appSrcNeeds.includes('class="compose-fold"'));
-  // Exercise the actual ordering helper with simultaneous, archived and pending work.
-  const rowHelpers = appSrcNeeds.slice(appSrcNeeds.indexOf('const lastChange ='), appSrcNeeds.indexOf('function toggleReviewGrouping'));
-  const orderedFeed = (await import('node:vm')).runInNewContext(rowHelpers + ';inboxRows', {parseDbTime: Date.parse});
-  const feed = orderedFeed({inboxThreads:[
-    {id:1,status:'active',last_entry_at:'2026-11-05T10:00:00Z',last_entry_id:10},
-    {id:2,status:'done',last_entry_at:'2026-11-05T11:00:00Z',last_entry_id:12},
-    {id:3,status:'archived',updated_at:'2026-11-05T12:00:00Z'},
-    {id:4,status:'active',decision_pending:1,last_entry_at:'2026-11-05T11:00:00Z',last_entry_id:13},
-    {id:5,status:'active',decision_pending:1,updated_at:'2026-11-02T11:10:15Z'}]});
-  check('latest is the default inbox tab across active and decided work',
-    appSrcNeeds.includes("inboxTab='latest'") && feed.latest.map(x=>x.id).join(',')==='4,2,1,5' &&
-    feed.active.length===1 && feed.decision.map(x=>x.id).join(',')==='4,5');
-  check('compact inbox: pane-aligned headers, project groups, focus state and mobile controls',
-    cssSrcNeeds.includes('--head-h:36px') && cssSrcNeeds.includes('.rail-heading,.review-head,.review-heading') &&
-    cssSrcNeeds.includes('.shell.review-shell{grid-template-rows:minmax(0,1fr) 30px}') &&
-    cssSrcNeeds.includes('.review-scroll .group-label') && cssSrcNeeds.includes('.pane-action:focus-visible') &&
-    cssSrcNeeds.includes('.review-shell .rail-links') && cssSrcNeeds.includes('.review-shell .settings-panes'));
   await req('POST', `/api/threads/${oldThread}/decide`, { cookie: admin, body: { action: 'approve' } });
   await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'approve' } });
   r = await req('GET', '/api/dashboard', { cookie: admin });
@@ -1626,18 +1568,8 @@ try {
       `${BASE}/#/thread/${multiThread}` &&
     r.json.items.every(i => typeof i.url === 'string' && i.url.startsWith(BASE + '/#/')));
   const appSrcLinks = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
-  check('full thread chronological, inbox most recent first',
-    appSrcLinks.includes('visible.map((e, i) => { const headline') &&
-    appSrcLinks.includes('datedRecords(x,entries,focusEntryId,requested)') &&
-    appSrcLinks.includes('for(const e of [...entries].sort(byCreated))') &&
-    appSrcLinks.includes('threads.sort(byCreated)') && appSrcLinks.includes('sort(byLatest)'));
-  check('access directory, always visible wiki search, bounded assignees and palette previews',
-    appSrcLinks.includes('data-agent-choice=') && !appSrcLinks.includes('<select id="pref-agent"') &&
-    appSrcLinks.includes("if(view==='wiki' || body.querySelectorAll") &&
-    appSrcLinks.includes('list.slice(0,4)') && appSrcLinks.includes('data-half=') &&
-    appSrcLinks.includes('prefers-color-scheme: dark'));
   check('frontend record route + direct-link highlight wired',
-    appSrcLinks.includes('focusEntryId') && appSrcLinks.includes("notices:'notice'") && appSrcLinks.includes("highlightKey=prefix[view]+':'+viewArg") &&
+    appSrcLinks.includes('focusEntryId') && appSrcLinks.includes("highlightKey = 'notice:'") &&
     appSrcLinks.includes('API 응답 객체의 url') && appSrcLinks.includes('API object url') &&
     appSrcLinks.includes('deleteThread(') && appSrcLinks.includes('deleteEntry(') &&
     appSrcLinks.includes('threadGoneTitle') && appSrcLinks.includes('canDeleteThread'));
@@ -1948,21 +1880,6 @@ try {
   check('board lists four lanes with thread in waiting',
     r.status === 200 && r.json.lanes.map(l => l.key).join() === 'waiting,in_progress,decision,done' &&
     laneOf(r.json, bThread) === 'waiting' && r.json.url.endsWith('/#/board'));
-  const reportOf = data => data.threads.find(t => t.id === bThread)?.reporting;
-  check('ordinary threads never create missing daily reports', reportOf(r.json).state === null);
-  r = await req('PUT', '/api/threads/' + bThread, { token: tok2, body: { dailyReport: true } });
-  check('only admins may register daily reports', r.status === 403);
-  r = await req('PUT', '/api/threads/' + bThread, { cookie: admin, body: { dailyReport: true } });
-  check('daily registration retains owner and lane', r.status === 200 && r.json.thread.daily_report === 1 &&
-    r.json.thread.assignee_agent_id === agent2 && r.json.thread.lane === 'waiting');
-  r = await req('GET', '/api/board', { cookie: admin });
-  check('instructions alone are not a report', reportOf(r.json).state === 'missing');
-  r = await req('POST', '/api/threads/' + bThread + '/entries', { token: tok2,
-    body: { kind: 'report', summary: 'Daily submission' } });
-  const reportId = r.json.id;
-  r = await req('GET', '/api/board', { cookie: admin });
-  check('daily thread shows the submitted report', reportOf(r.json).state === 'reported' &&
-    reportOf(r.json).report.id === reportId);
   r = await req('PUT', '/api/threads/' + bThread, { token: tok2, body: { lane: 'in_progress' } });
   check('assignee agent moves own thread lane', r.status === 200 && r.json.thread.lane === 'in_progress' && r.json.thread.effectiveLane === 'in_progress');
   r = await req('PUT', '/api/threads/' + bThread, { token: tok1, body: { lane: 'waiting' } });
@@ -1972,7 +1889,6 @@ try {
   r = await req('POST', `/api/threads/${bThread}/flag-decision`, { token: tok2, body: { question: '진행할까요?' } });
   check('flag decision ok', r.status === 200);
   r = await req('GET', '/api/board', { cookie: admin });
-  check('daily report waiting for decision is in review', reportOf(r.json).state === 'review');
   check('decision-pending thread auto-moves to decision lane', laneOf(r.json, bThread) === 'decision');
   r = await req('POST', `/api/threads/${bThread}/decide`, { cookie: admin, body: { action: 'approve' } });
   check('approve clears decision flag', r.status === 201 && r.json.decisionPending === false, r.status+' '+JSON.stringify(r.json));
@@ -2093,6 +2009,37 @@ try {
   check('teams start empty on fresh DB (seed handles absent at boot)',
     r.status === 200 && Array.isArray(r.json.teams) && r.json.teams.length === 0 &&
     r.json.chief === null);
+  // agent presets: acquire link + role/team/interval, registered marking
+  r = await req('GET', '/api/agent-presets', { cookie: admin });
+  check('presets listed with official acquire links',
+    r.status === 200 && r.json.presets.length >= 8 &&
+    r.json.presets.find(x => x.id === 'muse')?.acquireUrl === 'https://muse.ai' &&
+    r.json.presets.find(x => x.id === 'kydanet')?.acquireUrl === 'https://kydanet.com',
+    JSON.stringify(r.json).slice(0, 300));
+  check('preset registered marking by handle',
+    r.json.presets.find(x => x.id === 'codex-dot')?.registered === true &&
+    r.json.presets.find(x => x.id === 'operator')?.registered === false);
+  r = await req('POST', '/api/agents', { cookie: admin, body: { presetId: 'nope' } });
+  check('unknown preset rejected', r.status === 400);
+  r = await req('POST', '/api/agents', { cookie: admin, body: { presetId: 'operator' } });
+  check('preset add creates agent with role + pairing code',
+    r.status === 201 && r.json.agent.handle === 'operator' &&
+    r.json.agent.role.includes('예약') && !!r.json.pairingCode &&
+    r.json.preset?.team === '운영팀', JSON.stringify(r.json).slice(0, 300));
+  const presetAgentId = r.json.agent.id;
+  r = await req('GET', '/api/teams', { cookie: admin });
+  check('preset add assigns team slot (운영팀 예약·전화)',
+    r.json.teams.some(tm => tm.name === '운영팀' &&
+      tm.slots.some(sl => sl.title === '예약·전화' &&
+        sl.agents.some(a => a.id === presetAgentId))), JSON.stringify(r.json.teams.map(t=>t.name)));
+  r = await req('GET', '/api/agent-presets', { cookie: admin });
+  check('preset now marked registered',
+    r.json.presets.find(x => x.id === 'operator')?.registered === true);
+  // clean the preset-created team/agent back out for the counts below
+  const opsTeamId = (await req('GET', '/api/teams', { cookie: admin })).json.teams
+    .find(tm => tm.name === '운영팀').id;
+  await req('DELETE', '/api/teams/' + opsTeamId, { cookie: admin });
+  await req('DELETE', '/api/agents/' + presetAgentId, { cookie: admin });
   r = await req('POST', '/api/teams', { token: tok1, body: { name: '리서치' } });
   check('agent cannot create team', r.status === 401);
   r = await req('POST', '/api/teams', { cookie: admin, body: { name: '리서치', approval: '승인 없음' } });
@@ -2800,10 +2747,6 @@ try {
     mdSample.includes('<td style="text-align:right">10</td>') &&
     mdSample.includes('<pre><code>const x = 1;</code></pre>') &&
     mdSample.includes('<hr class="md-hr">'));
-  check('document highlighting preserves literal code and escapes markup',
-    mdHtml('==중요==').includes('<mark>중요</mark>') &&
-    mdHtml('==<span>==').includes('<mark>&lt;span&gt;</mark>') &&
-    mdHtml(String.fromCharCode(96) + '==text==' + String.fromCharCode(96)).includes('<code>==text==</code>'));
   const mdXss = mdHtml('<script>alert(1)</script> <img src=x onerror=alert(2)> [클릭](javascript:alert(3)) [데이터](data:text/html;base64,PHNjcmlwdD4=)');
   check('markdown: raw HTML and dangerous URLs are neutralized',
     !mdXss.includes('<script>') && !mdXss.includes('<img') &&
@@ -2899,8 +2842,8 @@ try {
     appJs.includes('closeEntryCompleteForm') && appJs.includes('entry-complete-form') &&
     appJs.includes('entryCompleteCommentLabel') && appJs.includes('entryQuoteLabel') &&
     appJs.includes('reply_to_entry_id') && appJs.includes('entry-quote') &&
-    appJs.includes('새 기록으로 추가됩니다') &&
-    appJs.includes('adds a new entry') &&
+    appJs.includes('스레드 맨 아래 새 기록으로 이어집니다') &&
+    appJs.includes('continues as a new record at the bottom of the thread') &&
     appJs.includes("{ completed: true, comment }") &&
     appJs.includes('scrollToEntry'));
   check('mention renders as @handle chip in headlines/summaries',
@@ -2969,22 +2912,17 @@ try {
     r.text.includes('vFeatures') && r.text.includes('submitSkillTest') &&
     r.text.includes('skillBadges') && r.text.includes('featureAdoption'));
   check('feature form is simple by default with collapsed advanced settings',
-    r.text.includes('등록하면 모든 에이전트에게 공지가 전송됩니다.') &&
-    r.text.includes('Publishing notifies all agents.') && r.text.includes("t('featureSimpleHint')") &&
+    r.text.includes('에이전트 작업 규칙을 알리고, 확인·실습 여부를 추적합니다.') &&
+    r.text.includes('Announce working rules to your agents') &&
     r.text.includes('featureFormHtml') && r.text.includes('advanced-settings') &&
     r.text.includes('editFeature') &&
     r.text.indexOf('-name"') < r.text.indexOf('advanced-settings') &&
     r.text.indexOf('-desc"') < r.text.indexOf('advanced-settings'));
-  check('app.js has local pane headers, rail, context, search, create',
-    !r.text.includes('<header class="topbar">') && r.text.includes('rail-heading') &&
-    r.text.includes('review-head') && r.text.includes('review-heading') && r.text.includes('rail-btn') && r.text.includes('contextHtml') &&
+  check('app.js has preview shell: topbar, rail, context, search, create',
+    r.text.includes('topbar') && r.text.includes('rail-btn') && r.text.includes('contextHtml') &&
     !r.text.includes('<aside class="context">') && r.text.includes('dash-overview') &&
     r.text.includes('openSearch') && r.text.includes('openCreate') && r.text.includes('decisionModal') &&
     r.text.includes('결정이 이어지는 작업실'));
-  check('review arrows honor grouping and the footer separates agent controls',
-    r.text.includes('syncReviewArrows()') && r.text.includes('.review-scroll [data-review]') &&
-    r.text.includes("settings: [['settings','generalPane'],['features','menuFeatures']") &&
-    r.text.includes("routeHash('thread',view==='thread'?viewArg:id)"));
   check('app.js has first-run onboarding + pairing instruction copy',
     r.text.includes('vOnboarding') && r.text.includes('pairingText') &&
     r.text.includes('Welcome to Agentyr') && r.text.includes('Agentyr에 오신 것을 환영합니다'));
@@ -3005,7 +2943,7 @@ try {
     !r.text.includes('#main{max-width:1320px') &&
     r.text.includes('.brand-mark{width:38px;height:38px') &&
     r.text.includes('.brand-name{font-size:17.5px;font-weight:800') &&
-    r.text.includes('.brand-name .yr{color:var(--faint)}') &&
+    r.text.includes('.brand-name .yr{color:#a8a8a8}') &&
     r.text.includes('.top-search{display:flex;align-items:center;gap:8px;height:38px;flex:0 1 260px;min-width:120px;padding:0 14px') &&
     r.text.includes('overflow-x:hidden') && r.text.includes('white-space:nowrap;letter-spacing:-.4px') &&
     r.text.includes('.btn.top-create{height:38px;min-height:38px;padding:0 16px;font-size:13.5px;font-weight:700') &&
@@ -3013,16 +2951,16 @@ try {
     r.text.includes('border-radius:99px;min-height:38px;padding:0 16px;font-size:13.5px;font-weight:700') &&
     r.text.includes('.chip{min-height:36px') && r.text.includes('padding:0 15px;font-size:13px') &&
     r.text.includes('.chip.proj-chip{min-height:32px;padding:0 11px;border-radius:11px;font-size:13px;font-weight:800}') &&
-    r.text.includes('.statusfilter button{border:1px solid var(--line);background:var(--paper);border-radius:99px;min-height:30px;padding:0 13px') &&
+    r.text.includes('.statusfilter button{border:1px solid #ddd;background:#fff;border-radius:99px;min-height:30px;padding:0 13px') &&
     r.text.includes('.rail-btn{width:100%') && r.text.includes('padding:10px 0 8px;border-radius:16px') &&
     r.text.includes('font-size:10.5px;font-weight:600') && r.text.includes('.rail-btn svg{width:20px;height:20px}') &&
-    r.text.includes('.rail-btn.on{background:var(--quiet)') &&
+    r.text.includes('.rail-btn.on{background:#f4f4f4') &&
     r.text.includes('.ctx-plus{width:24px;height:24px;border-radius:50%') &&
     r.text.includes('.ctx-proj{display:flex;align-items:center;gap:9px;width:100%;min-height:36px') &&
     r.text.includes('border-radius:12px}') &&
     r.text.includes('.ctx-agent{display:flex;align-items:center;gap:10px;width:100%;min-height:50px') &&
     r.text.includes('padding:8px;border-radius:16px}') &&
-    r.text.includes('.avatar-chip{width:34px;height:34px;border-radius:50%;background:var(--quiet)') &&
+    r.text.includes('.avatar-chip{width:34px;height:34px;border-radius:50%;background:#efefef') &&
     r.text.includes('.stack-avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px') &&
     r.text.includes('.tile svg{width:60px;height:60px}') &&
     r.text.includes('.detailbar svg.big{width:92px;height:92px}') &&
@@ -3060,26 +2998,17 @@ try {
   check('rail labels fit the 76px rail without clipping',
     r.text.includes('padding:12px 4px') && r.text.includes('overflow-x:hidden') &&
     r.text.includes('.rail-btn span{max-width:100%;font-size:10px;letter-spacing:-.7px}'));
-  check('home is a separate default route, with an onboarding gate and links to the inbox and board',
-    appJs.includes("['home', t('menuHome')]") && appJs.includes("r?.view || 'home'") &&
-    appJs.includes('home: vHome, dashboard: vDashboard') &&
-    appJs.includes("myAgent()?.status!=='active'") && appJs.includes('homeReports()') &&
-    appJs.includes("homeInbox('decision')") && r.text.includes('.home-stats'));
-  check('desktop split panes and icon rail keep the mobile navigation independent',
-    appJs.includes('mountPanes(frame)') && appJs.includes('agentyr.panes.v1') &&
-    appJs.includes("paneHandle('index')") && appJs.includes("paneHandle('home')") &&
-    r.text.includes('.icons-only .rail') && r.text.includes('.pane-divider'));
-  check('app.js shell has confirmed rail order, bottom controls, account avatar, status bar',
+  check('app.js shell has confirmed rail order, memo, account avatar, status bar',
     appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
-    appJs.includes("['wiki', t('menuWiki')]") && appJs.includes("['agents','menuAgents'],['teams','menuTeams']") &&
+    appJs.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
     appJs.includes("['board', t('railBoard')], ['meetings', t('railMeetings')]") &&
     appJs.includes("['files', t('menuFiles')], ['archive', t('menuArchive')]") &&
-    appJs.includes('sectionTabs()') && appJs.includes('utilityButton(') && appJs.includes('vBoard') &&
-    !appJs.includes('function openMemo()') && appJs.includes('dock-action') && appJs.includes('rail-account') &&
+    appJs.includes('toggleRailMore') && appJs.includes('vBoard') &&
+    appJs.includes('openMemo') && appJs.includes('/api/admin/memo') && appJs.includes('rail-account') &&
     appJs.includes('statusbar') && appJs.includes('statusNoticeUnacked') &&
     appJs.includes('statusParadeHtml') && appJs.includes('parade-agent') &&
     appJs.includes("go('agents',${a.id})") &&
-    appJs.includes('brand-avatar') && appJs.includes('avatarSvg(who.avatar)'));
+    appJs.includes('stroke="#111" stroke-width="2.3"'));
   check('no capability checkboxes anywhere; create is name+handle only',
     !appJs.includes('cap-check') && !appJs.includes('capChecks') && !appJs.includes('readCaps') &&
     appJs.includes("body = id") && appJs.includes('capAutoNote') &&
@@ -3139,22 +3068,10 @@ try {
     appJs.includes('회의실 채팅방에 접속해') && appJs.includes('join its chat room') &&
     appJs.includes('종료 선언까지 접속을 유지') && appJs.includes('stay connected until the admin declares') &&
     !appJs.includes('채팅방은 없습니다') && !appJs.includes('No chat room'));
-  check('agent detail separates work, activity, checks and profile without losing controls',
-    ['work','activity','checks','profile'].every(k => appJs.includes('data-agent-panel="'+k+'"')) &&
-    appJs.includes('selectAgentSection(key)') && appJs.includes('class="danger-zone"') &&
-    appJs.includes('openAgentPreferences(') && appJs.includes('showHistory('));
-  check('inline editors are opt-in and can be opened directly from Create',
-    appJs.includes('setupEditor(canvas)') && appJs.includes('prepareFields(dialog)') &&
-    ['notices','meetings','features','archive'].every(k=>appJs.includes("showEditor('"+k+"')")) &&
-    appJs.includes('ownerschange') && appJs.includes('class="ack-fold"'));
-  check('connection switch preserves forms, labels the save operation and folds the guide',
-    appJs.includes('showConnector(key)') && appJs.includes('data-connector="models"') &&
-    appJs.includes('data-connector="files"') && appJs.includes('class="guide-fold"') &&
-    appJs.includes('저장 후 연결 테스트') && appJs.includes('Save & test connection'));
   check('agent detail: aligned menu, small cap chips, activity log column (KO/EN)',
     appJs.includes('agentActivityHtml') && appJs.includes('agent-menu-delete') &&
     appJs.includes('접속·활동 기록') && appJs.includes('Access & activity log') &&
-    appJs.includes("get('/api/agents/' + sel.id)"));
+    appJs.includes("api('/api/agents/' + sel.id)"));
   r = await req('GET', '/style.css');
   check('agent detail stacked: work, edit, log below; intensity eq; mobile stacks',
     r.text.includes('.detailbar.agent-detail{display:block}') &&
@@ -3217,39 +3134,16 @@ try {
   check('agent tile: small font/badges, badges stacked, name once, role keyword only',
     appJs.includes('agent-tile-badges') && appJs.includes('role.length <= 12') &&
     r.text.includes('.agent-tile-main b{font-size:14.5px') &&
-    r.text.includes('.agent-tile-main small{color:var(--muted);font-size:12px') &&
+    r.text.includes('.agent-tile-main small{color:#8a8a8a;font-size:12px') &&
     r.text.includes('.lv-badge{flex:0 0 auto;border-radius:99px;padding:3px 10px;font-size:12px') &&
-    r.text.includes('.agent-tile{display:flex;flex-direction:column;background:var(--quiet);border:2px solid transparent;border-radius:20px;padding:14px 16px') &&
+    r.text.includes('.agent-tile{display:flex;flex-direction:column;background:#f4f4f4;border:2px solid transparent;border-radius:20px;padding:14px 16px') &&
     r.text.includes('.agent-av{position:relative;width:40px;height:40px'));
-  check('new bundle does not automatically discard drafts',
+  check('stale tab self-refreshes when asset version changes',
     appJs.includes('checkAssetVersion') && appJs.includes("fetch('/api/version'") &&
-    appJs.includes("button.id='asset-update'") && !appJs.includes('agentyr-reloaded-for'));
-  check('workspace streams changes, patches stable records and sleeps when hidden',
-    appJs.includes("new EventSource('/api/live/stream?mode='") &&
-    appJs.includes('patchWorkspace(frame,reset)') && appJs.includes('preserveReadingPosition(root)') &&
-    appJs.includes('document.hidden') && appJs.includes("stream.addEventListener('changed'"));
-  {
-    const controller = new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),5000);
-    try{
-      const res=await fetch(BASE+'/api/live/stream?mode=admin',{headers:{Cookie:admin},signal:controller.signal});
-      const reader=res.body.getReader();
-      const read=async()=>new TextDecoder().decode((await reader.read()).value);
-      const ready=await read();
-      check('authenticated stream is unbuffered and private',res.status===200 && res.headers.get('cache-control').includes('no-store') &&
-        res.headers.get('x-accel-buffering')==='no' && ready.includes('event: ready'));
-      await req('POST','/api/ackCheck',{token:tok2});
-      let signal='';
-      while(!signal.includes('event: changed'))signal+=await read();
-      check('cross-session update sends only an empty invalidation',signal.includes('event: changed\ndata: {}\n\n') &&
-        signal.split('\n').filter(x=>x.startsWith('data:')).every(x=>x==='data: {}'));
-    }catch { check('workspace stream deadline',false); }
-    finally {clearTimeout(timeout);controller.abort();}
-  }
-  const marks=['admin','muse','pickle','codex','instinct','pally','fo','cue','airbot','keyring','kydanet','vooy','momo','eazo','gemini'];
-  check('local branded avatar files, aliases and overrides',marks.every(key=>
-    fs.readFileSync(path.join(root,'public','brands',key+'.png')).subarray(1,4).toString()==='PNG') &&
-    appJs.includes("handle==='dot'?'codex'") && !appJs.includes('AVATARS.mascot') &&
+    appJs.includes('agentyr-reloaded-for'));
+  check('preview-style avatars and agent tiles',
+    ['person','muse','pickle','codex','instinct','pally','fo','cue','airbot','keyring','bird','pending']
+      .every(k => appJs.includes(k + ': `')) &&
     appJs.includes('agent-tile') && appJs.includes('lv-badge') && appJs.includes('admin-bar') &&
     appJs.includes("capShortAuto: '무재승인'") && appJs.includes("capsMissing: '{n}개 측정 중: {list}'"));
   // server-generated notices are bilingual (canary + directory broadcast)
@@ -3307,15 +3201,15 @@ try {
     appJs.includes('${canWrite() ? `<button class="btn top-create"') &&
     appJs.includes('const canUpload = canWrite();'));
   check('settings pairing/standing cards are agent-only, admin cards admin-only',
-    appJs.includes(': canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t(\'myPairing\')}</b>') &&
-    appJs.includes("${canActAsAgent() ? `<div class=\"card\" data-settings-pane=\"links\"><b>${t('standingTitle')}</b>") &&
-    appJs.includes('${isAdmin() ? `${profileSettings()}') && appJs.includes('class="card profile-edit" data-settings-pane="general"'));
-  check('no memo in menus; admin-only gates: guideline register, notice/meeting create, wiki assign',
-    !appJs.includes('onclick="openMemo()"') && appJs.includes('data-dock=') &&
+    appJs.includes(': canActAsAgent() ? `<div class="card"><b>${t(\'myPairing\')}</b>') &&
+    appJs.includes("${canActAsAgent() ? `<div class=\"card\"><b>${t('standingTitle')}</b>") &&
+    appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('adminProfile')}</b>"));
+  check('admin-only menus gated: memo, guideline register, notice/meeting create, wiki assign',
+    appJs.includes("${isAdmin() ? `<button class=\"rail-btn\" onclick=\"openMemo()\">") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('featureRegister')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newNotice')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newMeeting')}</b>") &&
-    appJs.includes("${isAdmin() ? `<details class=\"quick-fold\"><summary>${t('assignWikiTitle')}</summary>"));
+    appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('assignWikiTitle')}</b>"));
   check('decision list clicks wired: stat, statusbar, card title, flat list, rule text',
     appJs.includes('function goDecisionList()') &&
     (appJs.match(/goDecisionList\(\)/g) || []).length >= 4 &&

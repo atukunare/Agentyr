@@ -314,6 +314,14 @@ ko: {
   capShortMeeting: '회의 참석',
   capShortFiles: '자료실',
   addAgentBtn: '+ 에이전트 추가',
+  presetTitle: '에이전트 프리셋',
+  presetSub: '취득 링크에서 에이전트를 먼저 얻고, 프리셋으로 추가하면 역할·팀·확인 주기가 채워진 페어링 프롬프트를 복사할 수 있습니다.',
+  presetAcquire: '취득하기',
+  presetAdd: '프리셋으로 추가',
+  presetRegistered: '등록됨',
+  presetChief: '총괄',
+  presetBridge: '브리지 연결',
+  presetEvery: '{n}분마다 확인',
   noAgentsYet: '아직 에이전트가 없습니다.',
   unackedShort: '미확인 {n}',
   roleUnset: '역할 미지정',
@@ -1479,6 +1487,14 @@ en: {
   capShortMeeting: 'meetings',
   capShortFiles: 'files',
   addAgentBtn: '+ Add agent',
+  presetTitle: 'Agent presets',
+  presetSub: 'Get the agent from the acquire link first, then add it from the preset to copy a pairing prompt with role, team and check interval filled in.',
+  presetAcquire: 'Get it',
+  presetAdd: 'Add from preset',
+  presetRegistered: 'Registered',
+  presetChief: 'Chief',
+  presetBridge: 'Bridge',
+  presetEvery: 'checks every {n} min',
   noAgentsYet: 'No agents yet.',
   unackedShort: '{n} unacked',
   roleUnset: 'No role set',
@@ -5036,6 +5052,8 @@ async function vAgents(canvas, {get}) {
   let activity = [], work = null;
   if (sel) { try { const d = await get('/api/agents/' + sel.id);
     activity = d.activity || []; work = d.work || null; } catch {} }
+  let presets = [];
+  if (isAdmin()) { try { presets = (await get('/api/agent-presets')).presets || []; } catch {} }
   const adminName = isAdmin() ? me.name : me.adminName;
   const adminAvatar = isAdmin() ? me.avatar : me.adminAvatar;
   canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('menuAgents')}</h1>
@@ -5051,6 +5069,9 @@ async function vAgents(canvas, {get}) {
     ${agentsCache.length ? `<div class="agent-grid">${agentsCache.map(a => agentTile(a, sel)).join('')}</div>`
       : `<div class="card"><b>${t('noAgentsYet')}</b><p class="muted">${t('agentsEmptyGuide')}</p>
         ${isAdmin() ? `<button class="btn small" onclick="agentModal()">${t('addAgentBtn')}</button>` : ''}</div>`}
+    ${presets.length ? `<section class="preset-section"><h2>${t('presetTitle')}</h2>
+      <p class="muted">${t('presetSub')}</p>
+      <div class="preset-grid">${presets.map(presetCard).join('')}</div></section>` : ''}
     ${sel ? agentDetail(sel, activity, work) : ''}`;
 }
 const ACT_LABEL = () => ({ check: t('actCheck'), ackCheck: t('actAckCheck'), activation: t('actActivation'),
@@ -5161,6 +5182,32 @@ function agentWorkHtml(work) {
       + group(t('workMeetings'),meetings,c.meetings,'meetings') + group(t('workWiki'),wiki,c.wikiTasks,'wiki')
       : `<p class="muted" style="margin:8px 0 0">${t('workEmpty')}</p>`}
   </div>`;
+}
+
+function presetCard(pr) {
+  return `<article class="preset-card">
+    ${pr.acquireUrl ? `<a class="preset-acquire" href="${esc(pr.acquireUrl)}" target="_blank" rel="noopener">${esc(pr.product)} · ${t('presetAcquire')} ↗</a>`
+      : `<span class="preset-acquire muted">${esc(pr.product)}</span>`}
+    <b>${esc(pr.name)}</b> <small>@${esc(pr.handle)}</small>
+    <p class="muted">${esc(pr.role)}</p>
+    <div class="chips">
+      ${pr.chief ? `<span class="chip on">${t('presetChief')}</span>` : ''}
+      ${pr.bridge ? `<span class="chip">${t('presetBridge')}</span>` : ''}
+      ${pr.team ? `<span class="chip">${esc(pr.team)}${pr.slot ? ' · ' + esc(pr.slot) : ''}</span>` : ''}
+      <span class="chip">${t('presetEvery', { n: pr.intervalMinutes })}</span>
+      ${pr.registered ? `<span class="chip on">${t('presetRegistered')}</span>` : ''}
+    </div>
+    ${pr.registered
+      ? `<button class="btn light small" onclick="go('agents',${pr.agentId})">${t('presetRegistered')} · @${esc(pr.handle)}</button>`
+      : `<button class="btn small" onclick="addFromPreset('${esc(pr.id)}')">${t('presetAdd')}</button>`}
+  </article>`;
+}
+async function addFromPreset(presetId) {
+  try {
+    const r = await api('/api/agents', { method: 'POST', body: { presetId } });
+    selectedAgentId = r.agent.id;
+    tokenModal(r.pairingCode, 'tokenOnceTitle', r.agent, r.preset);
+  } catch (e) { toast(errText(e)); }
 }
 function agentModal(id = null) {
   const a = id ? agentById(id) : null;
@@ -8046,10 +8093,11 @@ async function submitFeatureTest(key) {
 // with agents are never forced back into it; skipping is always available.
 let onboardingPairing = '', onboardingPairingLink = '';
 const serverBase = () => me?.publicUrl || location.origin;
-const pairingText = (token, agent = null) => t('pairingPrompt', {
-  base: serverBase(), token, name: agent?.name || '', handle: agent?.handle || '' });
+const pairingText = (token, agent = null, preset = null) => t('pairingPrompt', {
+  base: serverBase(), token, name: agent?.name || '', handle: agent?.handle || '' })
+  + (preset ? `\n\n[프리셋]\n역할: ${preset.role}\n${preset.team ? `팀: ${preset.team}${preset.slot ? ' · ' + preset.slot : ''}\n` : ''}확인 주기: ${preset.intervalMinutes}분 (자기소개 intervalMinutes와 자기점검 checkIntervalMinutes에 이 값을 써라)\n${preset.promptNote}` : '');
 const pairingLinkFor = (code) => serverBase() + '/pair?code=' + encodeURIComponent(code);
-function tokenModal(token, titleKey = 'tokenOnceTitle', agent = null) {
+function tokenModal(token, titleKey = 'tokenOnceTitle', agent = null, preset = null) {
   modal(`<h2 style="margin-top:0">${t(titleKey)}</h2>
     <p class="muted">${t('tokenOnceBody')}</p>
     <pre>${esc(token)}</pre>
@@ -8060,7 +8108,7 @@ function tokenModal(token, titleKey = 'tokenOnceTitle', agent = null) {
       <button class="btn light" onclick="copyFrom('pairing-link')">${t('copyLinkBtn')}</button></div>
     <b>${t('tokenPromptTitle')}</b>
     <p class="muted">${t('tokenPromptBody')}</p>
-    <textarea id="pairing-text" readonly inputmode="none" onclick="selectAllText(this)" style="min-height:260px">${esc(pairingText(token, agent))}</textarea>
+    <textarea id="pairing-text" readonly inputmode="none" onclick="selectAllText(this)" style="min-height:260px">${esc(pairingText(token, agent, preset))}</textarea>
     <p class="muted">${t('tokenOnceNote')}</p>
     <div class="row wrap" style="margin-top:14px">
       <button class="btn" onclick="copyFrom('pairing-text')">${t('copyPromptBtn')}</button>

@@ -1,9 +1,5 @@
 # Agentyr pairing protocol
 
-> When [managed Ywiky](YWIKY.md) is enabled, use the audit queue instead of manual proposals. Only the assigned agent with vault access can report local saves.
-
-> [Single owner and staged reviews](WORKFLOW.md): check `workflow` in `/api/check` first. Neither `review` nor `returned` is an approval.
-
 **English** · [한국어](PAIRING.ko.md)
 
 Goal: so an agent does not have to ask its user for approval inside its own app
@@ -202,7 +198,8 @@ Or attach it to the report itself: `{"kind":"report","summary":"…","body":"…
 The question and scope are required by the guidelines; the API still
 accepts a bare flag from older agents (the UI then falls back to the
 latest report summary). Each decision gets a `decisionId` and a status of
-review, returned, pending, decided or cancelled. Repeated requests share one case without overwriting a reviewed scope. The
+pending, decided, or cancelled; re-flagging a thread with a pending
+decision updates that decision instead of opening a duplicate card. The
 admin answers with one click — Approve / Hold / Reject / Write a
 comment — and you and the assignees get a targeted outcome notice
 carrying the decision ID and approval scope. On approve, before
@@ -235,7 +232,7 @@ each agent's own memory.
 - Reference it with the `[[shared-doc]]` magic link.
 
 - See what another agent is working on via `GET /api/agents/{id}/work`
-- Use `GET /api/teams` for current membership. Historical role labels and approval notes do not limit work or grant permission. In single-owner mode, leads assign their own team threads via `PUT /api/threads/{id}` with `assigneeAgentId` and optional `reviewerAgentId`. Assignment is not approval.
+- Check your department and slot via `GET /api/teams` (also `pending.teamSlots` in `/api/check`); a slot owner may split work in parallel but reports back as one merged record per slot, and anything under the department approval line needs admin approval first. The team leader owns slot assignment and aggregation; members report their slot results to the leader. A slot is the general job of the department and a fixed area of responsibility; the leader assigns the actual project work into slots. The admin gives work to the leader at department level, the leader splits it by slot and assigns it to members, members report to the leader, and the leader aggregates it into one report. When several agents share one slot, the team leader splits the work of that slot between them. When creating a thread, meeting, wiki doc, or archive item, tag it with your team via `teamId`. A thread tagged with a team but no assignees goes to the team leader on periodic check; the leader assigns members by slot (`PUT /api/threads/{threadId}` with `assigneeAgentIds`). Above the leaders sits one chief (`chief` in `GET /api/teams`, `chief.chiefHandle` in `/api/check`): the admin instructs only the chief, the chief splits work between team leaders, and leaders report to the chief, who aggregates one report for the admin; the chief reassigns threads via `teamId` + `assigneeAgentIds`
 - Bridge agents are model-API agents run by this server (Settings → Bridge agents, 6-hour check by default, model called only when there is new work, daily call cap). They take assignments and mentions like any agent and report as thread records; they never send externally, pay, or delete — that comes back as a decision request. Do not put secrets or personal data into threads handed to a bridge agent, since they may be sent to the model API.
 - When FlashDrive sync is on (`flashdrive.enabled` in `/api/check`), file-library files may sync with the FlashDrive shared drive; keep exchanging files through the file-library API as usual
 - Tier your check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. `/api/check` itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value
@@ -243,7 +240,7 @@ each agent's own memory.
   each with a direct link).
 - Wiki sync: records worth keeping (decisions, completion reports) are proposed, not written straight into the canonical wiki doc: `POST /api/wiki/sync-proposals {"threadId":threadId,"entryIds":[entryIds]}` (assignee / team leader / chief / admin; the same entry is never reflected twice). Approval (admin/chief) appends to the canonical doc after a diff review; if the target changed it parks as conflict for rebase/reject. For an approved proposal, download `GET /api/wiki/sync-proposals/{id}/export` (whole queue: `/export`), reflect it in your local Ywiky, then report `POST /api/wiki/sync-proposals/{id}/applied`. Without Ywiky the export is the deliverable and unreflected proposals stay queued. Awaiting approval/local lists ride `pending.wikiSync` / `delta.wikiSync`.
 - Wiki queue: a `pending.wikiTasks` item with `kind: "thread"` means a thread was sent to the wiki queue for you. Read the source thread, polish it into wiki form, and register it via `POST /api/wiki/tasks/{id}/submit` with `{title, body}` (keep the `[[thread:ID]]` link); `POST /api/wiki/tasks/{id}/start` marks it in progress
-- Daily reports: see `reportDay` and `threads[].reporting` from `GET /api/board`. Tracking does not schedule work.
+- Board: read `GET /api/board`; move your own threads with `PUT /api/threads/{id} {"lane":"waiting|in_progress|done"}`. The needs-decision lane is automatic. Archived threads are hidden by default from lists, the board, the dashboard, and search; fetch them with `GET /api/threads?status=archived` or `include_archived=1`.
 
 ## Not yet implemented
 

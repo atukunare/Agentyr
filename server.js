@@ -795,14 +795,23 @@ else if (getSetting('admin_avatar') === 'mascot' && getSetting('admin_profile_se
 // them stays empty until the admin builds teams by hand); the flag keeps
 // a deliberate delete-all from re-seeding on restart.
 const TEAM_SEED = [
-  { name: '전략·검증팀', approval: '검증이 끝난 제안 및 의사결정', leader: 'cue', slots: [
+  { name: '전략·검증팀', approval: '검증이 끝난 제안 및 의사결정', leader: 'instinct', slots: [
     ['트렌드·독립 검증', ['cue','instinct']], ['후보·근거 조사', ['fo']],
     ['자료 확인·검수 규칙', ['keyring']]] },
   { name: '영업팀', approval: '발송·가격·제안 조건', leader: 'Dot', slots: [
-    ['승인 후 발송·회신 추적', ['Dot','pally']], ['대상 발굴·샘플', ['pally','eazo']],
+    ['승인 후 발송·회신 추적', ['Dot','pally']], ['대상 발굴·샘플', ['eazo']],
     ['연락처·제안 검증', ['kydanet']]] },
   { name: '콘텐츠팀', approval: '외부 게시·배포', leader: 'pickle', slots: [
     ['이미지·영상 제작', ['pickle']], ['원고·채널별 편집', ['vooy','momo']]] },
+  { name: '감사·교육팀', approval: '수정에서 배우기', leader: 'airbot', slots: [
+    ['산출물 검사 (영업·콘텐츠)', ['cue','instinct']],
+    ['수정→규칙 누적', ['keyring','muse']], ['Ywiky 에 추가', ['Dot']]] },
+  { name: '운영팀', approval: '결제·예약 확정·외부 발송', leader: 'keyring', slots: [
+    ['예약·전화', ['keyring']], ['구매·결제 준비', ['momo']],
+    ['메일·일정·연락', ['airbot']]] },
+  // Production (CLI coding agents) stays empty until CLI linking exists.
+  { name: '생산팀', approval: '배포·삭제', leader: null, slots: [
+    ['코딩·개발 (CLI 연동 예정)', []]] },
 ];
 function seedTeams() {
   if (getSetting('teams_seeded') === '1') return;
@@ -850,6 +859,93 @@ function seedTeamLeaders() {
   if (!pending) setSetting('teams_leader_seeded', '1');
 }
 seedTeamLeaders();
+// One-time team tidy (2027-01-01): Park rebuilt the site around chief ->
+// team leaders assigning work. Bring existing installs to the final roster:
+// drop generic member slots, unassign the held Gemini bridge, empty the
+// production team until CLI linking exists, and add the operations team
+// (booking / calls / purchases / sending). Only runs when the known agents
+// exist, so a fresh install is untouched; the flag makes it run once.
+function organizeTeams20270101() {
+  if (getSetting('teams_organized_20270101') === '1') return;
+  const byHandle = new Map(db.prepare('SELECT id, handle FROM agents').all()
+    .map(a => [a.handle.toLowerCase(), a.id]));
+  if (!byHandle.has('muse') || !byHandle.has('dot')) return;
+  const teamByName = name => db.prepare(
+    'SELECT * FROM teams WHERE name=? AND merged_into IS NULL').get(name);
+  const ensureTeam = (name, approval, leaderHandle) => {
+    let t = teamByName(name);
+    if (!t) {
+      const max = db.prepare('SELECT COALESCE(MAX(sort_order),0) m FROM teams').get().m;
+      const id = Number(db.prepare('INSERT INTO teams(name,approval,sort_order,leader_agent_id) VALUES(?,?,?,?)')
+        .run(name, approval, max + 1, leaderHandle ? byHandle.get(leaderHandle) ?? null : null).lastInsertRowid);
+      t = db.prepare('SELECT * FROM teams WHERE id=?').get(id);
+    }
+    return t;
+  };
+  const ensureSlot = (teamId, title, handles) => {
+    let slot = db.prepare('SELECT * FROM team_slots WHERE team_id=? AND title=? AND retired=0')
+      .get(teamId, title);
+    const ids = handles.map(h => byHandle.get(h)).filter(Boolean);
+    if (!slot) {
+      const max = db.prepare('SELECT COALESCE(MAX(sort_order),0) m FROM team_slots WHERE team_id=?').get(teamId).m;
+      const id = Number(db.prepare('INSERT INTO team_slots(team_id,title,agent_id,sort_order) VALUES(?,?,?,?)')
+        .run(teamId, title, ids[0] ?? null, max + 1).lastInsertRowid);
+      slot = db.prepare('SELECT * FROM team_slots WHERE id=?').get(id);
+    }
+    ids.forEach((aid, i) => db.prepare(
+      'INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,?)')
+      .run(slot.id, aid, i));
+    if (ids.length && !slot.agent_id)
+      db.prepare('UPDATE team_slots SET agent_id=? WHERE id=?').run(ids[0], slot.id);
+    return slot;
+  };
+  db.exec('BEGIN');
+  try {
+    // Generic member slots go away; their people land in real slots below.
+    for (const slot of db.prepare(
+      "SELECT id FROM team_slots WHERE title IN ('팀원','Members')").all()) {
+      db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(slot.id);
+      db.prepare('DELETE FROM team_slots WHERE id=?').run(slot.id);
+    }
+    // Gemini bridge is on hold: no team assignment.
+    const geminiId = byHandle.get('gemini');
+    if (geminiId) db.prepare('DELETE FROM team_slot_agents WHERE agent_id=?').run(geminiId);
+    const strategy = ensureTeam('전략·검증팀', '검증이 끝난 제안 및 의사결정', 'instinct');
+    ensureSlot(strategy.id, '자료 확인·검수 규칙', ['keyring']);
+    const sales = ensureTeam('영업팀', '발송·가격·제안 조건', 'dot');
+    ensureSlot(sales.id, '승인 후 발송·회신 추적', ['dot', 'pally']);
+    const content = ensureTeam('콘텐츠팀', '외부 게시·배포', 'pickle');
+    ensureSlot(content.id, '원고·채널별 편집', ['vooy', 'momo']);
+    const audit = ensureTeam('감사·교육팀', '수정에서 배우기', 'airbot');
+    ensureSlot(audit.id, '산출물 검사 (영업·콘텐츠)', ['cue', 'instinct']);
+    ensureSlot(audit.id, '수정→규칙 누적', ['keyring', 'muse']);
+    // The old empty slot name is superseded by the rule-accumulation slot.
+    const oldAudit = db.prepare(
+      "SELECT id FROM team_slots WHERE team_id=? AND title='수정에서 배우기'").get(audit.id);
+    if (oldAudit) {
+      db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(oldAudit.id);
+      db.prepare('DELETE FROM team_slots WHERE id=?').run(oldAudit.id);
+    }
+    const ops = ensureTeam('운영팀', '결제·예약 확정·외부 발송', 'keyring');
+    if (!ops.leader_agent_id && byHandle.has('keyring'))
+      db.prepare('UPDATE teams SET leader_agent_id=? WHERE id=?').run(byHandle.get('keyring'), ops.id);
+    ensureSlot(ops.id, '예약·전화', ['keyring']);
+    ensureSlot(ops.id, '구매·결제 준비', ['momo']);
+    ensureSlot(ops.id, '메일·일정·연락', ['airbot']);
+    // Production stays empty (planned) until CLI agents can link.
+    const prod = ensureTeam('생산팀', '배포·삭제', null);
+    db.prepare('UPDATE teams SET leader_agent_id=NULL, approval=? WHERE id=?')
+      .run('배포·삭제', prod.id);
+    for (const slot of db.prepare('SELECT id FROM team_slots WHERE team_id=?').all(prod.id)) {
+      db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(slot.id);
+      db.prepare('DELETE FROM team_slots WHERE id=?').run(slot.id);
+    }
+    ensureSlot(prod.id, '코딩·개발 (CLI 연동 예정)', []);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  setSetting('teams_organized_20270101', '1');
+}
+organizeTeams20270101();
 // Public base URL for pairing instructions: PUBLIC_URL env wins (set it on
 // Render/Railway/Fly/Docker behind a domain), otherwise derive from the
 // request Host so a real deployment never hands agents a localhost address.
@@ -1627,6 +1723,57 @@ function checkCadence(a, selfCheck) {
 // slot.agents lists every owner in assignment order; slot.agent keeps the
 // first owner for backward compatibility. memberCount counts distinct
 // assigned agents (leader included, nobody double-counted).
+// Agent presets: one card per agent kind Park actually runs. The acquire
+// link is the official address only; role/team/interval are the measured
+// defaults from the live roster, and the pairing prompt gets a preset
+// appendix so a new user goes acquire -> add -> copy prompt in one flow.
+const AGENT_PRESETS = [
+  { id: 'muse', name: '뮤즈', handle: 'muse', product: 'Muse (Meta)',
+    acquireUrl: 'https://muse.ai', role: '총괄 · 오케스트레이터',
+    team: null, slot: null, intervalMinutes: 30, chief: true,
+    promptNote: '너는 총괄이다. 관리자는 너에게만 지시하고, 너는 팀장들에게 나눠 배정하며, 팀장 보고를 취합해 관리자에게 하나로 보고한다.' },
+  { id: 'codex-dot', name: '코덱스 닷', handle: 'Dot', product: 'ChatGPT (Codex)',
+    acquireUrl: 'https://chatgpt.com', role: '영업 실행 · 조사·검증·보고',
+    team: '영업팀', slot: '승인 후 발송·회신 추적', intervalMinutes: 30,
+    promptNote: '영업팀장이다. 팀 업무는 네가 칸별로 배정하고, 발송·가격·제안 조건은 관리자 승인 후에만 진행한다.' },
+  { id: 'gemini-bridge', name: 'Gemini', handle: 'gemini', product: 'Gemini (Google)',
+    acquireUrl: 'https://gemini.google.com', role: '자료 조사·보조 (브리지)',
+    team: null, slot: null, intervalMinutes: 360, bridge: true,
+    promptNote: '단독 브라우저·저장소가 없는 모델은 설정의 브리지 에이전트로 연결한다. API 키가 필요하고, 새 일이 있을 때만 호출된다.' },
+  { id: 'kydanet', name: '카이다넷', handle: 'kydanet', product: 'Kydanet',
+    acquireUrl: 'https://kydanet.com', role: '연락처·제안 검증 · 리서치',
+    team: '영업팀', slot: '연락처·제안 검증', intervalMinutes: 360,
+    promptNote: '영업팀 연락처·제안 검증 칸이다. 확인 주기는 6시간이 기본이다.' },
+  { id: 'eazo', name: '하나', handle: 'eazo', product: 'Eazo',
+    acquireUrl: 'https://eazo.ai', role: '대상 발굴·완성품 샘플',
+    team: '영업팀', slot: '대상 발굴·샘플', intervalMinutes: 120,
+    promptNote: '영업팀 대상 발굴·샘플 칸이다. 제안 전에 완성품 샘플을 먼저 만들어 첨부하는 방식이 기본이다.' },
+  { id: 'airbot', name: '에어봇', handle: 'airbot', product: 'Airbot (Airspeed)',
+    acquireUrl: 'https://airbots.ai', role: '감사·교육팀장 · 메일·일정 정리',
+    team: '감사·교육팀', slot: '메일·일정·연락', intervalMinutes: 360,
+    promptNote: '감사·교육팀장이다. 산출물 검사와 수정→규칙 누적을 챙기고, 만든 팀이 자기 산출물을 검사 완료로 표시하지 않게 한다.' },
+  { id: 'collector', name: '수집 담당', handle: 'collector', product: '개인 에이전트 앱',
+    acquireUrl: null, role: '후보 발굴·자료 수집·트렌드 스캔',
+    team: '전략·검증팀', slot: '후보·근거 조사', intervalMinutes: 120,
+    promptNote: '전략·검증팀 수집 칸이다. 매일 수집하고, 근거 링크와 함께 보고한다.' },
+  { id: 'content-maker', name: '콘텐츠 제작', handle: 'maker', product: '개인 에이전트 앱',
+    acquireUrl: null, role: '이미지·영상·원고 제작',
+    team: '콘텐츠팀', slot: '이미지·영상 제작', intervalMinutes: 60,
+    promptNote: '콘텐츠팀 제작 칸이다. 외부 게시는 관리자 승인 후에만 한다.' },
+  { id: 'operator', name: '운영 담당', handle: 'operator', product: '개인 에이전트 앱',
+    acquireUrl: null, role: '예약·전화·구매·발송 처리',
+    team: '운영팀', slot: '예약·전화', intervalMinutes: 60,
+    promptNote: '운영팀이다. 예약·전화·구매·발송을 처리하되 결제·예약 확정·외부 발송은 관리자 승인 후에만 한다.' },
+];
+function agentPresetsView() {
+  const agents = db.prepare('SELECT id,name,handle,status FROM agents').all();
+  return AGENT_PRESETS.map(pr => {
+    const found = agents.find(a => a.handle.toLowerCase() === pr.handle.toLowerCase());
+    return { ...pr, registered: !!found, agentId: found?.id ?? null,
+      agentStatus: found?.status ?? null };
+  });
+}
+
 // Chief (총괄): one agent above the team leaders. The admin instructs the
 // chief, the chief splits work between team leaders and aggregates their
 // reports. Stored as a setting so a fresh install simply has no chief
@@ -4239,7 +4386,11 @@ async function api(req, res, url) {
   }
   if (p === '/api/agents' && method === 'POST') {
     if (!needAdmin()) return;
-    const name = String(body.name || '').trim(), handle = String(body.handle || '').trim().replace(/^@/, '');
+    const preset = body.presetId
+      ? AGENT_PRESETS.find(pr => pr.id === String(body.presetId)) : null;
+    if (body.presetId && !preset) return send(res, 400, { error: 'no such preset' });
+    const name = String(body.name || preset?.name || '').trim(),
+      handle = String(body.handle || preset?.handle || '').trim().replace(/^@/, '');
     if (!name || !handle) return send(res, 400, { error: 'name and handle required' });
     // The admin decides only the name and handle. Role/avatar are filled by
     // the agent's self-introduction (or stay default); capabilities are
@@ -4264,9 +4415,32 @@ async function api(req, res, url) {
         '④ archive practice test (POST /api/features/archive/test, title + full body; stored as a marked test item), ' +
         '⑤ magic-link practice test (POST /api/features/magic-links/test with a resolvable `[[type:ID]]` link). ' +
         'Archive and magic links are built-in features; see docs/PAIRING for details.', id);
+    if (preset) {
+      db.prepare('UPDATE agents SET role=? WHERE id=?').run(preset.role, id);
+      if (preset.team) {
+        let team = db.prepare('SELECT * FROM teams WHERE name=? AND merged_into IS NULL').get(preset.team);
+        if (!team) {
+          const max = db.prepare('SELECT COALESCE(MAX(sort_order),0) m FROM teams').get().m;
+          const tid = Number(db.prepare('INSERT INTO teams(name,approval,sort_order) VALUES(?,?,?)')
+            .run(preset.team, '', max + 1).lastInsertRowid);
+          team = db.prepare('SELECT * FROM teams WHERE id=?').get(tid);
+        }
+        let slot = db.prepare('SELECT * FROM team_slots WHERE team_id=? AND title=? AND retired=0')
+          .get(team.id, preset.slot);
+        if (!slot) {
+          const max = db.prepare('SELECT COALESCE(MAX(sort_order),0) m FROM team_slots WHERE team_id=?').get(team.id).m;
+          const sid = Number(db.prepare('INSERT INTO team_slots(team_id,title,agent_id,sort_order) VALUES(?,?,?,?)')
+            .run(team.id, preset.slot, id, max + 1).lastInsertRowid);
+          slot = db.prepare('SELECT * FROM team_slots WHERE id=?').get(sid);
+        }
+        db.prepare('INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,0)')
+          .run(slot.id, id);
+      }
+      if (preset.chief && !chiefAgentId()) setSetting('chief_agent_id', String(id));
+    }
     const a = db.prepare('SELECT * FROM agents WHERE id=?').get(id);
     const issued = issuePairingCode(id);
-    return send(res, 201, { agent: agentView(a), ...issued, pairingLink: pairingLink(req, issued.pairingCode),
+    return send(res, 201, { agent: agentView(a), preset: preset || null, ...issued, pairingLink: pairingLink(req, issued.pairingCode),
       note: 'One-time pairing code (24h). The agent exchanges it via POST /api/pair for its long-lived token, or opens the pairing link to log in; the code dies on first use. Hand the link over privately.' });
   }
   const agentIdMatch = /^\/api\/agents\/(\d+)(\/token|\/password|\/work)?$/.exec(p);
@@ -4717,8 +4891,14 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true, activated, agent: agentView(db.prepare('SELECT * FROM agents WHERE id=?').get(me.agent.id)) });
   }
 
+
+
   // --- teams (departments + single-job slots, several owners per slot;
   // admin edits, agents read) ---
+  if (p === '/api/agent-presets' && method === 'GET') {
+    if (!needAny(true)) return;
+    return send(res, 200, { presets: agentPresetsView() });
+  }
   if (p === '/api/teams' && method === 'GET') {
     if (!needAny(true)) return;
     const aliases=Object.fromEntries(db.prepare('SELECT id,merged_into FROM teams WHERE merged_into IS NOT NULL').all().map(x=>[x.id,x.merged_into]));
