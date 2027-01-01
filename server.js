@@ -1791,6 +1791,16 @@ function chiefView() {
     lastCheckedAt: a.last_checked_at, ...linkFields(agentPath(a.id)) };
 }
 function isChief(agentId) { return !!agentId && chiefAgentId() === agentId; }
+// Decision-proxy recording: a designated agent may record a decision the
+// admin already made in chat (sourceNote required). Chief-review mode
+// closes this for ordinary agents so nothing bypasses review, but the
+// chief itself keeps it: the chief is who presents decisions to the
+// admin in chat, so recording the admin's chat answer is its job, and
+// the source citation keeps the audit trail.
+function canRecordDecisionsFor(a) {
+  return !!a?.can_record_decisions &&
+    (getSetting('chief_review_enabled') !== '1' || isChief(a.id));
+}
 function slotAgentView(r) {
   return { id: r.agent_id, name: r.agent_name, handle: r.agent_handle,
     avatar: r.agent_avatar, status: r.agent_status,
@@ -2150,7 +2160,7 @@ function agentView(a) {
     tokenRotationRecommended: !!a.token_legacy && !!a.token_hash,
     pairing: pendingPairing(a.id),
     broken: isBroken(a), createdAt: a.created_at,
-    skillsRequired: !!a.skills_required, canRecordDecisions: !!a.can_record_decisions && getSetting('chief_review_enabled')!=='1',
+    skillsRequired: !!a.skills_required, canRecordDecisions: canRecordDecisionsFor(a),
     selfCheck, selfCheckAt: a.self_check_at || null,
     selfCheckRequired: !!a.self_check_required,
     selfCheckRequested: a.status === 'active' && !a.self_check_at,
@@ -5724,7 +5734,11 @@ async function api(req, res, url) {
       // so the admin never decides twice; it must cite the source.
       if (!me) { send(res, 401, { error: 'login required' }); return; }
       const viaAgent = me.role === 'agent' && me.agent.status === 'active' &&
-        !!me.agent.can_record_decisions && getSetting('chief_review_enabled')!=='1' && !pendingDecision(tid)?.review_data;
+        canRecordDecisionsFor(me.agent) &&
+        // In chief-review mode only the chief records chat decisions, and
+        // it may do so on reviewed/routed rows too (the admin already
+        // decided in chat; the sourceNote is the audit trail).
+        (!pendingDecision(tid)?.review_data || isChief(me.agent.id));
       if (me.role !== 'admin' && !viaAgent)
         return send(res, 403, { error: 'admin or designated decision-recording agent only' });
       const sourceNote = String(body.sourceNote ?? body.source ?? '').trim().slice(0, 500);
@@ -5743,7 +5757,12 @@ async function api(req, res, url) {
       // The pending decision row is what gets decided; deciding an
       // unflagged thread creates the row first so it still gets an id,
       // a scope line, and a history entry.
-      if (inReview(tid)) return send(res, 409, { error: 'Awaiting chief review' });
+      const reviewing = inReview(tid);
+      if (reviewing && !(viaAgent && isChief(me.agent.id)))
+        return send(res, 409, { error: 'Awaiting chief review' });
+      // The admin decided in chat before chief review finished: route the
+      // row to pending first so the recorded decision closes it normally.
+      if (reviewing) finishReview(reviewing, { ...reviewData(reviewing), route: 'chat-decision' });
       const pending = ensurePendingDecision(t);
       const question = (pending.question || t.decision_question || '').trim();
       const scope = (pending.scope || '').trim();

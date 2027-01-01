@@ -1064,6 +1064,38 @@ try {
   check('admin can revoke decision-recording designation',
     r.status === 200 && r.json.agent.canRecordDecisions === false);
 
+  // chief-review mode: ordinary designated agents lose decision-proxy
+  // recording, but the chief keeps it (it presents decisions in chat and
+  // records the admin's answer with its source).
+  await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: agent1 } });
+  const chiefDb = new DatabaseSync(path.join(dataDir, 'agentyr.db'));
+  chiefDb.prepare("INSERT INTO settings(k,v) VALUES('chief_review_enabled','1') ON CONFLICT(k) DO UPDATE SET v='1'").run();
+  chiefDb.close();
+  await req('PUT', '/api/agents/' + agent1, { cookie: admin, body: { canRecordDecisions: true } });
+  r = await req('PUT', '/api/agents/' + agent2, { cookie: admin, body: { canRecordDecisions: true } });
+  check('chief-review mode: chief keeps canRecordDecisions, others lose it',
+    r.status === 200 && r.json.agent.canRecordDecisions === false &&
+    (await req('GET', '/api/agent/me', { token: tok1 })).json.agent.canRecordDecisions === true);
+  await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok2,
+    body: { question: '총괄 검토 중 채팅에서 결정한 건을 반영할까요?' } });
+  r = await req('POST', `/api/threads/${thread}/decide`, { token: tok2,
+    body: { action: 'approve', sourceNote: '메인 채팅 승인' } });
+  check('chief-review mode: non-chief designated agent cannot record decision', r.status === 403);
+  r = await req('POST', `/api/threads/${thread}/decide`, { token: tok1,
+    body: { action: 'approve' } });
+  check('chief-review mode: chief must still cite decision source', r.status === 400);
+  r = await req('POST', `/api/threads/${thread}/decide`, { token: tok1,
+    body: { action: 'approve', sourceNote: '메인 채팅 12:12 승인' } });
+  check('chief-review mode: chief records chat decision and clears pending',
+    r.status === 201 && r.json.decisionPending === false && !!r.json.recordedBy,
+    JSON.stringify(r.json));
+  const chiefDb2 = new DatabaseSync(path.join(dataDir, 'agentyr.db'));
+  chiefDb2.prepare("UPDATE settings SET v='0' WHERE k='chief_review_enabled'").run();
+  chiefDb2.close();
+  await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: null } });
+  await req('PUT', '/api/agents/' + agent1, { cookie: admin, body: { canRecordDecisions: false } });
+  await req('PUT', '/api/agents/' + agent2, { cookie: admin, body: { canRecordDecisions: false } });
+
   // needs-you queue: longest-waiting first + approval preview of the
   // latest report (summary/body/author/url) + agent current-work line
   await req('POST', `/api/threads/${thread}/flag-decision`, { token: tok1,

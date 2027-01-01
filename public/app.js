@@ -5217,7 +5217,7 @@ function agentModal(id = null) {
     <label>${t('name')}</label><input id="ag-name" value="${esc(a?.name || '')}">
     <label>${t('handle')}</label><input id="ag-handle" value="${esc(a?.handle || '')}" placeholder="${t('handlePh')}">
     ${a ? `<label>${t('role')}</label><input id="ag-role" value="${esc(a.role || '')}" placeholder="${t('rolePh')}">` : ''}
-    ${a && !chiefRouting ? `<label class="check-row"><input type="checkbox" id="ag-decisions"  ${a.canRecordDecisions ? 'checked' : ''}> ${t('canRecordDecisions')}</label>` : ''}
+    ${a && (!chiefRouting || a.isChief) ? `<label class="check-row"><input type="checkbox" id="ag-decisions"  ${a.canRecordDecisions ? 'checked' : ''}> ${t('canRecordDecisions')}</label>` : ''}
     ${a?`<div id="avpick-wrap">${avatarField(brandKey(a),'avpick')}</div><p class="muted small-note">${t('editNoticeNote')}</p>`:''}
     <div class="row" style="margin-top:16px"><button class="btn" onclick="saveAgent(${id || 'null'})">${a ? t('save') : t('createAndIssue')}</button>
     <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
