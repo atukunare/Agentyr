@@ -1147,6 +1147,11 @@ try {
     appSrcNeeds.includes('searchNoResults') &&
     cssSrcNeeds.includes('.inbox-tab') && cssSrcNeeds.includes('.thread-panes') &&
     cssSrcNeeds.includes('.rail-badge') && cssSrcNeeds.includes(':focus-visible'));
+  check('cue-style pass: warm ground, indigo accent, labeled sidebar, white cards',
+    cssSrcNeeds.includes('--ground:#f7f5f1') && cssSrcNeeds.includes('--accent:#3d3dbd') &&
+    cssSrcNeeds.includes('.rail{width:216px') && cssSrcNeeds.includes('.rail-btn.on{background:var(--accent-soft)') &&
+    cssSrcNeeds.includes('.inbox-tab.on{background:var(--accent)') &&
+    cssSrcNeeds.includes('h1{font-size:32px'));
   await req('POST', `/api/threads/${oldThread}/decide`, { cookie: admin, body: { action: 'approve' } });
   await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'approve' } });
   r = await req('GET', '/api/dashboard', { cookie: admin });
