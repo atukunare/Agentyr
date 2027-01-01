@@ -296,7 +296,15 @@ try {
   // is registered into the library, once, keyed by its relative path.
   const fdMount = path.join(dataDir, 'flashdrive');
   fs.mkdirSync(path.join(fdMount, 'from-mac'), { recursive: true });
-  fs.writeFileSync(path.join(fdMount, 'from-mac', 'hello.txt'), 'from mac');
+  // The scanner compares integer Date.now() with fractional filesystem mtimes.
+  // Make the fixture a settled file even when written in the scan's millisecond.
+  const writeDriveFixture = (content, ageMs) => {
+    const file = path.join(fdMount, 'from-mac', 'hello.txt');
+    fs.writeFileSync(file, content);
+    const modified = new Date(Date.now() - ageMs);
+    fs.utimesSync(file, modified, modified);
+  };
+  writeDriveFixture('from mac', 2000);
   fs.writeFileSync(path.join(fdMount, '.DS_Store'), 'junk');
   fs.writeFileSync(path.join(fdMount, 'half.part'), 'junk');
   r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
@@ -313,7 +321,7 @@ try {
   r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
   check('reverse sync re-scan registers nothing twice (incl. outbound copies)',
     r.status === 200 && r.json.imported === 0 && r.json.synced === 0, JSON.stringify(r.json));
-  fs.writeFileSync(path.join(fdMount, 'from-mac', 'hello.txt'), 'from mac, edited longer');
+  writeDriveFixture('from mac, edited longer', 1000);
   r = await req('POST', '/api/admin/flashdrive/sync', { cookie: admin });
   const r2 = await req('GET', '/api/files', { cookie: admin });
   check('edited drive file refreshes the same library record, no duplicate',
@@ -1118,12 +1126,12 @@ try {
     r.json.agents.find(a => a.id === agent1).currentWork.url === `${BASE}/#/thread/${oldThread}`);
   const appSrcNeeds = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   const cssSrcNeeds = fs.readFileSync(path.join(root, 'public', 'style.css'), 'utf8');
-  check('frontend needs-you tray + wait pill + preview + current work wired (ko/en)',
-    appSrcNeeds.includes('needs-you') && appSrcNeeds.includes('decisionWaitPill') &&
+  check('frontend review list + wait pill + preview + current work wired (ko/en)',
+    appSrcNeeds.includes('review-list') && appSrcNeeds.includes('decisionWaitPill') &&
     appSrcNeeds.includes('decisionPreviewHtml') && appSrcNeeds.includes('currentWorkLineHtml') &&
     appSrcNeeds.includes('decision-rank') && appSrcNeeds.includes('오래 기다린 순') &&
     appSrcNeeds.includes('Only what needs a person') &&
-    cssSrcNeeds.includes('.needs-you.has-items') && cssSrcNeeds.includes('.decision-preview') &&
+    cssSrcNeeds.includes('.review-grid') && cssSrcNeeds.includes('.decision-preview') &&
     cssSrcNeeds.includes('.current-work'));
   // Step 3 decision inbox: active zone excludes decision-pending threads,
   // recent zone records closed decisions; rail is 4 menus + 더보기 and the
@@ -1136,24 +1144,30 @@ try {
     JSON.stringify((r.json.activeThreads || []).map(x => x.id)));
   check('inbox recent zone is an array before approvals close',
     Array.isArray(r.json.recentDecisions));
-  check('frontend inbox tabs + 4-menu rail + three-pane thread + measured presence wired',
+  check('review inbox keeps routing, permissions and project grouping',
+    appSrcNeeds.includes('reviewPanel(data,previous)') && appSrcNeeds.includes('parentSection(view)') &&
+    appSrcNeeds.includes('groupReviews()') && appSrcNeeds.includes('pinProject(') &&
+    appSrcNeeds.includes('const actions = isAdmin() && x.decision_pending && !previous') &&
+    appSrcNeeds.includes('workspaceShell(dash, who, agents)') &&
+    appSrcNeeds.includes('showSettingsPane(key)') && appSrcNeeds.includes('function agentPreferences()') &&
+    cssSrcNeeds.includes('.review-grid.reading .review-list') && cssSrcNeeds.includes('.phone-back'));
+  check('frontend inbox tabs + 3-menu rail + three-pane thread + measured presence wired',
     appSrcNeeds.includes('inboxTabDecision') && appSrcNeeds.includes('inboxTabActive') &&
     appSrcNeeds.includes('inboxTabRecent') && appSrcNeeds.includes("menuDashboard: '받은함'") &&
-    appSrcNeeds.includes("menuWiki: '지식'") &&
+    appSrcNeeds.includes("menuWiki: '위키'") &&
     appSrcNeeds.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
-    appSrcNeeds.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
+    /const MENUS_MAIN = [^;]*'wiki'/.test(appSrcNeeds) && !/const MENUS_MAIN = [^;]*'agents'/.test(appSrcNeeds) &&
+    appSrcNeeds.includes("agents:'settings', teams:'settings'") &&
     appSrcNeeds.includes('thread-panes') && appSrcNeeds.includes('threadPaneFilter') &&
     appSrcNeeds.includes('agentCheckState') && appSrcNeeds.includes('agentPresenceUnknown') &&
     appSrcNeeds.includes('searchNoResults') &&
     cssSrcNeeds.includes('.inbox-tab') && cssSrcNeeds.includes('.thread-panes') &&
     cssSrcNeeds.includes('.rail-badge') && cssSrcNeeds.includes(':focus-visible'));
-  check('2.0 layout: dark grouped sidebar, hero home, two-column grid',
-    cssSrcNeeds.includes('--ground:#f7f5f1') && cssSrcNeeds.includes('--accent:#3d3dbd') &&
-    cssSrcNeeds.includes('.shell-v2{display:grid;grid-template-columns:268px') &&
-    cssSrcNeeds.includes('.rail-group-label') && cssSrcNeeds.includes('.home-hero{') &&
-    cssSrcNeeds.includes('.home-grid{display:grid;grid-template-columns:minmax(0,1.65fr)') &&
-    appSrcNeeds.includes('shell-v2') && appSrcNeeds.includes('railGroupWork') &&
-    appSrcNeeds.includes('home-hero-stats'));
+  check('compact inbox: pane-aligned headers, project groups, focus state and mobile controls',
+    cssSrcNeeds.includes('--head-h:46px') && cssSrcNeeds.includes('.rail-heading,.review-head,.review-heading') &&
+    cssSrcNeeds.includes('.shell.review-shell{grid-template-rows:minmax(0,1fr) 30px}') &&
+    cssSrcNeeds.includes('.review-scroll .group-label') && cssSrcNeeds.includes('.pane-action:focus-visible') &&
+    cssSrcNeeds.includes('.review-shell .rail-links') && cssSrcNeeds.includes('.review-shell .settings-panes'));
   await req('POST', `/api/threads/${oldThread}/decide`, { cookie: admin, body: { action: 'approve' } });
   await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'approve' } });
   r = await req('GET', '/api/dashboard', { cookie: admin });
@@ -2723,6 +2737,10 @@ try {
     mdSample.includes('<td style="text-align:right">10</td>') &&
     mdSample.includes('<pre><code>const x = 1;</code></pre>') &&
     mdSample.includes('<hr class="md-hr">'));
+  check('document highlighting preserves literal code and escapes markup',
+    mdHtml('==중요==').includes('<mark>중요</mark>') &&
+    mdHtml('==<span>==').includes('<mark>&lt;span&gt;</mark>') &&
+    mdHtml(String.fromCharCode(96) + '==text==' + String.fromCharCode(96)).includes('<code>==text==</code>'));
   const mdXss = mdHtml('<script>alert(1)</script> <img src=x onerror=alert(2)> [클릭](javascript:alert(3)) [데이터](data:text/html;base64,PHNjcmlwdD4=)');
   check('markdown: raw HTML and dangerous URLs are neutralized',
     !mdXss.includes('<script>') && !mdXss.includes('<img') &&
@@ -2894,11 +2912,16 @@ try {
     r.text.includes('editFeature') &&
     r.text.indexOf('-name"') < r.text.indexOf('advanced-settings') &&
     r.text.indexOf('-desc"') < r.text.indexOf('advanced-settings'));
-  check('app.js has preview shell: topbar, rail, context, search, create',
-    r.text.includes('topbar') && r.text.includes('rail-btn') && r.text.includes('contextHtml') &&
+  check('app.js has local pane headers, rail, context, search, create',
+    !r.text.includes('<header class="topbar">') && r.text.includes('rail-heading') &&
+    r.text.includes('review-head') && r.text.includes('review-heading') && r.text.includes('rail-btn') && r.text.includes('contextHtml') &&
     !r.text.includes('<aside class="context">') && r.text.includes('dash-overview') &&
     r.text.includes('openSearch') && r.text.includes('openCreate') && r.text.includes('decisionModal') &&
     r.text.includes('결정이 이어지는 작업실'));
+  check('review arrows honor visible grouping and agent routing is under settings',
+    r.text.includes('syncReviewArrows()') && r.text.includes('.review-scroll [data-review]') &&
+    r.text.includes("settings: [['settings','settingsHome'],['agents','menuAgents']") &&
+    r.text.includes("routeHash('thread',id)"));
   check('app.js has first-run onboarding + pairing instruction copy',
     r.text.includes('vOnboarding') && r.text.includes('pairingText') &&
     r.text.includes('Welcome to Agentyr') && r.text.includes('Agentyr에 오신 것을 환영합니다'));
@@ -2976,10 +2999,10 @@ try {
     r.text.includes('.rail-btn span{max-width:100%;font-size:10px;letter-spacing:-.7px}'));
   check('app.js shell has confirmed rail order, memo, account avatar, status bar',
     appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
-    appJs.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
+    appJs.includes("['wiki', t('menuWiki')]") && appJs.includes("['agents','menuAgents'],['teams','menuTeams']") &&
     appJs.includes("['board', t('railBoard')], ['meetings', t('railMeetings')]") &&
     appJs.includes("['files', t('menuFiles')], ['archive', t('menuArchive')]") &&
-    appJs.includes('toggleRailMore') && appJs.includes('vBoard') &&
+    appJs.includes('sectionTabs()') && appJs.includes('utilityButton(') && appJs.includes('vBoard') &&
     appJs.includes('openMemo') && appJs.includes('/api/admin/memo') && appJs.includes('rail-account') &&
     appJs.includes('statusbar') && appJs.includes('statusNoticeUnacked') &&
     appJs.includes('statusParadeHtml') && appJs.includes('parade-agent') &&
@@ -3177,15 +3200,15 @@ try {
     appJs.includes('${canWrite() ? `<button class="btn top-create"') &&
     appJs.includes('const canUpload = canWrite();'));
   check('settings pairing/standing cards are agent-only, admin cards admin-only',
-    appJs.includes(': canActAsAgent() ? `<div class="card"><b>${t(\'myPairing\')}</b>') &&
-    appJs.includes("${canActAsAgent() ? `<div class=\"card\"><b>${t('standingTitle')}</b>") &&
-    appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('adminProfile')}</b>"));
+    appJs.includes(': canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t(\'myPairing\')}</b>') &&
+    appJs.includes("${canActAsAgent() ? `<div class=\"card\" data-settings-pane=\"links\"><b>${t('standingTitle')}</b>") &&
+    appJs.includes("${isAdmin() ? `<div class=\"card\" data-settings-pane=\"general\"><b>${t('adminProfile')}</b>"));
   check('admin-only menus gated: memo, guideline register, notice/meeting create, wiki assign',
     appJs.includes("${isAdmin() ? `<button class=\"rail-btn\" onclick=\"openMemo()\">") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('featureRegister')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newNotice')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newMeeting')}</b>") &&
-    appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('assignWikiTitle')}</b>"));
+    appJs.includes("${isAdmin() ? `<details class=\"quick-fold\"><summary>${t('assignWikiTitle')}</summary>"));
   check('decision list clicks wired: stat, statusbar, card title, flat list, rule text',
     appJs.includes('function goDecisionList()') &&
     (appJs.match(/goDecisionList\(\)/g) || []).length >= 4 &&

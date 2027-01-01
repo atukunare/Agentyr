@@ -8,6 +8,34 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 // ko/en key sets and {placeholder}s match exactly.
 const I18N = {
 ko: {
+  reviewPrev: '이전 보고',
+  reviewNext: '다음 보고',
+  settingsHome: '기본 설정',
+  capsInfoLabel: '기능·레벨 기준',
+  agentAccessPane: '에이전트 인증',
+  groupProjects: '프로젝트별',
+  agentPrefs: '에이전트 설정',
+  sectionLabel: "메뉴",
+  pinsTitle: "고정 프로젝트",
+  pinAdd: "사이드바에 고정",
+  pinDrop: "고정 해제",
+  quickSearch: "전체 검색",
+  allThreadsLink: "전체 목록 보기",
+  reviewHistory: "작업 기록",
+  reviewDetails: "보고 상세",
+  reviewNewest: "최신순",
+  overviewLink: "전체 현황",
+  noReview: "선택할 항목이 없습니다.",
+  showOriginal: "원문 보기",
+  generalPane: "일반",
+  accountsPane: "계정·권한",
+  integrationsPane: "연결",
+  projectActions: "프로젝트 관리",
+  workActions: "스레드 관리",
+  recentMark: "새 소식",
+  pinHint: "별표를 누르면 왼쪽에 고정됩니다.",
+  docHint: "**강조** · ==형광펜== · > 인용 · 대괄호 두 개로 링크",
+  pickProjectOption: "프로젝트 선택",
   docTitle: 'Agentyr — 에이전트 센터',
   tagline: '결정이 이어지는 작업실. 내 에이전트들과 함께 셀프호스팅으로 운영하세요.',
   admin: '관리자',
@@ -110,7 +138,7 @@ ko: {
   menuNotices: '공지',
   menuThreads: '프로젝트·스레드',
   menuMeetings: '회의실',
-  menuWiki: '지식',
+  menuWiki: '위키',
   menuFiles: '자료실',
   menuSettings: '설정',
   capPeriodic: '주기 확인·ack',
@@ -711,7 +739,7 @@ ko: {
   bridgeRunToast: '확인 완료: {status}',
   bridgeTestOkToast: '연결 성공',
   bridgeTestFailToast: '연결 실패: {error}',
-  settingsSub: '언어·프로필과 에이전트 연결 안내입니다.',
+  settingsSub: '프로필과 접근 권한, 연결 서비스를 관리합니다.',
   languageTitle: '언어',
   languageBody: '전체 화면과 데모 데이터의 표시 언어를 바꿉니다. 직접 만든 데이터는 번역하지 않습니다.',
   adminProfile: '관리자 프로필',
@@ -882,10 +910,6 @@ ko: {
   dashFeatureUnacked: '지침 미확인 (에이전트×지침)',
   archiveTestPill: '온보딩 테스트',
   shellTagline: '결정이 이어지는 작업실',
-  railGroupWork: '작업',
-  railGroupOrg: '조직',
-  railGroupKnowledge: '자료',
-  railGroupAdmin: '관리',
   activeAgents: '{active}/{total} 활동 중',
   searchPh: '명령 · 스레드 · 문서 검색',
   searchTitle: '검색',
@@ -893,7 +917,7 @@ ko: {
   newCreate: '+ 새로 만들기',
   createTitle: '새로 만들기',
   newProjectLabel: '새 프로젝트',
-  railThreads: '스레드',
+  railThreads: '프로젝트',
   railBoard: '칸반',
   railMore: '더보기',
   railLess: '접기',
@@ -1012,7 +1036,7 @@ ko: {
   emptyBoardHint: '아직 에이전트가 없습니다. 에이전트 메뉴에서 첫 에이전트를 만들거나, 새로 만들기로 프로젝트부터 시작하세요.',
   inboxTitle: '받은함',
   inboxSub: '사람의 결정이 필요한 일, 진행 중인 일, 최근 결정을 한곳에서 봅니다.',
-  inboxTabDecision: '결정 필요',
+  inboxTabDecision: '결정 대기',
   inboxTabActive: '진행 중',
   inboxTabRecent: '최근 결정',
   inboxActiveSub: '결정을 기다리지 않고 움직이는 스레드입니다. 최근 업데이트 순입니다.',
@@ -1046,6 +1070,34 @@ ko: {
   teamLeaderLine: '팀장 {name}',
 },
 en: {
+  reviewPrev: 'Previous report',
+  reviewNext: 'Next report',
+  settingsHome: 'Preferences',
+  capsInfoLabel: 'How levels work',
+  agentAccessPane: 'Agent access',
+  groupProjects: 'By project',
+  agentPrefs: 'Agent settings',
+  sectionLabel: "Navigation",
+  pinsTitle: "Pinned projects",
+  pinAdd: "Pin to sidebar",
+  pinDrop: "Unpin",
+  quickSearch: "Search",
+  allThreadsLink: "Full list",
+  reviewHistory: "Activity",
+  reviewDetails: "Report details",
+  reviewNewest: "Latest first",
+  overviewLink: "Overview",
+  noReview: "Nothing in this view.",
+  showOriginal: "View original",
+  generalPane: "General",
+  accountsPane: "Accounts",
+  integrationsPane: "Connections",
+  projectActions: "Project actions",
+  workActions: "Thread actions",
+  recentMark: "New activity",
+  pinHint: "Star a project to pin it to the sidebar.",
+  docHint: "**Bold** · ==Highlight== · > Quote · [[link]]",
+  pickProjectOption: "Select a project",
   docTitle: 'Agentyr — Agent Center',
   tagline: 'The studio where decisions carry on. Run it self-hosted with your agents.',
   admin: 'Admin',
@@ -1148,7 +1200,7 @@ en: {
   menuNotices: 'Notices',
   menuThreads: 'Projects · Threads',
   menuMeetings: 'Meetings',
-  menuWiki: 'Knowledge',
+  menuWiki: 'Wiki',
   menuFiles: 'Files',
   menuSettings: 'Settings',
   capPeriodic: 'Periodic check · ack',
@@ -1749,7 +1801,7 @@ en: {
   bridgeRunToast: 'Check done: {status}',
   bridgeTestOkToast: 'Connected',
   bridgeTestFailToast: 'Connection failed: {error}',
-  settingsSub: 'Language, profile, and agent connection guide.',
+  settingsSub: 'Manage profiles, access and connected services.',
   languageTitle: 'Language',
   languageBody: 'Changes the display language for the whole UI and demo data. Data you created is not translated.',
   adminProfile: 'Admin profile',
@@ -1920,10 +1972,6 @@ en: {
   dashFeatureUnacked: 'Guideline unacked (agent × guideline)',
   archiveTestPill: 'Onboarding test',
   shellTagline: 'Where decisions carry on',
-  railGroupWork: 'Work',
-  railGroupOrg: 'Team',
-  railGroupKnowledge: 'Library',
-  railGroupAdmin: 'Admin',
   activeAgents: '{active}/{total} active',
   searchPh: 'Search commands · threads · docs',
   searchTitle: 'Search',
@@ -1931,7 +1979,7 @@ en: {
   newCreate: '+ New',
   createTitle: 'Create new',
   newProjectLabel: 'New project',
-  railThreads: 'Threads',
+  railThreads: 'Projects',
   railBoard: 'Board',
   railMore: 'More',
   railLess: 'Less',
@@ -2050,9 +2098,9 @@ en: {
   emptyBoardHint: 'No agents yet. Create your first agent in the Agents menu, or start with a project from New.',
   inboxTitle: 'Inbox',
   inboxSub: 'What needs your decision, what is moving, and what was decided — in one place.',
-  inboxTabDecision: 'Needs decision',
+  inboxTabDecision: 'Pending',
   inboxTabActive: 'In progress',
-  inboxTabRecent: 'Recent decisions',
+  inboxTabRecent: 'Recent',
   inboxActiveSub: 'Threads moving without waiting on a decision, most recently updated first.',
   inboxActiveEmpty: 'No threads in progress. Start a new thread or hand work to an agent.',
   inboxRecentSub: 'Decisions closed by approval, hold, rejection, or comment. Tap one to open its thread.',
@@ -2319,7 +2367,7 @@ function confirmModal(message, actionLabel, fn) {
 async function runConfirm() { const fn = confirmAction; confirmAction = null; if (fn) await fn(); }
 // Dates render in the viewer's local timezone, formatted for the UI language.
 const fmtDate = (s) => s ? new Date(s.endsWith('Z') || s.includes('+') ? s : s.replace(' ', 'T') + 'Z').toLocaleString(locale()) : '-';
-const ago = (s) => { if (!s) return t('noRecord'); const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+const ago = (s) => { if (!s) return t('noRecord'); const m = Math.round((Date.now() - new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(s) ? s.replace(' ','T')+'Z' : s).getTime()) / 60000);
   return m < 1 ? t('justNow') : m < 60 ? t('minAgo', { n: m }) : m < 1440 ? t('hourAgo', { n: Math.round(m / 60) }) : t('dayAgo', { n: Math.round(m / 1440) }); };
 const isAdmin = () => me && me.role === 'admin';
 const myAgent = () => me && me.agent;
@@ -2435,9 +2483,17 @@ async function logout() {
   else { setViewMode('admin'); renderLogin(); }
 }
 
-// ---------- shell (preview layout: top bar + icon rail + context column) ----------
+// ---------- shell: workspace rail, review list, reader ----------
 const ICONS = {
-  dashboard: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/>',
+  dashboard: '<path d="M3 13.5 6.3 5h11.4l3.3 8.5v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3.2 13h5a4 4 0 0 0 7.6 0h5"/>',
+  compose: '<path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="m10 14 1-4L18 3a2.1 2.1 0 0 1 3 3l-7 7Z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 4.5 4.5"/>',
+  overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  layers: '<path d="m3 7.5 9-5 9 5-9 5zM3 12l9 5 9-5M3 16.5l9 5 9-5"/>',
+  prev: '<path d="m6 15 6-6 6 6"/>',
+  next: '<path d="m6 9 6 6 6-6"/>',
+  link: '<path d="m9 15 6-6M10 6l1.8-1.8a5.7 5.7 0 0 1 8 8L18 14M14 18l-1.8 1.8a5.7 5.7 0 0 1-8-8L6 10"/>',
+  open: '<path d="M13 4h7v7m0-7L9 15M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>',
   notices: '<path d="M4 10v4l11 5V5L4 10Z"/><path d="M7 14v5a2 2 0 0 0 4 0v-3.6"/><path d="M18.5 9a4.5 4.5 0 0 1 0 6"/>',
   threads: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8A2 2 0 0 1 21 9.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   board: '<rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="16.5" y="4" width="5" height="14" rx="1.5"/>',
@@ -2453,26 +2509,132 @@ const ICONS = {
   settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
 };
 const iconSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg>`;
-// Public-service rail (Agentyr 2.0 step 3): four everyday screens up top —
-// 받은함 (decision inbox), 스레드, 에이전트, 지식 — the rest behind 더보기.
-// Grouping only: every hash route, magic link, and API path is unchanged.
+// Only work surfaces belong on the main rail. Command search retains every route.
 const MENUS_MAIN = () => [
-  ['dashboard', t('menuDashboard')], ['threads', t('railThreads')],
-  ['agents', t('menuAgents')], ['wiki', t('menuWiki')],
+  ['dashboard', t('menuDashboard')], ['threads', t('railThreads')], ['wiki', t('menuWiki')],
 ];
 const MENUS_MORE = () => [
   ['board', t('railBoard')], ['meetings', t('railMeetings')],
   ['files', t('menuFiles')], ['archive', t('menuArchive')],
-  ['teams', t('menuTeams')], ['notices', t('menuNotices')], ['features', t('menuFeatures')],
-  ['settings', t('menuSettings')],
+  ['notices', t('menuNotices')], ['settings', t('menuSettings')],
+  ['agents', t('menuAgents')], ['teams', t('menuTeams')], ['features', t('menuFeatures')],
 ];
 const MENUS = () => [...MENUS_MAIN(), ...MENUS_MORE()];
-let railMoreOpen = localStorage.getItem('agentyr-rail-more') === '1';
-function toggleRailMore() {
-  railMoreOpen = !railMoreOpen;
-  localStorage.setItem('agentyr-rail-more', railMoreOpen ? '1' : '0');
+// The global rail is intentionally small. Secondary destinations stay searchable
+// and retain all existing URLs, roles and permissions.
+function parentSection(v) {
+  return ({ thread:'threads', board:'threads', agents:'settings', teams:'settings', files:'wiki',
+    archive:'wiki', features:'settings', meeting:'meetings' })[v] || v;
+}
+function sectionTabs() {
+  const groups = {
+    threads: [['threads','threadPaneList'],['board','railBoard']],
+    settings: [['settings','settingsHome'],['agents','menuAgents'],['teams','menuTeams'],['features','menuFeatures']],
+    wiki: [['wiki','menuWiki'],['files','menuFiles'],['archive','menuArchive']],
+  };
+  if (parentSection(view)==='settings') {
+    const extra = [...(isAdmin() ? [['access','accountsPane'], ...(agentsCache.length?[['devices','agentAccessPane']]:[])] : []),
+      ...(isAdmin() || canActAsAgent() ? [['links','integrationsPane']] : []),
+      ...(isAdmin() ? [['demo','demoData']] : [])];
+    const active = view==='settings' ? settingsPane : view;
+    return `<nav class="section-tabs settings-panes" aria-label="${t('menuSettings')}">${[
+      ...groups.settings, ...extra
+    ].map(([v,label],i)=>{
+      const pane = i>=groups.settings.length || v==='settings';
+      const key = v==='settings' ? 'general' : v;
+      const attr = pane ? `data-settings-tab="${key}"` : '';
+      return `<button ${attr} ${active===key?'aria-current="page"':''}
+        onclick="${pane?`openSettingsTab('${key}')`:`sectionGo('${v}')`}">${ICONS[v]?iconSvg(v):''}${t(label)}</button>`;
+    }).join('')}</nav>`;
+  }
+  const group = groups[parentSection(view)];
+  if (!group) return '';
+  return `<nav class="section-tabs" aria-label="${t('sectionLabel')}">${group.map(([v, label]) =>
+    `<button ${(view === v || view === 'thread' && v === 'threads') ? 'aria-current="page"' : ''}
+      onclick="sectionGo('${v}')">${iconSvg(v)}${t(label)}</button>`).join('')}</nav>`;
+}
+function sectionGo(v) {
+  if (v === 'board') { boardProject = threadProject; boardTeam = threadTeam; }
+  if (v === 'threads' && view === 'board') { threadProject = boardProject; threadTeam = boardTeam; }
+  go(v);
+}
+function projectTone(id) { return 'tone-' + (Number(id || 0) % 6); }
+function pinnedKey() { return 'agentyr.pins.' + (isAdmin() ? 'admin.' + (me.admin?.id || me.name) : 'agent.' + myAgent()?.id); }
+function pinnedIds() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(pinnedKey()));
+    if (Array.isArray(ids)) return ids.filter(Number.isSafeInteger);
+  } catch {}
+  return activeProjects().filter(p=>!p.parent_id).slice(0,4).map(p=>p.id);
+}
+function pinProject(id) {
+  const ids = pinnedIds();
+  localStorage.setItem(pinnedKey(), JSON.stringify(ids.includes(id) ? ids.filter(n=>n!==id) : [...ids,id]));
   render();
 }
+function pickProject(id) {
+  threadTeam = ''; threadProject = id ? String(id) : ''; threadStatus = 'all';
+  if (id) {collapsed[id] = false;localStorage.setItem('agentyr-collapsed',JSON.stringify(collapsed));}
+  go('threads', id || null);
+}
+function pinList() {
+  const pins = pinnedIds().map(id => activeProjects().find(p=>p.id===id)).filter(Boolean);
+  if (!pins.length || (!isAdmin() && myAgent()?.status !== 'active')) return '';
+  return `<div class="rail-pins"><div class="nav-label">${t('pinsTitle')}</div>${pins.map(p =>
+    `<button class="pinned ${projectTone(p.id)} ${view==='threads' && +threadProject===p.id ? 'selected' : ''}"
+      title="${esc(p.name)}" onclick="pickProject(${p.id})"><i></i><span>${esc(p.name)}</span></button>`).join('')}</div>`;
+}
+function utilityButton(k,label,count=0) {
+  return `<button class="utility ${parentSection(view)===k?'on':''}" title="${esc(t(label))}" aria-label="${esc(t(label))}"
+    onclick="go('${k}')">${iconSvg(k)}<span>${t(label)}</span>${count?`<i class="unread-dot">${count}</i>`:''}</button>`;
+}
+function workspaceShell(dash, who, agents) {
+  const on = parentSection(view);
+  const active = agents.filter(a => agentCheckState(a).state === 'active');
+  const count = dash?.counts?.decisionPending || 0;
+  const nav = ([k,name]) => `<button class="rail-btn ${on===k?'on':''}" ${on===k?'aria-current="page"':''}
+    onclick="${k==='threads'?'pickProject(null)':`go('${k}')`}">${iconSvg(k)}<span>${name}</span>${k==='dashboard'&&count?
+      `<span class="rail-badge" aria-label="${esc(t('decisionCount',{n:count}))}">${count}</span>`:''}</button>`;
+  return `<div class="shell review-shell">
+    <div class="layout">
+      <nav class="rail" aria-label="${esc(t('sectionLabel'))}">
+        <div class="rail-top">
+          <div class="rail-heading">
+            <button class="brand" onclick="go('dashboard')" aria-label="Agentyr">${avatarSvg('mascot','brand-mark')}
+              <span class="brand-name">Agent<span class="yr">yr</span></span></button>
+            <button class="rail-account" onclick="openAccount()" title="${esc(who.sub)}" aria-label="${esc(t('accountTitle')+' · '+who.sub)}">
+              <span class="avatar-chip">${avatarSvg(who.avatar)}</span></button>
+          </div>
+          <div class="rail-quick">
+            ${canWrite() ? `<button class="btn top-create" onclick="openCreate()" title="${esc(t('createTitle'))}" aria-label="${esc(t('newCreate'))}">${iconSvg('compose')}<span>${t('createTitle')}</span></button>` : ''}
+            <button class="top-search" onclick="openSearch()" title="${esc(t('quickSearch'))} (⌘K)" aria-label="${esc(t('searchPh'))}">${iconSvg('search')}<span>${t('quickSearch')}</span></button>
+          </div>
+          <div class="rail-tools">
+            ${utilityButton('notices','menuNotices',dash?.counts?.noticeUnacked)}
+            ${utilityButton('meetings','railMeetings')}
+          </div>
+        </div>
+        <div class="rail-links">
+          ${MENUS_MAIN().map(nav).join('')}
+          ${pinList()}
+          <div class="rail-foot">
+            ${isAdmin() ? `<button class="rail-btn" onclick="openMemo()">${iconSvg('memo')}<span>${t('railMemo')}</span></button>` : ''}
+            ${nav(['settings',t('menuSettings')])}
+          </div>
+        </div>
+      </nav>
+      <main class="main" id="main"><p class="muted">${t('loading')}</p></main>
+    </div>
+    <footer class="statusbar">
+      <button onclick="go('agents')">${t('statusAgents',{active:active.length,total:agents.length})}</button>
+      ${dash?.counts?.pendingAgents ? `<button onclick="go('agents')">${t('statusPendingCount', { n: dash.counts.pendingAgents })}</button>`:''}
+      ${dash?.counts?.featureUnacked ? `<button onclick="go('features')">${t('statusFeatureUnacked',{n:dash.counts.featureUnacked})}</button>`:''}
+      ${count?`<button class="statusbar-link" onclick="goDecisionList()">${t('statusDecision',{n:count})}</button>`:''}
+      ${statusParadeHtml(agents)}
+    </footer>
+  </div>`;
+}
+
 let shellData = null;
 const wikiSelectedIds = () => { try { return JSON.parse(localStorage.getItem('agentyr-wiki-selected') || '[]'); } catch { return []; } };
 // Measured presence only: the last recorded check against the promised
@@ -2582,66 +2744,7 @@ async function render() {
   ]);
   shellData = dash;
   const agents = dash?.agents || agentsCache;
-  const activeAgents = agents.filter(a => agentCheckState(a).state === 'active');
-  const topAvatars = (activeAgents.length ? activeAgents : agents).slice(0, 3);
-  const railOn = (k) => view === k || (k === 'threads' && view === 'thread') || (k === 'meetings' && view === 'meeting');
-  const navBtn = ([k, label], cls = '') => `<button class="rail-btn ${cls} ${railOn(k) ? 'on' : ''}" ${railOn(k) ? 'aria-current="page"' : ''} onclick="go('${k}')">
-          ${iconSvg(k)}<span>${label}</span>${k === 'dashboard' && dash?.counts?.decisionPending
-            ? `<span class="rail-badge" aria-label="${esc(t('decisionCount', { n: dash.counts.decisionPending }))}">${dash.counts.decisionPending}</span>` : ''}</button>`;
-  const navGroup = (label, items) => `<div class="rail-group"><div class="rail-group-label">${label}</div>${items.map(i => navBtn(i)).join('')}</div>`;
-  $('#app').innerHTML = `<div class="shell shell-v2">
-    <nav class="rail">
-      <button class="brand" onclick="go('dashboard')">${avatarSvg('mascot', 'brand-mark')}
-        <span class="brand-text"><span class="brand-name">Agent<span class="yr">yr</span></span>
-        <small>${t('shellTagline')}</small></span></button>
-      <button class="rail-create" onclick="openSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>${t('searchPh')}</span><kbd>⌘K</kbd></button>
-      <div class="rail-nav">
-        ${MENUS_MAIN().map(i => navBtn(i, 'rail-main-btn')).join('')}
-        ${navGroup(t('railGroupWork'), [['board', t('railBoard')], ['meetings', t('railMeetings')]])}
-        ${navGroup(t('railGroupOrg'), [['teams', t('menuTeams')], ['notices', t('menuNotices')]])}
-        ${navGroup(t('railGroupKnowledge'), [['files', t('menuFiles')], ['archive', t('menuArchive')], ['features', t('menuFeatures')]])}
-        ${navGroup(t('railGroupAdmin'), [['settings', t('menuSettings')]])}
-      </div>
-      <div class="rail-presence">
-        <span class="avatar-stack">${topAvatars.map(a =>
-          `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span>
-        <span><b>${t('activeAgents', { active: activeAgents.length, total: agents.length })}</b></span>
-      </div>
-      <div class="rail-foot">
-        ${isAdmin() ? `<button class="rail-btn" onclick="openMemo()">${iconSvg('memo')}<span>${t('railMemo')}</span></button>` : ''}
-        <button class="rail-account" title="${esc(who.name)} · ${esc(who.sub)}" onclick="openAccount()">
-          <span class="avatar-chip">${avatarSvg(who.avatar)}</span>
-          <span class="rail-account-text"><b>${esc(who.name)}</b><small>${esc(who.sub)}</small></span></button>
-      </div>
-    </nav>
-    <div class="workspace">
-      <header class="topbar">
-        <span class="top-presence"><span class="avatar-stack">${topAvatars.map(a =>
-          `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span>
-          <b>${t('activeAgents', { active: activeAgents.length, total: agents.length })}</b></span>
-        <div class="topbar-right">
-          <span class="mode-toggle">
-            <button class="${isAdmin() ? 'on' : ''}" onclick="switchMode('admin')">${t('admin')}</button>
-            <button class="${!isAdmin() ? 'on' : ''}" onclick="switchMode('agent')">${t('menuAgents')}</button></span>
-          <button class="top-search" onclick="openSearch()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-            <span>${t('searchPh')}</span><kbd>⌘K</kbd></button>
-          ${canWrite() ? `<button class="btn top-create" onclick="openCreate()">${t('newCreate')}</button>` : ''}
-          <button class="rail-account top-account" onclick="openAccount()"><span class="avatar-chip">${avatarSvg(who.avatar)}</span></button>
-        </div>
-      </header>
-      <main class="main" id="main"><p class="muted">${t('loading')}</p></main>
-      <footer class="statusbar">
-        <span class="statusbar-info">
-        <span>${t('statusAgents', { active: activeAgents.length, total: agents.length })}</span>
-        <span>${t('statusNoticeUnacked', { n: dash?.counts?.noticeUnacked ?? 0 })}</span>
-        <span>${t('statusFeatureUnacked', { n: dash?.counts?.featureUnacked ?? 0 })}</span>
-        <button class="statusbar-link" onclick="goDecisionList()">${t('statusDecision', { n: dash?.counts?.decisionPending ?? 0 })}</button>
-        <span>${t('statusPendingCount', { n: dash?.counts?.pendingAgents ?? 0 })}</span>
-        </span>
-        ${statusParadeHtml(agents)}
-      </footer>
-    </div></div>`;
+  $('#app').innerHTML = workspaceShell(dash,who,agents);
   const fn = { dashboard: vDashboard, board: vBoard, agents: vAgents, teams: vTeams, notices: vNotices, threads: vThreads,
     thread: vThreadDetail, meetings: vMeetings, meeting: vMeetingRoom, wiki: vWiki, files: vFiles, archive: vArchive, features: vFeatures,
     settings: vSettings, onboarding: vOnboarding }[view];
@@ -2657,9 +2760,15 @@ async function render() {
     else if (view === 'wiki') highlightKey = viewArg === 'shared-doc' ? 'shared-doc:1'
       : String(viewArg).startsWith('task/') ? 'wiki-task:' + String(viewArg).slice(5)
       : 'wiki:' + viewArg;
-    else if (view === 'threads') { threadProject = String(viewArg); threadStatus = 'all'; }
+    else if (view === 'threads' && String(threadProject) !== String(viewArg)) { threadProject = String(viewArg); threadStatus = 'all'; }
   }
-  try { await (showOnboarding ? vOnboarding() : fn()); applyHighlight(); fillBacklinks(); } catch (e) {
+  try {
+    const canvas=$('#main');
+    await (showOnboarding ? vOnboarding() : fn());
+    if (!canvas.isConnected) return;
+    if(!showOnboarding) canvas.insertAdjacentHTML('afterbegin', sectionTabs());
+    applyHighlight(); fillBacklinks();
+  } catch (e) {
     $('#main').innerHTML = e.message === 'Onboarding incomplete'
       ? `<div class="card"><b>${t('onboardingTitle')}</b>
          <p class="muted">${t('onboardingBody')}</p>
@@ -2689,7 +2798,11 @@ function openAccount() {
   modal(`<h2 style="margin-top:0">${t('accountTitle')}</h2>
     <div class="me">${avatarSvg(who.avatar)}<div class="who grow"><b>${esc(who.name)}</b><small>${esc(who.sub)}</small></div></div>
     ${me.preview ? `<p class="muted">${t('previewBody')}</p>` : ''}
-    <div class="langwrap">${langToggleHtml()}</div>
+    ${isAdmin()?`<button class="btn light account-memo" onclick="openMemo()">${t('railMemo')}</button>`:''}
+    <div class="mode-toggle">
+      <button class="${isAdmin() ? 'on' : ''}" onclick="closeModal();switchMode('admin')">${t('admin')}</button>
+      <button class="${!isAdmin() ? 'on' : ''}" onclick="closeModal();switchMode('agent')">${t('menuAgents')}</button>
+    </div>
     <div class="row wrap" style="margin-top:16px"><button class="btn light" onclick="closeModal();go('settings')">${t('menuSettings')}</button>
     ${me.preview ? `<button class="btn light" onclick="closeModal();renderLogin('agent')">${t('agentTokenLogin')}</button>
     <button class="btn light" onclick="closeModal();switchMode('admin')">${t('backToAdmin')}</button>` : ''}
@@ -2731,6 +2844,14 @@ function go(v, arg = null, opts = {}) {
   if (!same && !opts.fromHistory && historyReady) {
     history.replaceState({ view, arg: viewArg, scroll: $('#main')?.scrollTop || 0 }, '', routeHash());
     history.pushState({ view: v, arg, scroll: 0 }, '', routeHash(v, arg));
+  }
+  if (view === 'dashboard' && v !== 'dashboard') {
+    reviewScroll = $('.review-scroll')?.scrollTop || 0;
+    reviewOnPhone = false;
+  }
+  if (v === 'threads' && opts.fromHistory && !arg) threadProject='';
+  if (v === 'dashboard' && !arg && !opts.fromHistory && (view!=='dashboard' || viewArg==='overview')) {
+    inboxTab=''; reviewKey=''; reviewOnPhone=false; reviewScroll=0;
   }
   view = v; viewArg = arg; return render();
 }
@@ -2799,7 +2920,7 @@ async function createAction(kind) {
   else if (kind === 'notice') await go('notices');
   else if (kind === 'meeting') await go('meetings');
   else if (kind === 'archive') await go('archive');
-  else if (kind === 'wiki') await go('wiki');
+  else if (kind === 'wiki') { await go('wiki'); const form=$('#wk-title'); if(form){form.closest('details').open=true; form.focus();} }
   else if (kind === 'project') addProject(null);
   else if (kind === 'agent') { await go('agents'); agentModal(); }
   else if (kind === 'feature') await go('features');
@@ -2921,6 +3042,7 @@ function mdInline(text) {
       (trail ? trail[0] : '');
   });
   s = esc(s)
+    .replace(/==([^=\n]+)==/g, '<mark>$1</mark>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/__([^_]+)__/g, '<b>$1</b>')
     .replace(/~~([^~]+)~~/g, '<s>$1</s>')
@@ -3058,7 +3180,10 @@ function goMagic(type, id) {
 function applyHighlight() {
   if (!highlightKey) return;
   const el = document.querySelector(`[data-magic="${highlightKey}"]`);
-  if (el) { el.classList.add('highlight'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  if (el) {
+    const group=el.closest('.wiki-cluster');
+    if (group) group.open=true;
+    el.classList.add('highlight'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   highlightKey = null;
 }
 const srcLabel = (st) => ({ notice: t('srcNotice'), entry: t('srcEntry'), meeting: t('srcMeeting'),
@@ -3221,14 +3346,239 @@ document.addEventListener('scroll', (e) => {
 const magicBtn = (textareaId) => `<button type="button" class="btn light small" style="margin-top:6px" onclick="magicPicker('${textareaId}')">${t('magicInsertBtn')}</button>`;
 
 // ---------- home: decision inbox (받은함) ----------
-let inboxTab = 'decision';
+// One thread per row. The approval operates on the latest detail, not on
+// an excerpt from the list. Ignore older responses after a selection change.
+let inboxTab = '', reviewKey = '', reviewModel = [], reviewVersion = 0;
+let groupByProject = localStorage.getItem('agentyr-review-group') !== 'off';
+function toggleReviewGrouping() {
+  groupByProject=!groupByProject;
+  localStorage.setItem('agentyr-review-group',groupByProject?'on':'off');
+  const list=$('.review-scroll');
+  if (!list) return;
+  const rows=[...list.querySelectorAll('[data-review]')].sort((a,b)=>+a.dataset.review- +b.dataset.review);
+  list.querySelectorAll('.group-label').forEach(el=>el.remove());
+  rows.forEach(el=>list.insertBefore(el,list.querySelector('.review-more')));
+  groupReviews();
+  syncReviewArrows();
+  list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+}
+function groupReviews() {
+  const groups=new Map();
+  const list=$('.review-scroll');
+  if(!list) return;
+  for(const btn of list.querySelectorAll('[data-review]')){
+    const x=reviewModel[+btn.dataset.review], key=x.project_id ?? x.projectId ?? 0;
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(btn);
+  }
+  const control=$('.group-control');
+  if (control) {control.hidden=groups.size===reviewModel.length;control.setAttribute('aria-pressed',String(groupByProject));}
+  const grouped=groupByProject && groups.size<reviewModel.length;
+  list.classList.toggle('grouped',grouped);
+  if(!grouped) return;
+  const more=list.querySelector('.review-more');
+  for(const [id,buttons] of groups){
+    const x=reviewModel[+buttons[0].dataset.review];
+    const h=document.createElement('div'); h.className='group-label '+projectTone(id);
+    h.innerHTML=`<i></i>${esc(x.project_name || x.projectName || t('uncategorized'))} <span>${buttons.length}</span>`;
+    list.insertBefore(h,more);
+    buttons.forEach(btn=>list.insertBefore(btn,more));
+  }
+}
+let reviewOnPhone = false, reviewScroll = 0;
+function reviewTabs(d) {
+  const groups = {
+    decision: decisionQueueOrder(d.decisionThreads || []),
+    active: d.activeThreads || [], recent: d.recentDecisions || [],
+  };
+  if (!inboxTab || (inboxTab==='decision' && reviewKey && !groups.decision.length)) inboxTab = groups.decision.length ? 'decision' : groups.active.length ? 'active' : groups.recent.length ? 'recent' : 'decision';
+  const rows = groups[inboxTab];
+  const total = inboxTab === 'decision' ? d.counts.decisionPending : inboxTab === 'active'
+    ? Math.max(0,d.counts.activeThreads - (d.decisionThreads || []).filter(x=>x.status==='active').length) : rows.length;
+  reviewModel = rows;
+  if (!rows.some(r => reviewKey === inboxTab + ':' + r.id)) {
+    reviewKey = rows[0] ? inboxTab + ':' + rows[0].id : '';
+    reviewOnPhone = false;
+  }
+  const firstNotice = canActAsAgent() && (d.notices || []).find(n=>!n.myAck);
+  const tabs = [['decision','inboxTabDecision'],['active','inboxTabActive'],['recent','inboxTabRecent']];
+  return `<div class="review-grid ${reviewOnPhone?'reading':''}">
+    <aside class="review-list">
+      <div class="review-head">
+        <h1>${t('inboxTitle')}</h1><span class="grow"></span>
+        <button hidden class="pane-action group-control" title="${t('groupProjects')}" aria-label="${t('groupProjects')}" onclick="toggleReviewGrouping()">${iconSvg('layers')}</button>
+        <button class="pane-action" title="${t('overviewLink')}" aria-label="${t('overviewLink')}" onclick="go('dashboard','overview')">${iconSvg('overview')}</button>
+      </div>
+      <div class="inbox-tabs" role="group" aria-label="${t('inboxTitle')}">
+        ${tabs.map(([k,label]) => `<button class="inbox-tab ${k===inboxTab?'on':''}" aria-pressed="${k===inboxTab}"
+          onclick="changeReviewTab('${k}')">${t(label)}${k==='decision'?`<span class="review-count">${d.counts.decisionPending}</span>`:''}</button>`).join('')}
+      </div>
+      ${canActAsAgent()?`<div class="checkin-row">
+        ${firstNotice?`<button class="subtle-link" title="${esc(firstNotice.title)}" onclick="go('notices',${firstNotice.id})">${esc(firstNotice.title)}</button>`:''}
+        <button class="btn light small" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button></div>`:''}
+      <div class="review-scroll">
+      ${rows.length ? rows.map((x,i)=>{
+        const project = x.project_name || x.projectName || t('uncategorized');
+        const reporter = inboxTab==='decision' ? agentById(x.decision_requested_by_agent_id) : null;
+        const author = x.decidedBy || x.cancelledBy || reporter?.name || x.last_author || '';
+        const title = x.threadTitle || x.thread_title || x.title || '';
+        const brief = inboxTab==='decision' ? x.decision_question || x.last_summary : x.question || x.last_summary;
+        const at = x.decidedAt || x.cancelledAt || (x.decision_pending && x.decision_requested_at) || x.last_entry_at || x.updated_at;
+        const chosen = reviewKey === inboxTab + ':' + x.id;
+        return `<button class="review-row ${projectTone(x.project_id || x.projectId)}" aria-pressed="${chosen}" data-review="${i}" onclick="selectReview(${i})">
+          <span class="review-meta">
+            <span class="review-source"><i></i>${esc(project)}</span>
+            ${author?`<span class="review-by">${reporter?.avatar?avatarSvg(reporter.avatar):''}${esc(author)}</span>`:''}
+            <time>${at?ago(at):''}</time></span>
+          <strong>${x.decision_held?`<span class="pill amber">${t('decisionHeldPill')}</span> `:''}${esc(title)}</strong>
+          <span class="review-line">${esc(brief || (x.last_body || '').split('\n')[0] || t('noEntries'))}</span>
+        </button>`;
+      }).join('') : `<p class="review-empty">${t(inboxTab==='decision'?'needsYouClear':inboxTab==='active'?'inboxActiveEmpty':'inboxRecentEmpty')}</p>`}
+      ${total>rows.length || (inboxTab==='active' && rows.length===8) ?
+        `<button class="review-more" onclick="${inboxTab==='decision'?'goDecisionList()':"threadStatus='active';threadProject='';threadTeam='';go('threads')"}">${t('allThreadsLink')} →</button>`:''}
+      </div>
+    </aside>
+    <section class="review-detail" aria-label="${t('reviewDetails')}" tabindex="-1"></section>
+  </div>`;
+}
+function changeReviewTab(k) {
+  inboxTab=k; reviewKey=''; reviewScroll=0; reviewOnPhone=false;
+  const frame=$('.review-grid');
+  if (frame && shellData) { frame.outerHTML=reviewTabs(shellData); openReviewSelection(); }
+  else render();
+}
+function openReviewSelection() {
+  groupReviews();
+  const i=reviewModel.findIndex(r=>reviewKey===inboxTab+':'+r.id);
+  const list=$('.review-scroll');
+  if (list) list.scrollTop=reviewScroll;
+  if (i>=0) return selectReview(i,false);
+  const pane=$('.review-detail');
+  if (pane) pane.innerHTML=`<div class="no-review"><b>${t('noReview')}</b>
+    <button class="btn light" onclick="pickProject(null)">${t('railThreads')} →</button></div>`;
+}
+function reviewBack() {
+  reviewOnPhone=false;
+  $('.review-grid')?.classList.remove('reading');
+  const list=$('.review-scroll');
+  if (list) { list.scrollTop=reviewScroll; list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true}); }
+}
+// Navigate in the visible order, not the API order: grouping can move rows.
+function reviewPosition() {
+  const rows=[...document.querySelectorAll('.review-scroll [data-review]')];
+  return { rows, current:rows.findIndex(b=>b.getAttribute('aria-pressed')==='true') };
+}
+function syncReviewArrows() {
+  const {rows,current}=reviewPosition();
+  for (const btn of document.querySelectorAll('[data-review-step]'))
+    btn.disabled=current<0 || !rows[current+Number(btn.dataset.reviewStep)];
+}
+async function stepReview(delta) {
+  const {rows,current}=reviewPosition();
+  const row=rows[current+delta];
+  if(current<0 || !row) return;
+  row.scrollIntoView({block:'nearest'});
+  await selectReview(+row.dataset.review);
+  const arrows=[...document.querySelectorAll('[data-review-step]:not(:disabled)')];
+  (arrows.find(b=>Number(b.dataset.reviewStep)===delta) || arrows[0])?.focus({preventScroll:true});
+}
+function copyReviewLink(id) {
+  return copyText(new URL(routeHash('thread',id), location.href).href);
+}
+function reviewPanel(detail,previous) {
+  const {thread:x,entries}=detail;
+  const project=x.project_name || t('uncategorized');
+  const record=[...entries].reverse().find(e=>['report','deliverable'].includes(e.kind)) || entries.at(-1);
+  const recents = [...entries].reverse();
+  const selected = previous ? previous.decisionEntryId : record?.id;
+  const actions = isAdmin() && x.decision_pending && !previous;
+  return `<header class="review-heading">
+      <button class="phone-back" onclick="reviewBack()">‹ ${t('menuDashboard')}</button>
+      <div class="review-arrows">
+        <button class="pane-action" data-review-step="-1" aria-label="${t('reviewPrev')}" title="${t('reviewPrev')}" onclick="stepReview(-1)">${iconSvg('prev')}</button>
+        <button class="pane-action" data-review-step="1" aria-label="${t('reviewNext')}" title="${t('reviewNext')}" onclick="stepReview(1)">${iconSvg('next')}</button>
+      </div>
+      <button class="review-project ${projectTone(x.project_id)}" title="${esc(project)}" onclick="pickProject(${Number(x.project_id)||0})"><i></i><span>${esc(project)}</span></button>
+      <span class="thread-no">#${x.id}</span>
+      <span class="grow"></span>
+      <button class="pane-action" title="${t('copyLinkBtn')}" aria-label="${t('copyLinkBtn')}" onclick="copyReviewLink(${x.id})">${iconSvg('link')}</button>
+      <button class="pane-action open-full" aria-label="${t('openThread')}" title="${t('openThread')}" onclick="go('thread',${x.id})">${iconSvg('open')}<span>${t('openThread')}</span></button>
+    </header>
+    <div class="review-page">
+    <h2>${esc(x.title)}</h2>
+    ${previous ? `<div class="decision-note">${decisionHistoryHtml([previous],true)}</div>` :
+    x.decision_pending ? `<div class="decision-card">
+      <div class="row wrap"><span class="pill amber">${t(x.decision_held?'decisionHeldPill':'decisionPendingPill')}</span>${decisionWaitPill(x)}
+      ${detail.pendingDecision?.id?`<span class="muted">#${detail.pendingDecision.id}</span>`:''}</div>
+      <h3>${esc(decisionQuestionOf(x,entries))}</h3>
+      ${decisionScopeHtml(x)}
+      <div class="row wrap decision-actions">
+      ${actions?decisionButtonsHtml(x.id,x.title):`<span class="muted">${t('inboxAgentDecisionNote')}</span>`}
+      ${record?`<button class="subtle-link" onclick="readReviewRecord(${record.id})">${t('showOriginal')} ↓</button>`:''}</div>
+    </div>`:''}
+    <div class="row review-history"><b>${t('reviewHistory')} <span class="muted">${entries.length}</span></b>
+      <span class="grow"></span><span class="muted">${t('reviewNewest')}</span></div>
+    ${recents.map(e=>{
+      const label = e.summary || String(e.body||'').split('\n')[0].slice(0,140);
+      const url=mdSafeUrl(e.url);
+      const agent = agentById(e.author_agent_id);
+      const expandable=!!(e.body && e.body!==label || url);
+      const original=`${e.body?mdHtml(e.body):''}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a></p>`:''}`;
+      return `<article class="review-entry" id="review-entry-${e.id}">
+        <button class="review-avatar" ${agent?`onclick="go('agents',${agent.id})"`:'disabled'} aria-label="${esc(e.author)}">${avatarSvg(agent?.avatar || 'person')}</button>
+        <div class="grow"><div class="row wrap"><b>${esc(e.author)}</b><span class="kind-label">${kindLabel(e.kind)}</span>
+          <span class="muted" title="${esc(fmtDate(e.created_at))}">${ago(e.created_at)}</span>
+          ${e.completed_at?`<span class="pill green">${t('filterDone')}</span>`:''}</div>
+        ${expandable?`<details ${e.id===selected?'open':''}><summary>${richText(label)}</summary>${original}</details>`:original}
+        </div></article>`;
+    }).join('') || `<p class="muted">${t('noEntries')}</p>`}
+    ${canWrite()?`<button class="reply-jump" onclick="openReviewComposer(${x.id})">${t(isAdmin()?'addAdminRecord':'addAgentRecord')}　@</button>`:''}
+  </div>`;
+}
+async function openReviewComposer(id) {
+  await go('thread',id);
+  const field=$('#en-body');
+  if (field) { const fold=field.closest('details'); if(fold) fold.open=true; field.focus(); }
+}
+function readReviewRecord(id) {
+  const article=document.getElementById('review-entry-'+id);
+  if(!article) return;
+  const fold=$('details',article);
+  if (fold) setDetailsOpen(fold,true,false);
+  article.scrollIntoView({block:'start'});
+}
+async function selectReview(i,manual=true) {
+  const row=reviewModel[i], pane=$('.review-detail');
+  if (!row || !pane) return;
+  const version=++reviewVersion, previous=inboxTab==='recent'?row:null;
+  const tid=previous?row.threadId:row.id;
+  reviewKey=inboxTab+':'+row.id;
+  if (manual) {
+    reviewScroll=$('.review-scroll').scrollTop;
+    reviewOnPhone=true;
+    $('.review-grid').classList.add('reading');
+  }
+  document.querySelectorAll('[data-review]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.review===i)));
+  pane.innerHTML=`<div class="review-empty">${t('loading')}</div>`;
+  pane.scrollTop=0;
+  try {
+    const data=await api('/api/threads/'+tid);
+    if(!pane.isConnected || version!==reviewVersion || view!=='dashboard')return;
+    pane.innerHTML=reviewPanel(data,previous);
+    syncReviewArrows();
+    if (manual && matchMedia('(max-width:760px)').matches) pane.focus({preventScroll:true});
+  } catch (e) {
+    if(pane.isConnected && version===reviewVersion)
+      pane.innerHTML=`<div class="review-empty"><button class="btn light" onclick="reviewBack()">${t('backToList')}</button> ${esc(errText(e))}</div>`;
+  }
+}
+
 async function vDashboard() {
   await loadCaches().catch(() => {});
   const d = shellData || await api('/api/dashboard');
   const pendingAgent = canActAsAgent() && myAgent().status === 'pending';
   // "Needs you" first: only what needs a person, longest-waiting first.
   const canSeeBoard = isAdmin() || myAgent()?.status === 'active';
-  const decisionThreads = decisionQueueOrder(d.decisionThreads || []);
   const next = (d.upcomingMeetings || [])[0];
   const fmtMeetingHead = (m) => m ? new Date(m.meeting_at).toLocaleString(locale(),
     { weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false }) : t('noMeeting');
@@ -3263,30 +3613,6 @@ async function vDashboard() {
           ${canActAsAgent() && !n.myAck ? `<button class="btn small" onclick="ackNotice(${n.id})">${t('ackButton')}</button>` : ''}
         </div>
       </div></div>`;
-  };
-  const decisionCard = (x, i) => {
-    const owners = threadAssignees(x);
-    const owner = owners[0] || agentById(x.last_author_agent_id);
-    const w = decisionWait(x);
-    return `<div class="dash-decision${w.urgent ? ' urgent' : ''}">
-      <span class="decision-rank" aria-label="${i + 1}">${i + 1}</span>
-      <span class="dash-notice-avatar">${avatarSvg(owner?.avatar || 'mascot')}</span>
-      <div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
-        ${decisionWaitPill(x)}
-        ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : ''}
-        <div class="muted decision-requested">${(() => {
-          const req = agentById(x.decision_requested_by_agent_id);
-          const when = x.decision_requested_at ? fmtDate(x.decision_requested_at) : '';
-          return req ? esc(t('decisionRequestedLine', { name: req.name, when }))
-            : when ? esc(t('decisionRequestedAtLine', { when })) : ''; })()}</div>
-        ${decisionAskHtml(x)}
-        ${decisionPreviewHtml(x)}
-        <div class="row wrap dash-decision-actions">
-          ${isAdmin() ? decisionButtonsHtml(x.id, x.title) : ''}
-          <button class="dash-open-thread" onclick="go('thread',${x.id})">${t('openThread')} →</button>
-          ${owners.length ? `${assigneeStack(x)}<span class="muted"><b>${t('assigneePrefix', { name: esc(owners.map(a => a.name).join(', ')) })}</b></span>`
-            : owner ? `<span class="muted"><b>${t('assigneeShort', { handle: esc(owner.handle) })}</b></span>` : ''}
-        </div></div></div>`;
   };
   const recentTime = (s) => {
     const dt = new Date(s.endsWith('Z') || s.includes('+') ? s : s.replace(' ', 'T') + 'Z');
@@ -3324,94 +3650,21 @@ async function vDashboard() {
             `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span></div>
       </div></div>`;
   };
-  const activeList = d.activeThreads || [];
-  const recentDecisionList = d.recentDecisions || [];
-  const activeRow = (x) => `<div class="dash-recent" onclick="go('thread',${x.id})">
-      <span class="dash-recent-avatar">${avatarSvg(threadAssignees(x)[0]?.avatar
-        || agentById(x.last_author_agent_id)?.avatar || 'mascot')}</span>
-      <div class="grow"><div class="dash-recent-meta"><b>${esc(x.title)}</b> ${teamBadge(x)}
-        <span class="muted">${esc(x.project_name || '')}</span></div>
-        <div class="dash-recent-summary">${richText(x.last_summary || '')}</div>
-        <div class="muted">${x.last_author ? esc(x.last_author) + ' · ' : ''}${ago(x.last_entry_at || x.updated_at)}</div></div>
-      ${assigneeStack(x)}<span class="dash-chevron">›</span></div>`;
-  const recentDecisionRow = (dec) => {
-    const label = dec.status === 'cancelled' ? t('decisionStatusCancelled')
-      : t({ approve: 'decisionOutcomeApprove', hold: 'decisionOutcomeHold',
-          reject: 'decisionOutcomeReject', comment: 'decisionOutcomeComment' }[dec.outcome]
-          || 'decisionOutcomeDecision');
-    return `<div class="dash-recent" onclick="go('thread',${dec.threadId})">
-      <span class="pill ${dec.status === 'cancelled' ? '' : 'dark'}">${label}</span>
-      <span class="pill decision-id">${t('decisionIdLabel', { id: dec.id })}</span>
-      <div class="grow"><div class="dash-recent-meta"><b>${esc(dec.thread_title || dec.threadTitle || '')}</b>
-        <span class="muted">${esc(dec.project_name || dec.projectName || '')}</span></div>
-        ${dec.question ? `<div class="dash-recent-summary">${esc(dec.question)}</div>` : ''}
-        ${dec.scope ? `<div class="decision-scope">${esc(t('decisionScopeLine', { scope: dec.scope }))}</div>` : ''}
-        <div class="muted">${dec.decidedBy ? esc(dec.decidedBy) + ' · ' : ''}${fmtDate(dec.decidedAt || dec.cancelledAt || dec.requestedAt)}</div></div>
-      <span class="dash-chevron">›</span></div>`;
-  };
-  const inboxTabs = [['decision', t('inboxTabDecision'), d.counts.decisionPending],
-    ['active', t('inboxTabActive'), d.counts.activeThreads],
-    ['recent', t('inboxTabRecent'), recentDecisionList.length]];
-  const inboxPanel = inboxTab === 'active'
-    ? `<p class="dash-card-sub">${t('inboxActiveSub')}</p>
-       ${activeList.length ? activeList.map(activeRow).join('')
-         : `<p class="needs-you-clear">${t('inboxActiveEmpty')}</p>`}
-       ${d.counts.activeThreads > activeList.length
-         ? `<button class="dash-open-thread needs-you-more" onclick="threadStatus='active';threadProject='';go('threads')">${t('decisionMore', { n: d.counts.activeThreads - activeList.length })} →</button>` : ''}`
-    : inboxTab === 'recent'
-    ? `<p class="dash-card-sub">${t('inboxRecentSub')}</p>
-       ${recentDecisionList.length ? recentDecisionList.map(recentDecisionRow).join('')
-         : `<p class="needs-you-clear">${t('inboxRecentEmpty')}</p>`}`
-    : `${decisionThreads.length ? `<p class="dash-card-sub">${t('needsYouSub')}</p>
-        ${!isAdmin() ? `<p class="muted">${t('inboxAgentDecisionNote')}</p>` : ''}
-        ${decisionThreads.map((x, i) => decisionCard(x, i)).join('')}
-        ${d.counts.decisionPending > decisionThreads.length
-          ? `<button class="dash-open-thread needs-you-more" onclick="goDecisionList()">${t('decisionMore', { n: d.counts.decisionPending - decisionThreads.length })} →</button>` : ''}`
-        : `<p class="needs-you-clear">✓ ${t('needsYouClear')}</p>`}`;
-  $('#main').innerHTML = `
-    <section class="home-hero">
-      <div class="home-hero-main">
-      <h1>${t('inboxTitle')}</h1><p class="sub">${t('inboxSub')}</p>
-      </div>
-      <div class="home-hero-stats">
-        <button onclick="goDecisionList()"><b>${d.counts.decisionPending}</b><span>${t('dashDecisionPending')}</span></button>
-        <button onclick="threadStatus='active';threadProject='';go('threads')"><b>${d.counts.activeThreads}</b><span>${t('dashActiveThreads')}</span></button>
-        <button onclick="go('agents')"><b>${d.agents.length}</b><span>${t('menuAgents')}</span></button>
-        <button onclick="go('wiki')"><b>${d.counts.wikiFresh ?? 0}</b><span>${t('wikiStatLabel')}</span></button>
-      </div></section>
+  const canvas=$('#main');
+  if (canSeeBoard && viewArg!=='overview') {
+    canvas.classList.add('inbox-main');
+    canvas.innerHTML=reviewTabs(d);
+    await openReviewSelection();
+    return;
+  }
+  canvas.innerHTML = `
+    ${canSeeBoard ? `<button class="btn light small" onclick="go('dashboard')">‹ ${t('menuDashboard')}</button>` : ''}
+    <h1>${canSeeBoard?t('overviewLink'):t('inboxTitle')}</h1>
     ${pendingAgent ? onboardingCard() : ''}
     ${canActAsAgent() ? `<section class="dash-card ackcheck-card">
-      <div class="row wrap">
-        <div class="grow"><h2>${t('ackCheckCardTitle')}</h2>
-          <p class="dash-card-sub">${t('ackCheckCardBody')}</p>
-          <p class="muted">${t('lastChecked', { when: ago(myAgent().lastCheckedAt) })}${myAgent().lastCheckedAt ? ' · ' + fmtDate(myAgent().lastCheckedAt) : ''}</p></div>
-        <button class="btn" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button>
-      </div></section>` : ''}
-    <div class="home-grid"><div class="home-main">
-    ${canSeeBoard ? `<section class="dash-card needs-you ${decisionThreads.length && inboxTab === 'decision' ? 'has-items' : 'is-clear'}">
-      <div class="inbox-tabs" role="tablist" aria-label="${esc(t('inboxTitle'))}">
-        ${inboxTabs.map(([k, label, n]) => `<button role="tab" aria-selected="${inboxTab === k}"
-          class="inbox-tab ${inboxTab === k ? 'on' : ''}${k === 'decision' && n ? ' hot' : ''}"
-          onclick="inboxTab='${k}';render()">${label}<span class="inbox-tab-count">${n}</span></button>`).join('')}
-        <span class="grow"></span>${inboxTab === 'decision' && decisionThreads.length ? decisionWaitPill(decisionThreads[0]) : ''}
-      </div>
-      <div role="tabpanel">${inboxPanel}</div>
-    </section>` : ''}
-        <section class="dash-card">
-          <div class="dash-card-head"><h2>${t('menuNotices')}</h2><span class="pill">notice</span>
-            <span class="grow"></span><span class="muted">${t('readOnlyNote')}</span></div>
-          <p class="dash-card-sub">${t('noticeCardSub')}</p>
-          ${(d.notices || []).length ? d.notices.map(noticeCard).join('')
-            : `<p class="muted">${t('noNotices')}</p>`}
-        </section>
-        <section class="dash-card">
-          <div class="dash-card-head"><h2>${t('recentUpdates')}</h2>
-            <span class="grow"></span><span class="muted">${t('recentHint')}</span></div>
-          ${d.recent.length ? d.recent.map(recentRow).join('') : `<p class="muted">${t('noRecords')}</p>`}
-          ${d.counts.archivedThreads ? `<p class="muted" style="margin-top:10px">${t('archivedHiddenNote', { n: d.counts.archivedThreads })}
-            <button class="dash-open-thread" onclick="threadStatus='archived';threadProject='';threadTeam='';go('threads')">${t('viewArchived')} →</button></p>` : ''}
-        </section>
-    </div><aside class="home-side">
+      <div class="row wrap"><div class="grow"><b>${t('ackCheckCardTitle')}</b>
+        <p class="muted">${t('lastChecked', { when: ago(myAgent().lastCheckedAt) })}</p></div>
+      <button class="btn" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button></div></section>` : ''}
     <section class="dash-stats">
       <button class="dash-stat" onclick="goDecisionList()">
         <span class="dash-stat-label">${t('dashDecisionPending')}</span>
@@ -3443,8 +3696,24 @@ async function vDashboard() {
     ${!d.agents.length && isAdmin() ? `<div class="card">${t('emptyBoardHint')}
       <button class="btn small" onclick="go('agents')">${t('createFirstAgent')}</button>
       <button class="btn light small" onclick="seedDemo()">${t('loadDemo')}</button></div>` : ''}
-    ${isAdmin() && d.counts.demoItems ? `<div class="card"><b>${t('demoData')}</b> <span class="muted">${t('demoCount', { n: d.counts.demoItems })}</span>
-      <button class="btn light small" style="margin-left:10px" onclick="deleteDemo()">${t('demoDeleteBtn')}</button></div>` : ''}
+    <div class="dash-grid">
+      <div class="dash-col">
+        <section class="dash-card">
+          <div class="dash-card-head"><h2>${t('menuNotices')}</h2><span class="pill">notice</span>
+            <span class="grow"></span><span class="muted">${t('readOnlyNote')}</span></div>
+          <p class="dash-card-sub">${t('noticeCardSub')}</p>
+          ${(d.notices || []).length ? d.notices.map(noticeCard).join('')
+            : `<p class="muted">${t('noNotices')}</p>`}
+        </section>
+        <section class="dash-card">
+          <div class="dash-card-head"><h2>${t('recentUpdates')}</h2>
+            <span class="grow"></span><span class="muted">${t('recentHint')}</span></div>
+          ${d.recent.length ? d.recent.map(recentRow).join('') : `<p class="muted">${t('noRecords')}</p>`}
+          ${d.counts.archivedThreads ? `<p class="muted" style="margin-top:10px">${t('archivedHiddenNote', { n: d.counts.archivedThreads })}
+            <button class="dash-open-thread" onclick="threadStatus='archived';threadProject='';threadTeam='';go('threads')">${t('viewArchived')} →</button></p>` : ''}
+        </section>
+      </div>
+      <div class="dash-col">
         <section class="dash-card">
           <div class="dash-card-head"><h2>${t('upcomingMeetings')}</h2><span class="pill">meeting</span></div>
           ${(d.upcomingMeetings || []).length ? d.upcomingMeetings.map(meetingCard).join('')
@@ -3456,7 +3725,8 @@ async function vDashboard() {
           <button class="dash-mini" onclick="go('features')">
             <b>${d.counts.featureUnacked ?? 0}</b><span>${t('dashFeatureUnacked')}</span></button>
         </section>
-    </aside></div>`;
+      </div>
+    </div>`;
 }
 function decisionModal(threadId) {
   modal(`<h2 style="margin-top:0">${t('recordDecision')}</h2>
@@ -3641,7 +3911,8 @@ function agentTile(a, sel) {
   const role = String(a.role || '').trim();
   const roleSuffix = role && role.length <= 12 && !role.includes(a.name) && !a.name.includes(role)
     ? ' · ' + esc(role) : '';
-  return `<div class="agent-tile ${sel && sel.id === a.id ? 'sel' : ''}" onclick="selectedAgentId=${a.id};render()">
+  return `<div class="agent-tile ${sel && sel.id === a.id ? 'sel' : ''}" role="button" tabindex="0" aria-pressed="${sel?.id===a.id}"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="go('agents',${a.id})">
     <div class="agent-tile-head">
       <span class="agent-av">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
       <span class="agent-tile-main"><b>${esc(a.name)}</b>
@@ -3667,7 +3938,7 @@ async function vAgents() {
   const adminName = isAdmin() ? me.name : me.adminName;
   const adminAvatar = isAdmin() ? me.avatar : (me.adminAvatar || 'person');
   $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuAgents')}</h1>
-    <p class="sub">${t('agentsSub')}</p></div>
+    <details class="agent-help"><summary>${t('capsInfoLabel')}</summary><p>${t('agentsSub')}</p></details></div>
     ${isAdmin() ? `<button class="btn" onclick="agentModal()">${t('addAgentBtn')}</button>` : ''}</div>
     <div class="admin-bar">
       <span class="agent-av admin-av">${avatarSvg(adminAvatar)}<i class="presence active"></i></span>
@@ -3730,16 +4001,7 @@ function agentDetail(a, activity = [], work = null) {
     </div></div>
   </div>
   ${agentWorkHtml(work)}
-  ${isAdmin() ? `<div class="card agent-edit-card"><div class="agent-menu">
-        <button class="btn light small" onclick="agentModal(${a.id})">${t('edit')}</button>
-        <button class="btn light small" onclick="reissueToken(${a.id})">${t('reissueToken')}</button>
-        ${a.tokenRotationRecommended ? `<button class="btn light small" onclick="rotateToken(${a.id})">${t('rotateTokenBtn')}</button>` : ''}
-        <button class="btn light small" onclick="loginPasswordModal(${a.id})">${t(a.hasLoginPassword ? 'resetLoginPasswordBtn' : 'setLoginPasswordBtn')}</button>
-        ${a.hasLoginPassword ? `<button class="btn light small" onclick="removeLoginPassword(${a.id})">${t('removeLoginPasswordBtn')}</button>` : ''}
-        <button class="btn light small" onclick="revokeToken(${a.id})">${t('revokeToken')}</button>
-        <button class="btn light small" onclick="showHistory(${a.id})">${t('changeHistory')}</button>
-        <button class="btn light small btn-danger agent-menu-delete" onclick="deleteAgent(${a.id})">${t('deleteAgentBtn')}</button>
-      </div></div>` : ''}
+  ${isAdmin() ? `<div class="agent-edit-card"><button class="btn light small" onclick="openAgentPreferences(${a.id})">${t('agentPrefs')} →</button></div>` : ''}
   <div class="card agent-activity-card">${agentActivityHtml(activity)}</div>`;
 }
 function agentWorkHtml(work) {
@@ -4221,11 +4483,18 @@ async function vThreads() {
   if (threadTeam) q.set('team_id', threadTeam);
   const { threads, archivedCount } = await api('/api/threads?' + q);
   // The archived filter must reach threads inside archived projects too.
-  const visibleProjects = (showArchivedProjects || threadStatus === 'archived') ? projectsCache : activeProjects();
+  const projectOptions = (showArchivedProjects || threadStatus === 'archived' || projectsCache.some(p=>p.archived_at && p.id===+threadProject)) ? projectsCache : activeProjects();
+  const visibleProjects = threadProject && !decisionMode ? projectOptions.filter(p=>p.id===+threadProject) : projectOptions;
+  const byProject = new Map();
+  for(const x of threads) {
+    if(!byProject.has(x.project_id)) byProject.set(x.project_id,[]);
+    byProject.get(x.project_id).push(x);
+  }
+  const pins=pinnedIds();
   const roots = visibleProjects.filter(p => !p.parent_id || !visibleProjects.some(x => x.id === p.parent_id));
   const kids = (pid) => visibleProjects.filter(p => p.parent_id === pid);
-  const threadRows = (pid) => threads.filter(x => x.project_id === pid).map(x => `
-    <div class="threadrow" onclick="go('thread',${x.id})"><div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
+  const threadRows = (pid) => (byProject.get(pid)||[]).map(x => `
+    <div class="threadrow" role="link" tabindex="0" onkeydown="if(event.key==='Enter' && event.target===this)this.click()" onclick="go('thread',${x.id})"><div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
       <div class="muted">${richText(x.last_summary || '')} · ${fmtDate(x.updated_at)}</div></div>
       ${assigneeStack(x)}
       ${x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : ''}
@@ -4244,32 +4513,52 @@ async function vThreads() {
       ${isAdmin() ? `<div class="row wrap decision-actions">${decisionButtonsHtml(x.id)}</div>` : ''}
       </div>${assigneeStack(x)}</div>`; }).join('')
     : `<div class="card muted">${t('noDecision')}</div>`;
-  const projBlock = (p, depth) => `
-    <div class="projhead" style="margin-left:${depth * 22}px">
-      <button class="proj-toggle" data-proj-toggle="${p.id}" aria-expanded="${collapsed[p.id] ? 'false' : 'true'}" onclick="toggleProj(${p.id},this)">${collapsed[p.id] ? '▸' : '▾'}</button> ${esc(p.name)}
-      ${p.archived_at ? `<span class="pill">${t('projectArchivedPill')}</span>` : ''}
+  const projBlock = (p, depth) => {
+    const items = byProject.get(p.id) || [];
+    const waiting = items.filter(x=>x.decision_pending).length;
+    const changed = items.filter(unseenUpdate).length;
+    const pinned = pins.includes(p.id);
+    const latest = items[0];
+    return `<section class="project-group ${projectTone(p.id)}" style="--depth:${Math.min(3,depth)}">
+    <div class="projhead">
+      <button class="proj-toggle" data-proj-toggle="${p.id}" aria-expanded="${collapsed[p.id] ? 'false' : 'true'}" onclick="toggleProj(${p.id},this)">
+        <span class="chevron">${collapsed[p.id] ? '▸' : '▾'}</span><i></i><strong>${esc(p.name)}</strong>
+        <span class="project-total">${items.length}</span>
+        ${changed?`<span class="change-flag">${t('recentMark')} ${changed}</span>`:''}
+        ${waiting?`<span class="pill amber">${t('statusDecision',{n:waiting})}</span>`:''}
+        ${p.archived_at ? `<span class="pill">${t('projectArchivedPill')}</span>` : ''}
+        ${latest?`<span class="last-note">${esc(latest.last_summary || latest.title)} · ${ago(latest.updated_at)}</span>`:''}
+      </button>
       ${p.archived_thread_count && threadStatus !== 'archived'
-        ? `<button class="muted" title="${t('filterArchived')}" onclick="threadStatus='archived';threadProject='${p.id}';render()">${t('archivedThreadsCount', { n: p.archived_thread_count })}</button>` : ''}
-      ${isAdmin() ? `<button class="muted" title="${t('editProjectTitle')}" onclick="editProject(${p.id})">✎</button>
-        <button class="muted" title="${t('moveUpTitle')}" onclick="moveProject(${p.id},-1)">↑</button>
-        <button class="muted" title="${t('moveDownTitle')}" onclick="moveProject(${p.id},1)">↓</button>
-        <button class="muted" title="${t('addSubTitle')}" onclick="addProject(${p.id})">${t('addSubBtn')}</button>` : ''}
+        ? `<button class="muted" title="${t('filterArchived')}" onclick="threadStatus='archived';threadProject='${p.id}';go('threads',${p.id})">${t('archivedThreadsCount',{n:p.archived_thread_count})}</button>` : ''}
+      ${p.archived_at?'':`<button class="pin-btn" title="${t(pinned?'pinDrop':'pinAdd')}" aria-label="${t(pinned?'pinDrop':'pinAdd')}" aria-pressed="${pinned}" onclick="pinProject(${p.id})">${pinned?'★':'☆'}</button>`}
+      ${isAdmin() ? `<details class="manage"><summary aria-label="${t('projectActions')}">···</summary>
+        <div><button onclick="editProject(${p.id})">${t('editProjectTitle')}</button>
+        <button onclick="moveProject(${p.id},-1)">↑ ${t('moveUpTitle')}</button>
+        <button onclick="moveProject(${p.id},1)">↓ ${t('moveDownTitle')}</button>
+        <button onclick="addProject(${p.id})">${t('addSubBtn')}</button></div></details>` : ''}
     </div>
     <div class="proj-body" data-proj-body="${p.id}"${collapsed[p.id] ? ' hidden' : ''}>
-      <div style="margin-left:${depth * 22}px">${threadRows(p.id) || `<p class="muted" style="margin:4px 0 8px">${t('noThreadsInProject')}</p>`}</div>
+      ${threadRows(p.id) || `<p class="muted">${t('noThreadsInProject')}</p>`}
       ${kids(p.id).map(k => projBlock(k, depth + 1)).join('')}
-    </div>`;
+    </div></section>`;
+  };
+
   $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuThreads')}</h1>
-    <p class="sub">${t('threadsSub')}</p></div>
+    <p class="sub">${t('pinHint')}</p></div>
     ${isAdmin() ? `<button class="btn light" onclick="addProject(null)">${t('addProjectBtn')}</button>` : ''}
     ${canWrite() ? `<button class="btn" onclick="threadModal()">${t('addThreadBtn')}</button>` : ''}</div>
-    <div class="chips">${[['', t('allProjects')], ...visibleProjects.map(p => [String(p.id), p.name])].map(([v, l]) =>
-      `<button class="chip proj-chip ${threadProject === v ? 'on' : ''}" onclick="threadProject='${v}';render()">${esc(l)}</button>`).join('')}
-      ${projectsCache.some(p => p.archived_at) ? `<button class="chip proj-chip ${showArchivedProjects ? 'on' : ''}" onclick="showArchivedProjects=!showArchivedProjects;render()">${t('showArchivedProjects')}</button>` : ''}</div>
+    <div class="project-select row wrap">
+      <select aria-label="${t('pickProjectOption')}" onchange="pickProject(+this.value)">
+        <option value="">${t('allProjects')}</option>
+        ${projectOptions.map(p=>`<option value="${p.id}" ${p.id===+threadProject?'selected':''}>${esc(p.name)}</option>`).join('')}
+      </select>
+      ${projectsCache.some(p => p.archived_at) ? `<button class="chip proj-chip ${showArchivedProjects ? 'on' : ''}" onclick="showArchivedProjects=!showArchivedProjects;render()">${t('showArchivedProjects')}</button>` : ''}
+    </div>
     ${teamFilterHtml(threadTeam, 'threadTeam')}
     <div class="statusfilter">${[['all', t('filterAll')], ['active', t('filterActive')], ['decision', t('filterDecision')], ['done', t('filterDone')],
       ['archived', t('filterArchived') + (archivedCount ? ' ' + archivedCount : '')]].map(([v, l]) =>
-      `<button class="${threadStatus === v ? 'on' : ''}" onclick="threadStatus='${v}';if('${v}'==='decision')threadProject='';render()">${l}</button>`).join('')}</div>
+      `<button class="${threadStatus === v ? 'on' : ''}" onclick="threadStatus='${v}';if('${v}'==='decision'){threadProject='';viewArg=null;}render()">${l}</button>`).join('')}</div>
     ${decisionMode ? decisionRows()
       : visibleProjects.length ? roots.map(p => projBlock(p, 0)).join('')
         : `<div class="card"><b>${t('noProjects')}</b><p class="muted">${t('threadsEmptyGuide')}</p>
@@ -4282,7 +4571,7 @@ function toggleProj(id, btn) {
   const toggle = btn || document.querySelector(`[data-proj-toggle="${id}"]`);
   if (!body) { render(); return; }
   const open = !collapsed[id];
-  if (toggle) { toggle.textContent = open ? '▾' : '▸'; toggle.setAttribute('aria-expanded', String(open)); }
+  if (toggle) { $('.chevron',toggle).textContent = open ? '▾' : '▸'; toggle.setAttribute('aria-expanded', String(open)); }
   if (open) { body.hidden = false; animateFoldHeight(body, true); }
   else animateFoldHeight(body, false, () => { body.hidden = true; });
 }
@@ -4737,6 +5026,7 @@ async function vThreadDetail() {
     return;
   }
   const { thread: x, entries, backlinks, decisions } = detail;
+  if(entries.length) rememberVisited(x.id,entries.at(-1).id);
   const standingOrders = detail.standingOrders || [];
   currentStandingOrders = standingOrders;
   currentThread = x; currentEntries = entries;
@@ -4747,7 +5037,8 @@ async function vThreadDetail() {
   const paneThreads = await api('/api/threads').then(r => r.threads || []).catch(() => []);
   const paneVisible = paneThreads.filter(th => threadPaneFilter === 'all' ? true
     : threadPaneFilter === 'decision' ? th.decision_pending
-    : th.status === threadPaneFilter);
+    : th.status === threadPaneFilter)
+    .sort((a,b)=>Number(b.project_id===x.project_id)-Number(a.project_id===x.project_id));
   const paneListHtml = `<aside class="thread-pane-list" aria-label="${esc(t('threadPaneList'))}">
     <div class="thread-pane-head"><b>${t('threadPaneList')}</b>
       <button class="dash-open-thread" onclick="go('threads')">${t('openThread')} →</button></div>
@@ -4758,7 +5049,9 @@ async function vThreadDetail() {
           aria-pressed="${threadPaneFilter === k}"
           onclick="threadPaneFilter='${k}';render()">${label}</button>`).join('')}
     </div>
-    <div class="thread-pane-rows">${paneVisible.length ? paneVisible.slice(0, 40).map(th => `
+    <div class="thread-pane-rows">${paneVisible.length ? paneVisible.slice(0, 40).map((th,i) => `
+      ${th.project_id===x.project_id && !i?`<div class="group-label ${projectTone(x.project_id)}"><i></i>${esc(x.project_name||t('uncategorized'))}</div>`:''}
+      ${th.project_id!==x.project_id && (!i || paneVisible[i-1].project_id===x.project_id)?`<div class="group-label">${t('allProjects')}</div>`:''}
       <button class="thread-pane-row ${th.id === x.id ? 'on' : ''}" ${th.id === x.id ? 'aria-current="page"' : ''}
         onclick="go('thread',${th.id})">
         <span class="thread-pane-row-main"><b>${esc(th.title)}</b>
@@ -4809,7 +5102,7 @@ async function vThreadDetail() {
         ? `<button class="btn light decision-btn" onclick="cancelDecision(${x.id},${x.decisionId ?? x.decision_id})">${t('cancelDecisionBtn')}</button>` : ''}</div></div>` : ''}
     ${standingOrderStopHintHtml(x.id, detail.standingOrderStopHint, standingOrders)}
     ${threadAssignees(x).length ? `<div class="chips" style="margin-bottom:10px;justify-content:flex-start">${assigneeChips(x)}</div>` : ''}
-    ${canWrite() ? `<div class="row wrap">
+    ${canWrite() ? `<details class="actions-fold"><summary>···　${t('workActions')}</summary><div class="row wrap">
       ${isAdmin() ? `<button class="btn light small" onclick="editThread(${x.id})">${t('editThreadTitle')}</button>`
         : `<button class="btn light small" onclick="editThreadTeam(${x.id})">${t('teamLabel')}</button>`}
       ${!x.decision_pending ? `<button class="btn light small" onclick="flagDecisionModal(${x.id})">${t('flagDecisionBtn')}</button>` : ''}
@@ -4818,7 +5111,7 @@ async function vThreadDetail() {
       <button class="btn light small" onclick="setThreadStatus(${x.id},'active')">${t('markActiveBtn')}</button>
       <button class="btn light small" onclick="toWikiModal(${x.id})">${t('toWikiBtn')}</button>
       <button class="btn light small" onclick="wikiSyncModal(${x.id})">${t('wikiSyncBtn')}</button>
-      ${canDeleteThread(x) ? `<button class="btn light small btn-danger" onclick="deleteThread(${x.id})">${t('deleteThreadBtn')}</button>` : ''}</div>` : ''}
+      ${canDeleteThread(x) ? `<button class="btn light small btn-danger" onclick="deleteThread(${x.id})">${t('deleteThreadBtn')}</button>` : ''}</div></details>` : ''}
     <div class="thread-timeline${entries.length > 1 || canWrite() ? ' has-next' : ''}">
     ${entries.map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
       const expandable = (e.body && e.body !== headline) || e.url;
@@ -4851,7 +5144,7 @@ async function vThreadDetail() {
       ? `<div class="card thread-compose"><b>${t('addAdminRecord')}</b>
         <label>${t('kindLabel')}</label><select id="en-kind">
           <option value="instruction">${t('kindInstructionOpt')}</option><option value="decision">${t('kindDecisionOpt')}</option></select>
-        <label>${t('adminRecordBodyLabel')}</label><textarea id="en-body"></textarea>${magicBtn('en-body')}
+        <label>${t('adminRecordBodyLabel')}</label><textarea id="en-body" placeholder="${esc(t('docHint'))}"></textarea>${magicBtn('en-body')}
         <label>${t('mentionKindLabel')}</label><select id="en-mention-kind">
           <option value="task">${t('mentionKindTask')}</option><option value="reference">${t('mentionKindReference')}</option></select>
         <label>${t('linkLabel')}</label><input id="en-url" placeholder="https://">
@@ -4860,7 +5153,7 @@ async function vThreadDetail() {
         <label>${t('kindLabel')}</label><select id="en-kind">
           <option value="report">${t('kindReportOpt')}</option><option value="deliverable">${t('kindDeliverableOpt')}</option></select>
         <label>${t('summaryLabelAgent')}</label><input id="en-summary" placeholder="${t('summaryPh')}">
-        <label>${t('bodyLabel')}</label><textarea id="en-body"></textarea>${magicBtn('en-body')}
+        <label>${t('bodyLabel')}</label><textarea id="en-body" placeholder="${esc(t('docHint'))}"></textarea>${magicBtn('en-body')}
         <label>${t('mentionKindLabel')}</label><select id="en-mention-kind">
           <option value="task">${t('mentionKindTask')}</option><option value="reference">${t('mentionKindReference')}</option></select>
         <label>${t('linkLabel')}</label><input id="en-url" placeholder="https://">
@@ -4912,6 +5205,7 @@ async function submitEntryComplete(threadId, entryId) {
   } catch (e) { toast(errText(e)); }
 }
 function scrollToEntry(entryId) {
+  if (view==='dashboard') return readReviewRecord(entryId);
   const el = document.querySelector(`[data-entry-id="${entryId}"]`);
   if (!el) return;
   const fold = el.querySelector('details.entry-fold'); if (fold) setDetailsOpen(fold, true, false);
@@ -5524,24 +5818,28 @@ async function vWiki() {
   const tasks = allTasks.filter(x => (x.kind || 'consolidation') !== 'thread');
   wikiQueueCache = queue;
   sharedDocCache = shared;
-  const byProject = {};
-  for (const d of docs) (byProject[d.project_name || t('uncategorized')] ||= []).push(d);
+  const byProject = new Map();
+  for (const d of docs) {
+    const id=d.project_id ?? null;
+    if(!byProject.has(id)) byProject.set(id,[]);
+    byProject.get(id).push(d);
+  }
   $('#main').innerHTML = `<h1>${t('menuWiki')}</h1>
     <p class="sub">${t('wikiSub')}</p>
     ${sharedDocHtml(shared.doc, shared.backlinks)}
     ${teamFilterHtml(wikiTeam, 'wikiTeam')}
-    ${canWrite() ? `<div class="card"><b>${t('addWikiDoc')}</b>
+    ${canWrite() ? `<details class="quick-fold"><summary>＋ ${t('addWikiDoc')}</summary><div class="card"><b>${t('addWikiDoc')}</b>
       <label>${t('projectLabel')}</label><select id="wk-project"><option value="">${t('uncategorized')}</option>
         ${activeProjects().map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
       <label>${t('teamLabel')}</label>${teamSelectHtml('wk-team')}
-      <label>${t('titleLabel')}</label><input id="wk-title"><label>${t('wikiBodyLabel')}</label><textarea id="wk-body"></textarea>${magicBtn('wk-body')}
-      <button class="btn" style="margin-top:12px" onclick="addWikiDoc()">${t('addWikiDoc')}</button></div>` : ''}
-    ${isAdmin() ? `<div class="card"><b>${t('assignWikiTitle')}</b>
+      <label>${t('titleLabel')}</label><input id="wk-title"><label>${t('wikiBodyLabel')}</label><textarea id="wk-body" placeholder="${esc(t('docHint'))}"></textarea>${magicBtn('wk-body')}
+      <button class="btn" style="margin-top:12px" onclick="addWikiDoc()">${t('addWikiDoc')}</button></div></details>` : ''}
+    ${isAdmin() ? `<details class="quick-fold"><summary>${t('assignWikiTitle')}</summary><div class="card"><b>${t('assignWikiTitle')}</b>
       <p class="muted">${t('assignWikiBody')}</p>
       <label>${t('wikiAgentLabel')}</label><select id="wk-agent">${agentsCache.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>
       <label>${t('teamLabel')}</label>${teamSelectHtml('wk-task-team')}
       <label>${t('memoLabel')}</label><input id="wk-memo" placeholder="${t('memoPh')}">
-      <button class="btn" style="margin-top:12px" onclick="assignWiki()">${t('assignWikiBtn')}</button></div>` : ''}
+      <button class="btn" style="margin-top:12px" onclick="assignWiki()">${t('assignWikiBtn')}</button></div></details>` : ''}
     ${wikiSyncHtml(syncProposals)}
     ${wikiQueueHtml(queue)}
     ${tasks.length ? `<h2>${isAdmin() ? t('wikiTasksAdmin') : t('wikiTasksMine')}</h2>` + tasks.map(x => `
@@ -5552,13 +5850,13 @@ async function vWiki() {
           <button class="btn small" onclick="doneWiki(${x.id})">${t('markWikiDoneBtn')}</button>` : ''}
       </div>`).join('') : ''}
     <h2>${t('docsHeading')}</h2>
-    ${Object.entries(byProject).map(([proj, list]) => `<div class="projhead">${esc(proj)}</div>` + list.map(d => `
+    ${[...byProject].map(([proj, list]) => `<details class="wiki-cluster" open><summary class="projhead wiki-heading ${projectTone(proj)}"><i></i>${esc(list[0].project_name || t('uncategorized'))} <span class="muted">${list.length}</span></summary>` + list.map(d => `
       <div class="card row" data-magic="wiki:${d.id}">${isAdmin() ? `<input type="checkbox" class="wk-doc" value="${d.id}" style="width:auto" onchange="toggleWikiSelected(${d.id},this.checked)" ${wikiSelectedIds().includes(d.id) ? 'checked' : ''} ${d.status === 'done' ? 'disabled' : ''}>` : ''}
         <div class="grow"><b>${esc(d.title)}</b> ${teamBadge(d)}
         <span class="pill ${d.status === 'done' ? 'green' : ''}">${d.status === 'done' ? t('docDonePill') : t('docNewPill')}</span>
         <div class="muted">${esc(d.created_by || '')} · ${fmtDate(d.created_at)}</div>
         ${d.body ? `<details data-fold-key="wiki:${d.id}"${openFoldKeys.has('wiki:' + d.id) ? ' open' : ''}><summary class="muted">${t('viewBody')}</summary><div class="full">${mdHtml(d.body)}</div></details>` : ''}
-        <div data-backlinks="wiki:${d.id}"></div></div></div>`).join('')).join('')
+        <div data-backlinks="wiki:${d.id}"></div></div></div>`).join('') + '</details>').join('')
       || `<div class="card"><b>${t('noDocs')}</b><p class="muted">${t('wikiEmptyGuide')}</p></div>`}`;
 }
 async function addWikiDoc() {
@@ -6153,6 +6451,63 @@ async function skipOnboarding() {
   go('dashboard');
 }
 
+// Project change markers are local to this browser and role. Never mark
+// reports as acknowledged server-side just because a preview rendered.
+function seenKey(id) {return pinnedKey()+'.seen.'+Number(id);}
+function rememberVisited(id,entry) {
+  try { localStorage.setItem(seenKey(id),String(entry)); } catch {}
+}
+function unseenUpdate(x) {
+  if (!x.last_entry_id) return false;
+  try {
+    const seen=localStorage.getItem(seenKey(x.id));
+    if(seen===null){ rememberVisited(x.id,x.last_entry_id); return false; }
+    return +seen < x.last_entry_id;
+  } catch {return false;}
+}
+let adminAgentId=null;
+function openAgentPreferences(id) {
+  adminAgentId=id;
+  go('settings','devices');
+}
+function agentPreferences() {
+  if (!isAdmin() || !agentsCache.length) return '';
+  const a=agentById(adminAgentId) || agentsCache[0];
+  return `<div class="card" data-settings-pane="devices">
+    <label for="pref-agent">${t('agentPrefs')}</label>
+    <select id="pref-agent" onchange="adminAgentId=+this.value;this.parentNode.outerHTML=agentPreferences()">
+    ${agentsCache.map(ag=>`<option value="${ag.id}" ${ag.id===a.id?'selected':''}>${esc(ag.name)} · @${esc(ag.handle)}</option>`).join('')}</select>
+    <div class="agent-menu">
+        <button class="btn light small" onclick="agentModal(${a.id})">${t('edit')}</button>
+        <button class="btn light small" onclick="reissueToken(${a.id})">${t('reissueToken')}</button>
+        ${a.tokenRotationRecommended ? `<button class="btn light small" onclick="rotateToken(${a.id})">${t('rotateTokenBtn')}</button>` : ''}
+        <button class="btn light small" onclick="loginPasswordModal(${a.id})">${t(a.hasLoginPassword ? 'resetLoginPasswordBtn' : 'setLoginPasswordBtn')}</button>
+        ${a.hasLoginPassword ? `<button class="btn light small" onclick="removeLoginPassword(${a.id})">${t('removeLoginPasswordBtn')}</button>` : ''}
+        <button class="btn light small" onclick="revokeToken(${a.id})">${t('revokeToken')}</button>
+        <button class="btn light small" onclick="showHistory(${a.id})">${t('changeHistory')}</button>
+        <button class="btn light small btn-danger agent-menu-delete" onclick="deleteAgent(${a.id})">${t('deleteAgentBtn')}</button>
+      </div>
+  </div>`;
+}
+let settingsPane='general';
+function openSettingsTab(key) {
+  if(view!=='settings') return go('settings',key==='general'?null:key);
+  // Preserve any unsaved inputs when switching preferences.
+  viewArg=key==='general'?null:key;
+  replaceRoute();
+  showSettingsPane(key);
+}
+function showSettingsPane(key) {
+  const cards=[...document.querySelectorAll('#main > [data-settings-pane]')];
+  settingsPane=cards.some(p=>p.dataset.settingsPane===key) ? key : 'general';
+  const heading=$('#main > .settings-title');
+  if(heading) heading.textContent=t(({access:'accountsPane',links:'integrationsPane',devices:'agentAccessPane',demo:'demoData'})[settingsPane] || 'menuSettings');
+  cards.forEach(p=>p.hidden=p.dataset.settingsPane!==settingsPane);
+  document.querySelectorAll('[data-settings-tab]').forEach(b=>{
+    if(b.dataset.settingsTab===settingsPane) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
+}
 // ---------- settings ----------
 async function vSettings() {
   const base = serverBase();
@@ -6163,15 +6518,16 @@ async function vSettings() {
   if (isAdmin()) { try { adminAccounts = (await api('/api/admin/accounts')).accounts; } catch {} }
   let bridges = null;
   if (isAdmin()) { try { bridges = (await api('/api/admin/bridges')).bridges; } catch {} }
-  $('#main').innerHTML = `<h1>${t('menuSettings')}</h1><p class="sub">${t('settingsSub')}</p>
-    <div class="card settings-language"><div class="row wrap">
+  $('#main').innerHTML = `<h1 class="settings-title">${t('menuSettings')}</h1>
+    <div class="card settings-language" data-settings-pane="general"><div class="row wrap">
       <div class="grow"><b>${t('languageTitle')}</b><p class="muted">${t('languageBody')}</p></div>
       ${langToggleHtml()}</div></div>
-    ${isAdmin() ? `<div class="card"><b>${t('adminProfile')}</b>
+    ${isAdmin() ? `<div class="card" data-settings-pane="general"><b>${t('adminProfile')}</b>
       <label>${t('avatar')}</label>${avatarPicker(me.avatar, 'admin-av')}
       <label>${t('name')}</label><input id="admin-name" value="${esc(me.name)}">
       <button class="btn" style="margin-top:12px" onclick="saveAdminProfile()">${t('save')}</button></div>
-    ${adminAccounts ? `<div class="card"><b>${t('adminAccounts')}</b><p class="muted">${t('adminAccountsBody')}</p>
+    ${agentPreferences()}
+    ${adminAccounts ? `<div class="card" data-settings-pane="access"><b>${t('adminAccounts')}</b><p class="muted">${t('adminAccountsBody')}</p>
       ${adminAccounts.map(a => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
         <span class="ctx-avatar">${avatarSvg(a.avatar)}</span>
         <div class="grow"><b>${esc(a.name)}</b>${a.isMe ? ` <span class="pill">${t('adminAccountMe')}</span>` : ''}${a.active ? '' : ` <span class="pill red">${t('adminAccountInactive')}</span>`}${a.mustChangePassword ? ` <span class="pill">${t('adminMustChangePill')}</span>` : ''}
@@ -6179,7 +6535,7 @@ async function vSettings() {
         ${a.active ? `<button class="btn light small" onclick="adminPasswordResetLink(${a.id})">${t('adminResetLink')}</button>` : ''}
         <button class="btn light small" onclick="adminAccountModal(${a.id})">${t('edit')}</button></div>`).join('')}
       <button class="btn light" style="margin-top:8px" onclick="adminAccountModal()">${t('adminAccountAdd')}</button></div>` : ''}
-    ${bridges ? `<div class="card"><b>${t('bridgeTitle')}</b><p class="muted">${t('bridgeBody')}</p>
+    ${bridges ? `<div class="card" data-settings-pane="links"><b>${t('bridgeTitle')}</b><p class="muted">${t('bridgeBody')}</p>
       ${bridges.length ? bridges.map(b => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
         <span class="ctx-avatar">${avatarSvg(b.avatar)}</span>
         <div class="grow"><b>${esc(b.name)}</b> <span class="muted">@${esc(b.handle)}</span>
@@ -6192,7 +6548,7 @@ async function vSettings() {
         <button class="btn light small" onclick="bridgeModal(${b.agentId})">${t('bridgeEdit')}</button></div>`).join('')
         : `<p class="muted">${t('bridgeNone')}</p>`}
       <button class="btn light" style="margin-top:8px" onclick="bridgeModal()">${t('bridgeAdd')}</button></div>` : ''}
-    ${fd ? `<div class="card"><b>${t('fdTitle')}</b><p class="muted">${t('fdBody')}</p>
+    ${fd ? `<div class="card" data-settings-pane="links"><b>${t('fdTitle')}</b><p class="muted">${t('fdBody')}</p>
       <label class="checkline"><input type="checkbox" id="fd-enabled"${fd.enabled ? ' checked' : ''}><span>${t('fdEnabled')}</span></label>
       <label>${t('fdApiKey')}</label>
       <input id="fd-key" type="password" autocomplete="off" placeholder="${esc(t('fdApiKeyPh'))}">
@@ -6225,18 +6581,19 @@ async function vSettings() {
           `flashdrive file get ${t('fdGuideDocId')} ${t('fdGuideSavePath')}`].join('\n'))}</pre>
         <button class="btn light small" onclick="copyFrom('fd-guide-win')">${t('copy')}</button>
         <p class="muted">${t('fdGuideWinNote')}</p></div></div>` : ''}
-    <div class="card"><b>${t('demoData')}</b><p class="muted">${t('demoDataBody')}${demoTotal ? ' · ' + t('demoCount', { n: demoTotal }) : ''}</p>
+    <div class="card" data-settings-pane="demo"><b>${t('demoData')}</b><p class="muted">${t('demoDataBody')}${demoTotal ? ' · ' + t('demoCount', { n: demoTotal }) : ''}</p>
       <button class="btn light" onclick="seedDemo()">${t('loadDemo')}</button>
       ${demoTotal ? `<button class="btn light" style="margin-left:8px" onclick="deleteDemo()">${t('demoDeleteBtn')}</button>` : ''}</div>`
-    : canActAsAgent() ? `<div class="card"><b>${t('myPairing')}</b>
+    : canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t('myPairing')}</b>
       <p>${statusPill(myAgent())} ${t('myPairingMeta', { conn: esc(myAgent().connectionType || '-'), interval: myAgent().intervalMinutes, level: myAgent().level })}</p>
       ${myAgent().status === 'pending' ? onboardingCard() : `<p class="muted">${t('pairingDoneNote')}</p>`}
       <button class="btn light" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button></div>` : ''}
-    ${canActAsAgent() ? `<div class="card"><b>${t('standingTitle')}</b>
+    ${canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t('standingTitle')}</b>
       <p class="muted">${t('standingBody')}</p>
       <pre id="standing" onclick="selectAllText(this)">${esc(t('standingText', { base, name: myAgent()?.name || '', handle: myAgent()?.handle || '' }))}</pre>
       <button class="btn light small" onclick="copyFrom('standing')">${t('copy')}</button></div>` : ''}`;
   if (isAdmin()) $('#admin-av').dataset.value = me.avatar;
+  showSettingsPane(viewArg || 'general');
 }
 function fdStatusLabel(s) {
   return { off: t('fdStatusOff'), no_key: t('fdStatusNoKey'),
