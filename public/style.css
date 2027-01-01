@@ -2122,3 +2122,8 @@ html[data-mode=dark] .palette-pair [data-half=dark][aria-pressed=true]{box-shado
 .report-counts button:hover{background:var(--accent-soft)}
 .report-counts button:first-child b{color:var(--red)}
 .report-counts button:last-child b{color:var(--green)}
+
+.org-available{margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}
+.org-available>small{font-size:11px;color:var(--muted);font-weight:600}
+.org-available>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:8px;margin-top:8px}
+.org-available .org-member{padding:5px 10px;border:1px dashed var(--line)}

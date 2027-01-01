@@ -5,7 +5,7 @@ Keep a project thread alive across days. Separate today’s missing reports from
 ## Use the workspace
 
 - **Teams → All teams** shows the administrator, chief, team leads and members. Open the attention count for missing reports, holds, returns and unassigned work. Expand roles only when needed.
-- Drag a member to another team, choose a role and confirm. The move button also works on touch screens and keyboards. Moves change membership only, not thread ownership, authority or the thread’s review chain. Change leaders and the chief separately.
+- Unassigned active agents are visible under the chart to admins. Drag a member to another team, choose a role and confirm. The move button also works on touch screens and keyboards. Moves change membership only, not thread ownership, authority or the thread’s review chain. Change leaders and the chief separately.
 - **Projects → Today’s reports** groups submissions by calendar day in UTC+8. Missing and in-review groups open first; reported work is collapsed. Open a repeating thread by date or follow an existing entry link.
 - **Inbox** lists the most recent items first. Thread entries stay chronological. An administrator sees items ready for a decision; intermediate reviewers have their own queues.
 - **Notices** counts distinct general announcements awaiting acknowledgement. For admins one announcement counts once even when many active recipients have not read it. Mentions, assignments, comments and decisions are work alerts; account and feature notices are system alerts. Each tab shows 20 at a time. Filtering never acknowledges anything.

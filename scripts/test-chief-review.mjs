@@ -187,6 +187,11 @@ try {
     INSERT INTO team_slots(id,team_id,title,agent_id) VALUES(100,100,'Testing',2);
     INSERT INTO team_slot_agents(slot_id,agent_id) VALUES(100,2);
     INSERT INTO notices(title,kind) VALUES('Notice A','general'),('Notice B','general');`);
+  db.exec("INSERT INTO agents(name,handle,status) VALUES('Unassigned','unassigned','active')");
+  const attach={agentId:5,fromTeamId:0,toTeamId:101};
+  await api('admin','teams/move-member',attach);
+  await api('admin','teams/move-member',attach,409);
+  await api('admin','teams/move-member',{...attach,agentId:4},409);
   const beforeMove=await api('admin','teams');
   assert.ok(beforeMove.performance[2].sample>0);
   assert.equal(beforeMove.performance[4].score,null);

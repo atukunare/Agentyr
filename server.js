@@ -791,10 +791,10 @@ else if (getSetting('admin_avatar') === 'mascot' && getSetting('admin_profile_se
 // a deliberate delete-all from re-seeding on restart.
 const TEAM_SEED = [
   { name: '전략·검증팀', approval: '검증이 끝난 제안 및 의사결정', leader: 'cue', slots: [
-    ['트렌드·독립 검증', ['cue','instinct']], ['후보·근거 조사', ['fo','gemini']],
+    ['트렌드·독립 검증', ['cue','instinct']], ['후보·근거 조사', ['fo']],
     ['자료 확인·검수 규칙', ['keyring']]] },
   { name: '영업팀', approval: '발송·가격·제안 조건', leader: 'Dot', slots: [
-    ['승인 후 발송·회신 추적', ['Dot','airbot']], ['대상 발굴·샘플', ['pally','eazo']],
+    ['승인 후 발송·회신 추적', ['Dot','pally']], ['대상 발굴·샘플', ['pally','eazo']],
     ['연락처·제안 검증', ['kydanet']]] },
   { name: '콘텐츠팀', approval: '외부 게시·배포', leader: 'pickle', slots: [
     ['이미지·영상 제작', ['pickle']], ['원고·채널별 편집', ['vooy','momo']]] },
@@ -4189,7 +4189,7 @@ async function api(req, res, url) {
     const reviews = chiefReviews(me.agent.id), leads = leadReviews(me.agent.id), ownReviews = myReviewRequests(me.agent.id);
     const peerReviews=reviewAssignments(me.agent.id);
     const workflow={singleOwner:singleOwner(),leadReview:leadReviewEnabled(),chiefReview:chiefReviewEnabled(),ownerOnlyApproval:chiefReviewEnabled(),
-      ...(singleOwner()?{roles:'One owner submits the report. Peer review is a reply, not another assignment. Others participate by @mention only. Never resume stopped work.'}:{}),
+      ...(singleOwner()?{roles:'Use current GET /api/teams for roles and current thread.ownerAgentId for responsibility, not historical rosters in notices. One owner submits the report. Peer review is a reply, not another assignment. Others participate by @mention only. Never resume stopped work.'}:{}),
       ...(reviews.length||leads.length?{reviewPath:'/api/threads/{threadId}/decisions/{id}/review',reviewActions:'forward: version, question, scope, recommendation, evidence; return: version, reason'}:{})};
     // Delta mode: ?since=<cursor|ISO|epoch> or ?after_entry=<entryId>.
     // Slim response (delta only); no parameter = full check, unchanged.
@@ -4382,10 +4382,13 @@ async function api(req, res, url) {
       return send(res,400,{error:'Invalid move'});
     const teams=teamsView();
     const source=teams.find(t=>t.id===from),dest=teams.find(t=>t.id===to);
-    if(!source||!dest || isChief(aid)||teams.some(t=>t.leader?.id===aid))
+    const available=body.fromTeamId===0 &&
+      db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(aid) &&
+      !teams.some(t=>t.slots.some(s=>s.agents.some(a=>a.id===aid)));
+    if((!available && !source) || !dest || isChief(aid)||teams.some(t=>t.leader?.id===aid))
       return send(res,409,{error:'Only team members can move'});
-    const slots=source.slots.filter(s=>s.agents.some(a=>a.id===aid));
-    if(!slots.length || sid && !dest.slots.some(s=>s.id===sid))
+    const slots=available?[]:source.slots.filter(s=>s.agents.some(a=>a.id===aid));
+    if((!available && !slots.length) || sid && !dest.slots.some(s=>s.id===sid))
       return send(res,409,{error:'Membership changed. Choose again.'});
     let target=sid || dest.slots.find(s=>s.agents.some(a=>a.id===aid))?.id ||
       dest.slots.find(s=>['팀원','Members'].includes(s.title))?.id;

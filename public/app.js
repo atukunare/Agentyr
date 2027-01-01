@@ -5015,7 +5015,7 @@ function dropMember(ev,to){
 }
 function moveMemberDialog(id,from,to){
   if(!isAdmin())return;
-  const agent=agentById(id),source=teamsCache.find(tm=>tm.id===from);
+  const agent=agentById(id),source=from===0?{name:t('teamUnassigned')}:teamsCache.find(tm=>tm.id===from);
   const choices=teamsCache.filter(tm=>tm.id!==from);
   if(!agent || !source || !choices.length)return;
   modal(`<h2>${t('orgMove')} · ${esc(agent.name)}</h2>
@@ -5068,7 +5068,7 @@ async function vTeams(canvas,{get}) {
     ${a?avatarSvg(a):''}<span><b>${esc(a?.name||t('teamLeaderNone'))}</b>
     <small>${esc(role)}</small></span></button>`;
   const member=(agent,roles,team)=>{
-    const move=isAdmin() && teamsCache.length>1 && !teamsCache.some(x=>x.leader?.id===agent.id);
+    const move=isAdmin() && teamsCache.some(tm=>tm.id!==team.id) && !teamsCache.some(x=>x.leader?.id===agent.id);
     return `<div class="org-member" data-live-key="member-${agent.id}" ${move?`draggable="true" ondragstart="startMemberDrag(event,${agent.id},${team.id})" ondragend="endMemberDrag()"`:''}>
       ${person(agent,roles.join(' · '))}${memberScore(agent.id)}
       ${move?`<button class="member-move" title="${t('orgMove')}" aria-label="${esc(agent.name)} · ${t('orgMove')}" onclick="moveMemberDialog(${agent.id},${team.id})">⠿</button>`:''}
@@ -5107,6 +5107,8 @@ async function vTeams(canvas,{get}) {
       </details>
     </article>`;
   };
+  const assigned=new Set(teamsCache.flatMap(tm=>[tm.leader?.id,...tm.slots.flatMap(s=>s.agents.map(a=>a.id))]));
+  const available=isAdmin()&&!selected?agentsCache.filter(a=>a.status==='active' && a.id!==chiefCache?.id && !assigned.has(a.id)):[];
   canvas.innerHTML=`<div class="org-caption row wrap"><h1 class="grow">${t('orgTitle')}</h1>
     ${isAdmin()?`<button class="btn light small" onclick="teamModal()">${t('addTeamBtn')}</button>`:''}</div>
     ${isAdmin()?`<p class="muted org-hint">${t('orgMoveGuide')}</p>`:''}
@@ -5119,6 +5121,8 @@ async function vTeams(canvas,{get}) {
       </div>
       <div class="org-branches ${visible.length===3?'trio':''}">${visible.map(branch).join('')||`<p class="muted">${t('teamEmpty')}</p>`}</div>
       ${chiefRouting?`<div class="org-flow">${t('orgFlow')}</div>`:''}
+      ${available.length?`<section class="org-available"><small>${t('teamUnassigned')} · ${available.length}</small>
+        <div>${available.map(a=>member(a,['@'+a.handle],{id:0})).join('')}</div></section>`:''}
     </section>`;
 }
 function toggleOrgIssues(button){
