@@ -2057,20 +2057,20 @@ try {
   check('preset add creates agent with role + pairing code',
     r.status === 201 && r.json.agent.handle === 'operator' &&
     r.json.agent.role.includes('예약') && !!r.json.pairingCode &&
-    r.json.preset?.team === '운영팀', JSON.stringify(r.json).slice(0, 300));
+    r.json.preset?.team === '영업팀', JSON.stringify(r.json).slice(0, 300));
   const presetAgentId = r.json.agent.id;
   r = await req('GET', '/api/teams', { cookie: admin });
-  check('preset add assigns team slot (운영팀 예약·전화)',
-    r.json.teams.some(tm => tm.name === '운영팀' &&
-      tm.slots.some(sl => sl.title === '예약·전화' &&
+  check('preset add assigns team member (영업팀 팀원)',
+    r.json.teams.some(tm => tm.name === '영업팀' &&
+      tm.slots.some(sl => sl.title === '팀원' &&
         sl.agents.some(a => a.id === presetAgentId))), JSON.stringify(r.json.teams.map(t=>t.name)));
   r = await req('GET', '/api/agent-presets', { cookie: admin });
   check('preset now marked registered',
     r.json.presets.find(x => x.id === 'operator')?.registered === true);
   // clean the preset-created team/agent back out for the counts below
-  const opsTeamId = (await req('GET', '/api/teams', { cookie: admin })).json.teams
-    .find(tm => tm.name === '운영팀').id;
-  await req('DELETE', '/api/teams/' + opsTeamId, { cookie: admin });
+  const presetTeamId = (await req('GET', '/api/teams', { cookie: admin })).json.teams
+    .find(tm => tm.name === '영업팀').id;
+  await req('DELETE', '/api/teams/' + presetTeamId, { cookie: admin });
   await req('DELETE', '/api/agents/' + presetAgentId, { cookie: admin });
   r = await req('POST', '/api/teams', { token: tok1, body: { name: '리서치' } });
   check('agent cannot create team', r.status === 401);
@@ -2901,13 +2901,13 @@ try {
     appJs.includes('에이전트 멘션') && appJs.includes("'ArrowDown'") &&
     appJs.includes("'Escape'") && appJs.includes('pointerdown') &&
     appJs.includes("addEventListener('input'"));
-  check('team slot multi-owner UI + leader-split prompt line (KO/EN)',
+  check('team leader+members UI + leader-assigns prompt line (KO/EN)',
     appJs.includes('slot-agent-check') && appJs.includes('team-slot-agents') &&
     appJs.includes('agentIds: [...document.querySelectorAll') &&
-    appJs.includes('한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다') &&
-    appJs.includes('When several agents share one slot, the team leader splits the work of that slot between them') &&
-    appJs.includes('한 칸을 여러 에이전트가 같이 맡을 수 있습니다') &&
-    appJs.includes('several agents can share one slot'));
+    appJs.includes('팀은 팀장과 팀원만 있고 업무 칸은 없다. 팀장이 각 업무를 팀원에게 배정한다') &&
+    appJs.includes('A team is just a leader and members with no job slots; the leader assigns each task to a member') &&
+    appJs.includes('팀마다 팀장과 팀원만 있습니다. 업무는 칸으로 나누지 않고 팀장이 팀원에게 배정합니다') &&
+    appJs.includes('Each team is just a leader and members. Work is not split into job slots'));
   check('language toggle + persistence wired', appJs.includes("localStorage.setItem('agentyr-lang'") &&
     appJs.includes('navigator.language') && appJs.includes('setLang'));
   check('settings has language switch for admin and agent modes',
