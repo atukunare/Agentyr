@@ -308,6 +308,27 @@ try {
   assert.equal((await api('worker','check')).pending.assignedThreads.length,0);
   assert.equal((await preview()).reviewing,0);
   assert.equal((await api('worker','check')).pending.workflow.reserve,undefined);
+  // A lead with only one ordinary slot still retains a separate team.
+  const beforeLead=await preview();
+  assert.deepEqual(beforeLead.teamIds,[101]);
+  db.exec("INSERT INTO teams(id,name,leader_agent_id) VALUES(301,'Lead team',2);UPDATE threads SET assignee_agent_id=2 WHERE id=201;INSERT INTO thread_assignees(thread_id,agent_id) VALUES(201,2)");
+  const dual=await preview();
+  assert.deepEqual(dual.leadTeamIds,[301]);
+  assert.notEqual(dual.revision,beforeLead.revision);
+  await api('admin',routeMove,{...out,mode:'detach',revision:beforeLead.revision},409);
+  await api('admin',routeMove,{...out,mode:'reserve',revision:dual.revision},409);
+  await api('admin',routeMove,{...out,fromTeamId:301,mode:'detach',revision:dual.revision},409);
+  await api('admin',routeMove,{...out,mode:'detach',revision:dual.revision});
+  assert.deepEqual((await preview()).teamIds,[]);
+  assert.deepEqual((await preview()).leadTeamIds,[301]);
+  assert.equal((await preview()).assigned,1);
+  const leadCard=(await parked()).find(c=>c.agentId===2 && c.fromTeamId===101);
+  assert.ok(leadCard);
+  await api('admin',removeCard,{copyId:leadCard.id,agentId:2,fromTeamId:101});
+  assert.equal(db.prepare('SELECT leader_agent_id id FROM teams WHERE id=301').get().id,2);
+  assert.equal(db.prepare('SELECT assignee_agent_id id FROM threads WHERE id=201').get().id,2);
+  assert.equal((await api('worker','check')).pending.workflow.reserve,undefined);
+  console.log('PASS lead retained, stale role and full reserve rejected, member copy removed');
   console.log('PASS reserve, selective detach, copy, stale preview, current work release and historical records');
   console.log('Ownership, peer and daily reports, permissions, scores, moves, paging and badges passed.');
   console.log('Lead routing, chief timer, reassign, urgent, return and no-team routing passed.');

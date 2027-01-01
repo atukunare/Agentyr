@@ -2142,6 +2142,10 @@ html[data-mode=dark] .palette-pair [data-half=dark][aria-pressed=true]{box-shado
 .org-member[draggable] .org-person{cursor:grab}
 .org-member[draggable]:hover{background:var(--card-hover)}
 .org-member .org-person{flex:1;min-width:0}
+.org-member:has(.park-member-role){flex-wrap:wrap}
+.park-member-role{flex:0 0 100%;min-width:0;padding:5px 2px;border-radius:5px;color:var(--link);background:var(--accent-soft);font:inherit;font-size:11px;font-weight:550;line-height:1.4}
+.park-member-role:hover,.park-member-role:focus-visible{box-shadow:inset 0 0 0 1px var(--accent-edge)}
+@media(max-width:760px){.park-member-role{min-height:34px}}
 #main .org-chart .org-team.drop-target .org-leader-node{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 3px var(--accent-soft)}
 .org-score{font-weight:650;color:var(--link);font-variant-numeric:tabular-nums;background:var(--accent-soft);font-size:11.5px;padding:2px 5px;min-width:27px;border-radius:5px;flex:none}
 .org-score:hover{color:var(--on-accent);background:var(--accent)}

@@ -1730,6 +1730,9 @@ function teamsView() {
 // current work. Validate the preview again inside the write transaction.
 function memberPlan(aid,teams=teamsView()){
   const groups=teams.filter(t=>t.slots.some(s=>s.agents.some(a=>a.id===aid)));
+  // Leads need no slot in the team they run. Keep this role separate from
+  // slots but include it in both the preview and stale-confirmation guard.
+  const leadTeamIds=teams.filter(t=>t.leader?.id===aid).map(t=>t.id).sort((a,b)=>a-b);
   const links=groups.flatMap(t=>t.slots.filter(s=>s.agents.some(a=>a.id===aid))
     .map(s=>[t.id,s.id,s.title]));
   const ids=sql=>db.prepare(sql).all(aid).map(x=>x.id);
@@ -1740,8 +1743,8 @@ function memberPlan(aid,teams=teamsView()){
   const wiki=ids("SELECT id FROM wiki_tasks WHERE status IN ('open','in_progress') AND agent_id=? ORDER BY id");
   const cfg=ywConfig();
   const local=cfg.owner===aid;
-  const action={aid,links,assigned,reviewing,registry,wiki,local,audit:cfg.enabled?cfg.team:null};
-  return {groups,action,preview:{teamIds:groups.map(t=>t.id),assigned:assigned.length,reviewing:reviewing.length,
+  const action={aid,links,leadTeamIds,assigned,reviewing,registry,wiki,local,audit:cfg.enabled?cfg.team:null};
+  return {groups,action,preview:{leadTeamIds,teamIds:groups.map(t=>t.id),assigned:assigned.length,reviewing:reviewing.length,
     registry:registry.length,wiki:wiki.length,local,audit:action.audit,revision:wikiSyncHash(JSON.stringify(action))}};
 }
 function releaseMemberWork(plan){
@@ -1793,13 +1796,14 @@ function changeTeamMembership(body,lang){
     return fail(409,'Only active members can move');
   const teams=teamsView();
   const source=teams.find(t=>t.id===from),dest=teams.find(t=>t.id===to);
-  const isLead=teams.some(t=>t.leader?.id===aid);
+  const plan=memberPlan(aid,teams);
+  const isLead=plan.preview.leadTeamIds.length>0;
   if(isChief(aid)||source?.leader?.id===aid||dest?.leader?.id===aid || (isLead && (!from||mode==='reserve')))
     return fail(409,'Change leadership separately');
-  const plan=memberPlan(aid,teams);
   const linked=id=>plan.preview.teamIds.includes(id);
+  const retained=[...plan.preview.teamIds,...plan.preview.leadTeamIds].some(id=>id!==from);
   if((from===0?plan.groups.length>0:!linked(from)) || (!withdraw && (!dest || linked(to))) ||
-     (mode==='detach' && plan.groups.length<2 && !isLead) ||
+     (mode==='detach' && !retained) ||
      (sid && !dest?.slots.some(s=>s.id===sid)))
     return fail(409,'Membership changed or already joined');
   if((withdraw||body.revision!==undefined) && body.revision!==plan.preview.revision)

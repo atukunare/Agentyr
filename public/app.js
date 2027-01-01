@@ -3546,7 +3546,7 @@ function patchWorkspace(next,reset) {
 }
 let drawId=0, mountedPage='', drawing=false, liveTimer, liveStream, streamMode='', retryAt=0;
 const pageKey=()=>[view,view==='settings'?'':viewArg,me?.role,me?.preview,me?.agent?.id,me?.admin?.id,lang].join('|');
-const canSync=()=>!sizing && !!me && historyReady && !document.hidden && !!$('.review-shell') &&
+const canSync=()=>!sizing && !movingMember && !!me && historyReady && !document.hidden && !!$('.review-shell') &&
   view!=='meeting' && !mustChangePassword();
 function queueUpdate(delay=180) {
   if(liveTimer || !canSync())return;
@@ -5324,15 +5324,17 @@ function startShiftCopy(ev,id,from){
   movingMember={id,from,shift:true};
   let ghost=null,target=null,frame=0,x=startX,y=startY;
   const point=()=>{
-    const node=document.elementFromPoint(x,y)?.closest('.org-team');
+    const node=document.elementFromPoint(x,y)?.closest('.org-team,.org-available');
     if(target!==node){
       if(target){target.classList.remove('drop-target');delete target.dataset.drop;}
       target=node;
     }
-    if(!target)return 0;
-    const to=Number(target.dataset.magic.split(':')[1]);
-    if(!dragOperation({shiftKey:true},to))return 0;
-    target.dataset.drop='copy';target.classList.add('drop-target');return to;
+    if(!target)return null;
+    const to=target.matches('.org-available')?0:Number(target.dataset.magic.split(':')[1]);
+    const op=dragOperation({shiftKey:true},to);
+    if(!op)return null;
+    if(ghost)ghost.textContent=agentById(id).name+' · '+t(op==='detach'?'orgDetach':'orgCopy');
+    target.dataset.drop=op;target.classList.add('drop-target');return {to,op};
   };
   const scroll=()=>{
     if(!ghost||!tree?.isConnected)return;
@@ -5344,7 +5346,7 @@ function startShiftCopy(ev,id,from){
     point();frame=requestAnimationFrame(scroll);
   };
   function finish(e,commit=false){
-    const to=commit&&ghost&&source.isConnected?point():0;
+    const drop=commit&&ghost&&source.isConnected?point():null;
     cancel.abort();cancelAnimationFrame(frame);endMemberDrag();
     source.classList.remove('is-dragging');
     if(ghost){
@@ -5353,7 +5355,7 @@ function startShiftCopy(ev,id,from){
       document.addEventListener('click',stop,{capture:true,once:true});
       setTimeout(()=>document.removeEventListener('click',stop,true),0);
     }
-    if(to)moveMemberDialog(id,from,to,'copy');
+    if(drop)moveMemberDialog(id,from,drop.to,drop.op);
   }
   document.addEventListener('mousemove',e=>{
     if(!(e.buttons&1))return finish(e);
@@ -5390,10 +5392,10 @@ function dragOperation(ev,to){
   const {id,from,shift}=movingMember;
   const copy=from && (shift||ev.shiftKey);
   if(!to){
-    if(copy)return '';
     const groups=memberships(id);
-    if(groups.length>1)return 'detach';
-    return groups.some(tm=>tm.leader?.id===id)?'':'reserve';
+    if(!groups.some(tm=>tm.id===from && tm.leader?.id!==id))return '';
+    if(groups.some(tm=>tm.id!==from))return 'detach';
+    return copy?'':'reserve';
   }
   if(memberships(id).some(tm=>tm.id===to))return '';
   return copy?'copy':'move';
@@ -5413,16 +5415,17 @@ function dropMember(ev,to){
 async function moveMemberDialog(id,from,to,operation='move'){
   if(!isAdmin())return;
   const agent=agentById(id),source=from===0?{name:t('reserveTeam')}:teamsCache.find(tm=>tm.id===from);
-  if(!agent||!source)return;
+  if(!agent||!source||source.leader?.id===id)return;
   const groups=memberships(id),isLead=groups.some(tm=>tm.leader?.id===id);
   const choices=teamsCache.filter(tm=>!groups.some(existing=>existing.id===tm.id));
   const modes=[];
   if(choices.length)modes.push('move');
   if(from&&choices.length)modes.push('copy');
-  if(from&&groups.length>1)modes.push('detach');
+  if(from && groups.some(tm=>tm.id!==from))modes.push('detach');
   if(from&&!isLead)modes.push('reserve');
   if(!modes.length)return;
   if(operation==='detach'&&!modes.includes('detach')){toast(t('orgChanged'));return;}
+  if(from && isLead && !to && modes.includes('detach'))operation='detach';
   const state={id,from,groups,modes,plan:null};
   membershipEdit=state;
   const labels={move:t('orgMove'),copy:t('orgCopy'),reserve:groups.length>1?teamTr('전체 소속 해제','Leave all teams'):t('reserveTeam'),detach:t('orgDetach')};
@@ -5441,8 +5444,11 @@ async function moveMemberDialog(id,from,to,operation='move'){
   try{
     const plan=await api('/api/teams/member-preview/'+id);
     if(membershipEdit!==state||!$('#org-confirm'))return;
-    const groupIds=groups.filter(tm=>tm.leader?.id!==id).map(tm=>tm.id);
-    if(plan.teamIds.some(g=>!groups.some(tm=>tm.id===g))||groupIds.some(g=>!plan.teamIds.includes(g))){
+    const leadIds=groups.filter(tm=>tm.leader?.id===id).map(tm=>tm.id);
+    const sameLeads=plan.leadTeamIds?.length===leadIds.length && leadIds.every(g=>plan.leadTeamIds.includes(g));
+    const serverGroups=new Set([...plan.teamIds,...(plan.leadTeamIds||[])]);
+    if(!sameLeads || groups.length!==serverGroups.size || groups.some(tm=>!serverGroups.has(tm.id)) ||
+       (from && !plan.teamIds.includes(from))){
       closeModal();toast(t('orgChanged'));await render();return;
     }
     state.plan=plan;updateMemberPreview();
@@ -5474,6 +5480,12 @@ function updateMemberPreview(){
     return;
   }
   const name=id=>teamsCache.find(tm=>tm.id===id)?.name||t('reserveTeam');
+  if(mode==='detach' && plan.leadTeamIds.length){
+    const leadNames=plan.leadTeamIds.map(name).join(', ');
+    el.innerHTML=`<b>${esc(name(from))} · ${teamTr('팀원 소속만 예비팀으로','Park member role only')}</b>
+      <p>${esc(teamTr(leadNames+' 팀장직과 기존 업무는 그대로 유지됩니다.','Keeps the lead role in '+leadNames+' and all current work.'))}</p>`;
+    return;
+  }
   const remaining=groups.filter(tm=>mode==='copy'||tm.id!==from).map(tm=>tm.name);
   if(mode!=='detach')remaining.push(name(target));
   el.innerHTML=`<b>${teamTr('변경 후','After')} · ${esc(remaining.join(', '))}</b>
@@ -5563,10 +5575,14 @@ async function vTeams(canvas,{get}) {
     const move=isAdmin() && agent.status==='active' && teamsCache.length>0;
     const linked=memberships(agent.id);
     const others=linked.filter(x=>x.id!==team.id);
-    const label=others.length ? (teamTr('겸임 · ','Also in ')+others.map(x=>x.name).join(', ')) : roles.join(' · ');
+    const leads=others.filter(tm=>tm.leader?.id===agent.id);
+    const label=others.length?others.map(x=>x.name+teamTr(x.leader?.id===agent.id?' 팀장':' 겸임',x.leader?.id===agent.id?' lead':' member')).join(', '):roles.join(' · ');
     return `<div class="org-member" data-member-id="${agent.id}" data-live-key="member-${team.id}-${agent.id}" title="${esc(label)}" ${move?`draggable="true" onmousedown="startShiftCopy(event,${agent.id},${team.id})" ondragstart="startMemberDrag(event,${agent.id},${team.id})" ondragend="endMemberDrag()"`:''}>
       ${person(agent,label)}${memberScore(agent.id)}
       ${move?`<button class="member-move" title="${teamTr('팀 이동 · 복사 · 예비팀','Move · Copy · Reserve')}" aria-label="${esc(agent.name)} · ${teamTr('팀 소속 변경','Change membership')}" onclick="moveMemberDialog(${agent.id},${team.id})">⠿</button>`:''}
+      ${move && leads.length?`<button type="button" class="park-member-role"
+        aria-label="${esc(agent.name+' · '+team.name+' · '+t('orgDetach'))}"
+        onclick="moveMemberDialog(${agent.id},${team.id},0,'detach')">${teamTr('팀원만 예비팀으로','Park member role')}</button>`:''}
     </div>`;
   };
   const branch=team=>{

@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- **Team leads:** park only the secondary member role from its card. The preview names the team that keeps its lead and rejects stale role changes.
 - **Desktop layout:** resize the menu, list, reader and Home columns. Collapse the menu to icons and restore saved sizes on reload.
 - **Reserve:** park a single secondary membership, then remove its copy without deleting the account. The server requires another active membership and rejects stale cards.
 - **Home:** see pending decisions, today’s scheduled reports (UTC+8), active work and check-ins at a glance. Open the relevant thread, team, agent or meeting without losing existing Inbox URLs.
