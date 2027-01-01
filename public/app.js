@@ -3208,9 +3208,17 @@ document.addEventListener('input',e=>{
 });
 function preserveReadingPosition(root) {
   const panes=[...root.querySelectorAll('#main,.review-scroll,.review-detail,.index-body,.thread-pane-rows,.board,.board-lane-body,.rail-links')];
-  const restore=panes.filter(el=>el.scrollTop || el.scrollLeft).map(el=>{
+  // In a chronological thread, new records land ABOVE the draft. Anchor
+  // the visible editor (not an earlier record) while a user is typing.
+  const field=document.activeElement?.matches('textarea,input,select')?document.activeElement:null;
+  const visibleEditor=el=>{
+    if(!field || !el.contains(field))return false;
+    const bounds=el.getBoundingClientRect(),box=field.getBoundingClientRect();
+    return box.bottom>bounds.top && box.top<bounds.bottom;
+  };
+  const restore=panes.filter(el=>el.scrollTop || el.scrollLeft || visibleEditor(el)).map(el=>{
     const top=el.getBoundingClientRect().top;
-    const anchor=[...el.querySelectorAll('[data-entry-id],.review-entry,[data-review],.threadrow,[data-magic],.index-item,.thread-pane-row,.board-card,.compose-fold')]
+    const anchor=visibleEditor(el)?field:[...el.querySelectorAll('[data-entry-id],.review-entry,[data-review],.threadrow,[data-magic],.index-item,.thread-pane-row,.board-card,.compose-fold')]
       .find(n=>n.getBoundingClientRect().bottom>top+46 && n.getBoundingClientRect().height);
     const before=anchor?.getBoundingClientRect().top, y=el.scrollTop,x=el.scrollLeft;
     return ()=>{
