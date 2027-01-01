@@ -3060,6 +3060,15 @@ try {
   check('rail labels fit the 76px rail without clipping',
     r.text.includes('padding:12px 4px') && r.text.includes('overflow-x:hidden') &&
     r.text.includes('.rail-btn span{max-width:100%;font-size:10px;letter-spacing:-.7px}'));
+  check('home is a separate default route, with an onboarding gate and links to the inbox and board',
+    appJs.includes("['home', t('menuHome')]") && appJs.includes("r?.view || 'home'") &&
+    appJs.includes('home: vHome, dashboard: vDashboard') &&
+    appJs.includes("myAgent()?.status!=='active'") && appJs.includes('homeReports()') &&
+    appJs.includes("homeInbox('decision')") && r.text.includes('.home-stats'));
+  check('desktop split panes and icon rail keep the mobile navigation independent',
+    appJs.includes('mountPanes(frame)') && appJs.includes('agentyr.panes.v1') &&
+    appJs.includes("paneHandle('index')") && appJs.includes("paneHandle('home')") &&
+    r.text.includes('.icons-only .rail') && r.text.includes('.pane-divider'));
   check('app.js shell has confirmed rail order, bottom controls, account avatar, status bar',
     appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
     appJs.includes("['wiki', t('menuWiki')]") && appJs.includes("['agents','menuAgents'],['teams','menuTeams']") &&

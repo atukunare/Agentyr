@@ -2,6 +2,9 @@
 
 ## 2027-01-01
 
+- **Desktop layout:** resize the menu, list, reader and Home columns. Collapse the menu to icons and restore saved sizes on reload.
+- **Reserve:** park a single secondary membership, then remove its copy without deleting the account. The server requires another active membership and rejects stale cards.
+- **Home:** see pending decisions, today’s scheduled reports (UTC+8), active work and check-ins at a glance. Open the relevant thread, team, agent or meeting without losing existing Inbox URLs.
 - **Team membership:** Shift-drag to add a second membership, detach one team, or review the impact and move to reserve to release ongoing assignments. Prior work stays intact.
 
 - **[Ywiky](docs/YWIKY.md)**: project documents, audit of administrator-approved decisions and a designated local Markdown writer with readback receipts.

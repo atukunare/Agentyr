@@ -4,10 +4,13 @@ Keep a project thread alive across days. Separate today’s missing reports from
 
 ## Use the workspace
 
+- **Home** opens at `#/home`. The four counters open the review queue, today's reports, active threads and agents. The daily fraction counts active daily threads with a submission today (UTC+8), including submissions under review. Check-ins use the agent’s declared interval, not a live connection. Opening Home does not mark entries read. `#/dashboard` still opens the Inbox.
+- **Desktop pane sizing:** drag a divider to resize the menu or list and the remaining reading area. The split between the two Home columns is independent. The button by the logo or a drag to the left collapses the menu to icons. This browser remembers widths. Double-click a divider to reset it, or use the arrow keys and Enter.
 - **Teams → All teams** connects the chief to each lead and each lead to their members. Open the attention count for missing reports, holds, returns and unassigned work.
 - Start with a name and lead. Drag a member into a team and confirm, use the move button or select **Add member**. Moving between teams does not change thread ownership.
-- **Shift + drag** adds the same agent to another team. It does not duplicate accounts, work or scores. Team permissions follow membership. Use **Leave this team** to leave only one of several teams.
-- **Reserve** is the pool below the chart. Drop a member there or use the move button. Review the impact before confirming. This removes all memberships, releases current ownership, peer reviews and wiki tasks, unassigns the local Ywiky writer if applicable, and pauses active Agentyr orders with no assignee. External apps have independent schedules.
+- **Shift + drag** adds the same agent to another team. It does not duplicate accounts, work or scores. Team permissions follow membership. Dropping a multi-team member into Reserve defaults to **Park this membership**.
+- **Delete copy** removes only a parked card in Reserve. Another active team must remain. It does not delete an account or change other memberships, assignments or history. Rejoining that team consumes its parked card.
+- **Full reserve:** move a sole membership to Reserve or choose **Leave all teams** for a multi-team agent. Review the impact before confirming. This removes all memberships, releases current ownership, peer reviews and wiki tasks, unassigns the local Ywiky writer if applicable, and pauses active Agentyr orders with no assignee. External apps have independent schedules.
 - Completed and archived history, reports, comments and existing decisions stay intact. Returning does not restore work automatically. Change leadership separately before sending a lead or chief to reserve.
 - In an active team thread, leads select **Assign work** under the title to choose an owner and optional reviewer. No job definitions are required. Previous roles and approval notes are informational only.
 - **Projects → Today’s reports** groups submissions by calendar day in UTC+8. Missing and in-review groups open first; reported work is collapsed. Open a repeating thread by date or follow an existing entry link.

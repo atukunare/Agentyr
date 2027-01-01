@@ -257,6 +257,29 @@ try {
   assert.deepEqual((await preview()).teamIds,[100]);
   assert.equal((await api('admin','threads/'+tid)).thread.reviewerAgentId,2);
   await api('admin',routeMove,{...copy,fromTeamId:100,toTeamId:101});
+  // Rejoining consumes the old card. An old confirmation must never affect
+  // either a later card with the same names or the remaining team.
+  const parked=async()=>(await api('admin','teams')).reserveCopies;
+  const removeCard='teams/remove-reserve-copy';
+  assert.deepEqual(await parked(),[]);
+  await api('admin',routeMove,{...out,mode:'detach',revision:(await preview()).revision});
+  const parkedRow=(await parked()).find(c=>c.agentId===2&&c.fromTeamId===101);
+  const removal={copyId:parkedRow.id,agentId:2,fromTeamId:101};
+  assert.equal((await api('worker','teams')).reserveCopies,undefined);
+  await api('worker',removeCard,removal,401);
+  await api('admin',removeCard,{...removal,agentId:3},409);
+  await api('admin',routeMove,{...out,fromTeamId:100,mode:'detach',revision:(await preview()).revision},409);
+  await api('admin',routeMove,{...copy,fromTeamId:100,toTeamId:101});
+  await api('admin',routeMove,{...out,mode:'detach',revision:(await preview()).revision});
+  await api('admin',removeCard,removal,409);
+  const currentCard={...removal,copyId:(await parked())[0].id};
+  await api('admin',removeCard,currentCard);
+  await api('admin',removeCard,currentCard,409);
+  assert.deepEqual(await parked(),[]);
+  assert.deepEqual((await preview()).teamIds,[100]);
+  assert.equal((await api('admin','threads/'+tid)).thread.reviewerAgentId,2);
+  assert.equal((await api('worker','agent/me')).agent.id,2);
+  await api('admin',routeMove,{...copy,fromTeamId:100,toTeamId:101});
   const reserve={...out,mode:'reserve',revision:(await preview()).revision};
   db.exec(`INSERT INTO threads(id,project_id,title,status,assignee_agent_id) VALUES
     (201,100,'active','active',2),(202,100,'history','done',2),(203,100,'multi','active',2);
@@ -271,6 +294,8 @@ try {
   await api('admin',routeMove,{...reserve,revision:work.revision});
   const checkNow=(await api('worker','check')).pending;
   assert.equal(checkNow.workflow.reserve,true);
+  assert.deepEqual(await parked(),[]);
+  await api('admin',removeCard,currentCard,409);
   assert.deepEqual([checkNow.assignedThreads.length,checkNow.peerReviews.length,checkNow.wikiTasks.length,checkNow.standingOrders.length],[0,0,0,0]);
   assert.equal(db.prepare('SELECT assignee_agent_id id FROM threads WHERE id=203').get().id,3);
   assert.equal(db.prepare('SELECT assignee_agent_id id FROM threads WHERE id=202').get().id,2);

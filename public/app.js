@@ -132,6 +132,7 @@ ko: {
   onboardingTitle: '페어링이 아직 끝나지 않았습니다.',
   onboardingBody: '자기소개·자기점검·테스트 공지 ack와 실습을 마치면 이 메뉴가 열립니다.',
   onboardingGo: 'Finish pairing in the inbox',
+  menuHome: '홈',
   menuDashboard: '받은함',
   menuAgents: '에이전트',
   menuTeams: '팀',
@@ -206,11 +207,11 @@ ko: {
   menuNotices: '공지',
   orgMove: '팀 이동',
   orgCopy: '소속 복사',
-  orgDetach: '이 팀만 해제',
+  orgDetach: '이 소속만 예비팀으로',
   orgChanged: '소속이나 업무가 변경됐습니다. 다시 선택해 주세요.',
   reserveTeam: '예비팀',
   orgReserveAction: '예비팀으로 이동',
-  reserveHint: '여기에 놓으면 모든 팀에서 빠지고 기존 업무 배정이 해제됩니다.',
+  reserveHint: '겸임은 해당 소속만 옮길 수 있습니다. 복사본만 삭제할 수 있습니다.',
   orgMoveHint: '기존 업무 배정은 그대로 유지됩니다. 팀별 권한은 새 소속을 따릅니다.',
   memberOnly: '팀원으로만 추가',
   scoreTitle: '최근 30일 성과',
@@ -1119,7 +1120,7 @@ ko: {
   firstRunRefresh: '진행 상태 새로고침',
   firstRunSkip: 'Later (go to inbox)',
   firstRunDone: '페어링이 완료됐습니다. 받은함에서 시작하세요.',
-  firstRunGoDashboard: 'Go to inbox',
+  firstRunGoDashboard: '홈으로 이동',
   firstRunWaiting: '에이전트의 첫 접속을 기다리는 중입니다.',
   pairingTokenLine: 'API 토큰 (Bearer): {token}',
   pairingServerLine: '서버 주소: {base}',
@@ -1296,6 +1297,7 @@ en: {
   onboardingTitle: 'Pairing is not finished yet.',
   onboardingBody: 'Finish self-introduction, self-check, test-notice ack, and practice tests to open this menu.',
   onboardingGo: 'Finish pairing on the dashboard',
+  menuHome: 'Home',
   menuDashboard: 'Inbox',
   menuAgents: 'Agents',
   menuTeams: 'Teams',
@@ -1370,11 +1372,11 @@ en: {
   menuNotices: 'Notices',
   orgMove: 'Move',
   orgCopy: 'Copy to team',
-  orgDetach: 'Leave this team',
+  orgDetach: 'Park this membership',
   orgChanged: 'Membership or work changed. Please select again.',
   reserveTeam: 'Reserve',
   orgReserveAction: 'Move to reserve',
-  reserveHint: 'Drop here to leave all teams and release current work.',
+  reserveHint: 'Park one membership or release all work. Only parked copies can be deleted.',
   orgMoveHint: 'Work assignments stay the same. Team permissions follow membership.',
   memberOnly: 'Member only',
   scoreTitle: '30-day performance',
@@ -2283,7 +2285,7 @@ en: {
   firstRunRefresh: 'Refresh progress',
   firstRunSkip: 'Do it later (go to dashboard)',
   firstRunDone: 'Pairing is complete. Start from the dashboard.',
-  firstRunGoDashboard: 'Go to dashboard',
+  firstRunGoDashboard: 'Go to Home',
   firstRunWaiting: 'Waiting for the agent to connect for the first time.',
   pairingTokenLine: 'API token (Bearer): {token}',
   pairingServerLine: 'Server address: {base}',
@@ -2521,7 +2523,7 @@ function avatarSvg(person,cls=''){
   return `<svg class="${cls} brand-avatar" data-brand="${key||'initial'}" viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 }
 const logoHtml = `<span class="logo">${appMark()}<span class="word">Agent<span class="yr">yr</span></span></span>`;
-let me = null, view = 'dashboard', viewArg = null, agentsCache = [], projectsCache = [], teamsCache = [], loginTab = 'admin';
+let me = null, view = 'home', viewArg = null, agentsCache = [], projectsCache = [], teamsCache = [], loginTab = 'admin';
 const activeProjects = () => projectsCache.filter(p => !p.archived_at);
 // Admin/agent view mode persists across refresh; the two web sessions are
 // independent, so switching tabs never logs either side out.
@@ -2828,7 +2830,7 @@ async function doMustChangePassword() {
       body: { currentPassword: $('#mc-current').value, password: next } });
     syncMe(await api('/api/me'));
     toast(t('adminMustChangeDoneToast'));
-    view = 'dashboard'; viewArg = null; render();
+    view = 'home'; viewArg = null; render();
   } catch (e) { toast(errText(e)); }
 }
 async function logout() {
@@ -2837,13 +2839,15 @@ async function logout() {
   const mode = me?.preview ? 'admin' : (me?.role || viewMode);
   await api('/api/logout', { method: 'POST', body: { mode } }).catch(() => {});
   if (mode === 'admin') sessions.admin = false; else sessions.agent = null;
-  me = null; view = 'dashboard'; viewArg = null; replaceRoute();
+  me = null; view = 'home'; viewArg = null; replaceRoute();
   if (sessions.admin || sessions.agent) { setViewMode(sessions.admin ? 'admin' : 'agent'); await boot(); }
   else { setViewMode('admin'); renderLogin(); }
 }
 
 // ---------- shell: workspace rail, review list, reader ----------
 const ICONS = {
+  railToggle:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16m7-11-3 3 3 3"/>',
+  home: '<path d="M3 10.2 12 3l9 7.2v9.3A1.5 1.5 0 0 1 19.5 21H15v-7H9v7H4.5A1.5 1.5 0 0 1 3 19.5z"/>',
   dashboard: '<path d="M3 13.5 6.3 5h11.4l3.3 8.5v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3.2 13h5a4 4 0 0 0 7.6 0h5"/>',
   compose: '<path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="m10 14 1-4L18 3a2.1 2.1 0 0 1 3 3l-7 7Z"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 4.5 4.5"/>',
@@ -2876,6 +2880,7 @@ const ICONS = {
 const iconSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg>`;
 // Only work surfaces belong on the main rail. Command search retains every route.
 const MENUS_MAIN = () => [
+  ['home', t('menuHome')],
   ['dashboard', t('menuDashboard')], ['threads', t('railThreads')], ['wiki', t('menuWiki')],
 ];
 const MENUS_MORE = () => [
@@ -3156,11 +3161,142 @@ function utilityButton(k,label,count=0) {
   return `<button class="utility ${parentSection(view)===k?'on':''}" title="${esc(t(label))}" aria-label="${esc(t(label))}"
     onclick="go('${k}')">${iconSvg(k)}<span>${t(label)}</span>${count?`<i class="unread-dot">${count}</i>`:''}</button>`;
 }
+// Desktop layout preferences live in this browser. Clamp the rendered widths,
+// not the saved ones, when a window temporarily gets narrower.
+const paneStore='agentyr.panes.v1';
+const paneDesktop=matchMedia('(min-width:761px)');
+function readPanes(){
+  let v;
+  try {v=JSON.parse(localStorage.getItem(paneStore))}catch{}
+  const valid=(key,min,max)=>Number.isFinite(v?.[key]) && v[key]>=min && v[key]<=max?v[key]:null;
+  return {rail:valid('rail',155,340),index:valid('index',210,600),
+    home:valid('home',30,78),icons:v?.icons===true};
+}
+let panes=readPanes(), sizing=null;
+const paneClamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+function paneBounds(){
+  const width=document.documentElement.clientWidth;
+  const reader=paneClamp(Math.round(width*.42),355,490);
+  const railMax=paneClamp(width-reader-210,155,340);
+  const standard=width<=1030?155:paneClamp(Math.round(width*.145),172,205);
+  const rail=panes.icons?56:Math.min(railMax,panes.rail??standard);
+  const indexMax=paneClamp(width-rail-reader,210,600);
+  const index=Math.min(indexMax,panes.index??(width<=1030?248:paneClamp(Math.round(width*.25),292,380)));
+  return {rail:[56,rail,railMax],index:[210,index,indexMax],home:[30,panes.home??(width<=1080?62:64),78]};
+}
+function paneHandle(kind){
+  const title=kind==='rail'?teamTr('메뉴 너비','Menu width'):kind==='index'?teamTr('목록 너비','List width'):teamTr('홈 열 너비','Home column width');
+  const help=teamTr('드래그로 조절 · 두 번 클릭으로 초기화','Drag to resize · Double-click to reset');
+  return `<div class="pane-divider" role="separator" tabindex="0" aria-orientation="vertical" data-split="${kind}"
+    data-live-key="split-${kind}" aria-label="${title}" title="${title} · ${help}"></div>`;
+}
+function syncPanes(area=$('.review-shell .layout')){
+  if(!area)return;
+  const limits=paneBounds();
+  area.classList.toggle('icons-only',panes.icons);
+  area.style.setProperty('--menu-size',limits.rail[1]+'px');
+  area.style.setProperty('--index-size',limits.index[1]+'px');
+  area.style.setProperty('--home-share',String(limits.home[1]/100));
+  const button=$('.rail-toggle',area);
+  const label=panes.icons?teamTr('메뉴 펼치기','Expand menu'):teamTr('메뉴 접기','Collapse menu');
+  button.title=label;
+  button.setAttribute('aria-label',label);
+  button.setAttribute('aria-expanded',String(!panes.icons));
+  for(const grip of area.querySelectorAll('[data-split]')){
+    const kind=grip.dataset.split;
+    const [min,value,max]=limits[kind];
+    grip.setAttribute('aria-valuemin',min);
+    grip.setAttribute('aria-valuenow',value);
+    grip.setAttribute('aria-valuemax',max);
+    grip.setAttribute('aria-valuetext',kind==='rail'&&panes.icons?teamTr('아이콘만','Icons only'):value+(kind==='home'?'%':'px'));
+  }
+}
+function mountPanes(frame){
+  const area=$('.layout',frame);
+  area.insertAdjacentHTML('beforeend',paneHandle('rail'));
+  if($('.workspace-index,.review-grid',area))area.insertAdjacentHTML('beforeend',paneHandle('index'));
+  $('.home-grid',area)?.insertAdjacentHTML('beforeend',paneHandle('home'));
+  syncPanes(area);
+}
+function rememberPanes(){
+  try {localStorage.setItem(paneStore,JSON.stringify(panes))}catch{}
+  syncPanes();
+}
+function toggleRail(){
+  panes.icons=!panes.icons;
+  rememberPanes();
+}
+function restorePane(kind){
+  if(kind==='rail')panes.icons=false;
+  panes[kind]=null;
+  rememberPanes();
+}
+function resizePane(kind,amount){
+  const [min,,max]=paneBounds()[kind];
+  if(kind==='rail'){
+    panes.icons=amount<118;
+    if(panes.icons)return;
+  }
+  panes[kind]=paneClamp(kind==='home'?Math.round(amount*10)/10:Math.round(amount),kind==='rail'?155:min,max);
+}
+function finishSizing(cancel){
+  if(!sizing)return;
+  const {start,grip,pointerId}=sizing;
+  sizing=null;
+  document.body.classList.remove('sizing-panes');
+  grip.classList.remove('dragging');
+  if(grip.hasPointerCapture(pointerId))grip.releasePointerCapture(pointerId);
+  if(cancel){panes=start;syncPanes();}
+  else rememberPanes();
+}
+document.addEventListener('pointerdown',e=>{
+  const grip=e.target.closest('.pane-divider');
+  if(!grip || !paneDesktop.matches || !e.isPrimary || e.button!==0 || sizing)return;
+  e.preventDefault();
+  const kind=grip.dataset.split;
+  const grid=grip.closest('.home-grid');
+  const rect=grid?.getBoundingClientRect();
+  const gap=grid?parseFloat(getComputedStyle(grid).columnGap):0;
+  grip.setPointerCapture(e.pointerId);
+  sizing={grip,kind,pointerId:e.pointerId,start:{...panes},origin:e.clientX,value:paneBounds()[kind][1],
+    offset:rect?rect.left+gap/2:0,width:rect?rect.width-gap:0};
+  grip.classList.add('dragging');
+  document.body.classList.add('sizing-panes');
+});
+document.addEventListener('pointermove',e=>{
+  if(!sizing || e.pointerId!==sizing.pointerId)return;
+  const {kind,origin,value,width,offset}=sizing;
+  resizePane(kind,kind==='home'?100*(e.clientX-offset)/width:value+e.clientX-origin);
+  syncPanes();
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  document.addEventListener(type,e=>{if(e.pointerId===sizing?.pointerId)finishSizing(type!=='pointerup')});
+}
+window.addEventListener('blur',()=>finishSizing(true));
+window.addEventListener('resize',()=>{finishSizing(true);syncPanes()});
+document.addEventListener('dblclick',e=>{
+  const grip=e.target.closest('.pane-divider');
+  if(grip)restorePane(grip.dataset.split);
+});
+document.addEventListener('keydown',e=>{
+  if(sizing && e.key==='Escape'){e.preventDefault();finishSizing(true);return}
+  const kind=e.target.closest('.pane-divider')?.dataset.split;
+  if(!kind || !['ArrowLeft','ArrowRight','Home','End','Enter'].includes(e.key))return;
+  e.preventDefault();
+  if(e.key==='Enter')return restorePane(kind);
+  const [min,now,max]=paneBounds()[kind];
+  const step=kind==='home'?3:16;
+  let next=e.key==='Home'?min:e.key==='End'?max:now+(e.key==='ArrowLeft'?-step:step);
+  if(kind==='rail' && e.key==='ArrowRight' && panes.icons)next=155;
+  if(kind==='rail' && e.key==='ArrowLeft' && now<=155)next=56;
+  resizePane(kind,next);rememberPanes();
+});
+
 function workspaceShell(dash, who, agents) {
   const on = parentSection(view);
   const active = agents.filter(a => agentCheckState(a).state === 'active');
   const count = dash?.counts?.decisionPending || 0;
-  const nav = ([k,name]) => `<button class="rail-btn ${on===k?'on':''}" ${on===k?'aria-current="page"':''}
+  const nav = ([k,name]) => `<button title="${esc(name)}" aria-label="${esc(name)}" class="rail-btn ${on===k?'on':''}" ${on===k?'aria-current="page"':''}
     onclick="${k==='threads'?'pickProject(null)':`go('${k}')`}">${iconSvg(k)}<span>${name}</span>${k==='dashboard'&&count?
       `<span class="rail-badge" aria-label="${esc(t('decisionCount',{n:count}))}">${count}</span>`:''}</button>`;
   return `<div class="shell review-shell">
@@ -3168,8 +3304,9 @@ function workspaceShell(dash, who, agents) {
       <nav class="rail" aria-label="${esc(t('sectionLabel'))}">
         <div class="rail-top">
           <div class="rail-heading">
-            <button class="brand" onclick="go('dashboard')" aria-label="Agentyr">${appMark('brand-mark')}
+            <button class="brand" onclick="go('home')" aria-label="Agentyr">${appMark('brand-mark')}
               <span class="brand-name">Agent<span class="yr">yr</span></span></button>
+            <button class="rail-toggle" onclick="toggleRail()">${iconSvg('railToggle')}</button>
             <button class="rail-account" onclick="openAccount()" title="${esc(who.sub)}" aria-label="${esc(t('accountTitle')+' · '+who.sub)}">
               <span class="avatar-chip">${avatarSvg(who.avatar)}</span></button>
           </div>
@@ -3409,7 +3546,7 @@ function patchWorkspace(next,reset) {
 }
 let drawId=0, mountedPage='', drawing=false, liveTimer, liveStream, streamMode='', retryAt=0;
 const pageKey=()=>[view,view==='settings'?'':viewArg,me?.role,me?.preview,me?.agent?.id,me?.admin?.id,lang].join('|');
-const canSync=()=>!!me && historyReady && !document.hidden && !!$('.review-shell') &&
+const canSync=()=>!sizing && !!me && historyReady && !document.hidden && !!$('.review-shell') &&
   view!=='meeting' && !mustChangePassword();
 function queueUpdate(delay=180) {
   if(liveTimer || !canSync())return;
@@ -3496,10 +3633,10 @@ async function render({live=false,reset=''}={}) {
     const frame=document.createElement('div');
     frame.innerHTML=workspaceShell(dash,who,agents);
     const canvas=$('#main',frame);
-    const fn = { dashboard: vDashboard, board: vBoard, agents: vAgents, teams: vTeams, notices: vNotices, threads: vThreads,
+    const fn = { home: vHome, dashboard: vDashboard, board: vBoard, agents: vAgents, teams: vTeams, notices: vNotices, threads: vThreads,
       thread: vThreadDetail, meetings: vMeetings, meeting: vMeetingRoom, wiki: vWiki, files: vFiles, archive: vArchive, features: vFeatures,
       settings: vSettings, onboarding: vOnboarding }[view];
-    const showOnboarding = isAdmin() && view === 'dashboard' && me.onboarding?.needed;
+    const showOnboarding = isAdmin() && (view === 'home' || view === 'dashboard') && me.onboarding?.needed;
     if(!same) {
       highlightKey=null;
       if(viewArg!==null && viewArg!==undefined && viewArg!==''){
@@ -3516,11 +3653,12 @@ async function render({live=false,reset=''}={}) {
     await (showOnboarding ? vOnboarding(canvas,ctx) : fn(canvas,ctx));
     if(!alive() || (view==='dashboard' && reviewVersion!==reviewAtStart))return;
     shellData=dash;
-    if(!showOnboarding && !canvas.classList.contains('inbox-main'))mountWorkspace(canvas);
-    if(!canvas.classList.contains('inbox-main')){
+    if(!showOnboarding && !canvas.classList.contains('home-main') && !canvas.classList.contains('inbox-main'))mountWorkspace(canvas);
+    if(!canvas.classList.contains('inbox-main') && !canvas.classList.contains('home-main')){
       if(!showOnboarding)setupEditor(canvas);
       prepareFields(canvas);
     }
+    mountPanes(frame);
     if(same)patchWorkspace(frame,reset);
     else $('#app').replaceChildren(frame.firstElementChild);
     if(meeting)mountMeetingRoom(meetingDetailCache);
@@ -3577,7 +3715,7 @@ function openAccount() {
 // so back/forward move between screens instead of leaving the site, and a
 // refresh restores the current screen. Re-renders only replace the current
 // entry; go() to a different screen pushes a new one.
-const ROUTE_VIEWS = new Set(['dashboard', 'board', 'agents', 'teams', 'notices', 'threads', 'thread',
+const ROUTE_VIEWS = new Set(['home', 'dashboard', 'board', 'agents', 'teams', 'notices', 'threads', 'thread',
   'meetings', 'meeting', 'wiki', 'files', 'archive', 'features', 'settings', 'onboarding']);
 let historyReady = false;
 const routeHash = (v = view, arg = viewArg) =>
@@ -3597,7 +3735,7 @@ function replaceRoute() {
 }
 window.addEventListener('popstate', (e) => {
   if (!me || !historyReady) return;
-  const r = parseRouteHash() || { view: 'dashboard', arg: null };
+  const r = parseRouteHash() || { view: 'home', arg: null };
   const scroll = e.state?.scroll || 0;
   go(r.view, r.arg, { fromHistory: true }).then(() => {
     const m = $('#main'); if (m) m.scrollTop = scroll;
@@ -3605,6 +3743,7 @@ window.addEventListener('popstate', (e) => {
 });
 function go(v, arg = null, opts = {}) {
   if (view === 'meeting' && !(v === 'meeting' && String(arg) === String(viewArg))) leaveMeetingRoom(viewArg);
+  finishSizing(true);
   const same = v === view && String(arg ?? '') === String(viewArg ?? '');
   if (!same && !opts.fromHistory && historyReady) {
     history.replaceState({ view, arg: viewArg, scroll: $('#main')?.scrollTop || 0 }, '', routeHash());
@@ -3615,7 +3754,7 @@ function go(v, arg = null, opts = {}) {
     reviewOnPhone = false;
   }
   if (v === 'threads' && opts.fromHistory && !arg) threadProject='';
-  if (v === 'dashboard' && !arg && !opts.fromHistory) {
+  if (v === 'dashboard' && !arg && !opts.fromHistory && !opts.keepTab) {
     inboxTab=''; reviewKey=''; reviewOnPhone=false; reviewScroll=0;
   }
   if(v==='notices' && view!=='notices'){
@@ -3634,7 +3773,7 @@ async function switchMode(mode) {
   if (me && (mode === 'admin') === isAdmin()) {connectWorkspace();return;}
   if (mode === 'admin' && !sessions.admin) { renderLogin('admin'); return; }
   setViewMode(mode);
-  try { syncMe(await api('/api/me')); if (view === 'meeting') leaveMeetingRoom(viewArg); view = 'dashboard'; viewArg = null; render(); }
+  try { syncMe(await api('/api/me')); if (view === 'meeting') leaveMeetingRoom(viewArg); view = 'home'; viewArg = null; render(); }
   catch { renderLogin(mode); }
 }
 // Global search (⌘K): menus + every magic-linkable item, click to jump.
@@ -3699,7 +3838,7 @@ async function loadCaches(get=api) {
   const allowed=path=>get(path).catch(e=>{if(e.status===403)return {};throw e;});
   const [a,p,li,tm]=await Promise.all([get('/api/agents'),allowed('/api/projects'),allowed('/api/links/index'),allowed('/api/teams')]);
   agentsCache = a.agents; projectsCache = p.projects || []; linkIndexCache = li.items || []; teamsCache = tm.teams || []; chiefCache = tm.chief || null;
-  oneOwner=!!tm.singleOwner;chiefRouting=!!tm.chiefRouting;teamAliases=tm.aliases||{};teamScores=tm.performance||{};
+  oneOwner=!!tm.singleOwner;chiefRouting=!!tm.chiefRouting;teamAliases=tm.aliases||{};teamScores=tm.performance||{};parkedCopies=tm.reserveCopies||[];
 }
 // Team tag (department) shared bits: badge, select, filter chips.
 const teamNameOf = (x) => x?.team?.name || teamsCache.find(tm => tm.id === (x?.teamId ?? x?.team_id))?.name || '';
@@ -4388,6 +4527,143 @@ async function selectReview(i,manual=true) {
   }
 }
 
+// Home is read-only. Use the full board, not the capped lists in the Inbox
+// preview. Opening a row goes through the normal permission-aware detail view.
+function homeInbox(tab) {
+  inboxTab=tab; reviewKey=''; reviewOnPhone=false; reviewScroll=0;
+  return go('dashboard',null,{keepTab:true});
+}
+function homeReports() {
+  boardProject=''; boardTeam='';
+  return go('board');
+}
+function homeActive() {
+  threadProject=''; threadTeam=''; threadStatus='active';
+  return go('threads');
+}
+async function vHome(canvas,ctx) {
+  if(!isAdmin() && myAgent()?.status!=='active') {
+    canvas.innerHTML=canActAsAgent() && myAgent()?.status==='pending'
+      ? onboardingCard() : `<p class="muted">${t('onboardingTitle')}</p>`;
+    return;
+  }
+  const {dash:d,get,alive}=ctx, tr=teamTr;
+  const {threads,reportDay}=await get('/api/board');
+  if(!alive())return;
+  const active=threads.filter(x=>x.status==='active');
+  const daily=active.filter(x=>x.reporting.daily);
+  const submitted=daily.filter(x=>x.reporting.report).length;
+  const waiting=threads.filter(x=>x.decision_pending);
+  const held=waiting.filter(x=>x.decision_held).length;
+  const lead=new Set(d.leadReviews.map(r=>r.threadId)), chief=new Set(d.chiefReviews.map(r=>r.threadId));
+  const reviewing=lead.size+chief.size;
+  const members=d.agents.filter(a=>a.status==='active').map(a=>({a,...agentPresence(a)}));
+  const healthy=members.filter(m=>m.cls==='active').length;
+  const late=members.filter(m=>m.cls==='delayed').length;
+  const unknown=members.length-healthy-late;
+  const date=new Date(reportDay+'T00:00:00+08:00').toLocaleDateString(locale(),{
+    timeZone:'Asia/Shanghai',month:'long',day:'numeric',weekday:'short'});
+  const liveMeeting=d.upcomingMeetings.findLast(m=>m.state==='live');
+  const soon=liveMeeting || d.upcomingMeetings.find(m=>m.state==='scheduled');
+  const noticeCount=d.counts.generalNoticeUnacked;
+  const metric=(key,icon,title,value,total,sub,action)=>`<button class="home-metric" data-stat="${key}" onclick="${action}">
+    <span>${iconSvg(icon)}${title}</span><strong>${value}${total===null?'':`<small> / ${total}</small>`}</strong>
+    <span class="home-caption">${sub}</span></button>`;
+  const head=(label,link,action)=>`<header class="home-sub"><h2>${label}</h2><button onclick="${action}">${link} <span aria-hidden="true">›</span></button></header>`;
+  const empty=msg=>`<div class="home-empty">${msg}</div>`;
+  // At most one reason per thread, in order of responsibility and then age.
+  const focus=[];
+  for(const x of threads) {
+    const own=isAdmin() || threadAssignees(x).some(a=>a.id===myAgent()?.id);
+    const add=(rank,label,style='')=>focus.push({x,rank,label,style});
+    if(lead.has(x.id))add(0,t('leadQueue'),'ink');
+    else if(chief.has(x.id))add(0,t('chiefQueue'),'ink');
+    else if(isAdmin()&&x.decision_pending)add(x.decision_held?2:1,t(x.decision_held?'decisionHeldPill':'decisionPendingPill'),x.decision_held?'':'ink');
+    else if(own && x.status==='active' && !x.decision_pending) {
+      if(x.reviewReturned)add(3,t('orgReturned'),'red');
+      else if(isAdmin() && !threadAssignees(x).length)add(4,tr('담당 미정','Unassigned'));
+      else if(x.reporting.state==='missing')add(5,t('reportMissing'));
+    }
+  }
+  focus.sort((a,b)=>a.rank-b.rank || (parseDbTime(a.x.decision_requested_at||a.x.updated_at)-parseDbTime(b.x.decision_requested_at||b.x.updated_at)) || a.x.id-b.x.id);
+  const priority=({x,label,style,rank})=>{
+    const detail=[x.project_name,teamNameOf(x),threadAssignees(x)[0]?.name].filter(Boolean).join(' · ');
+    const path=rank===5?x.id+'/day/'+reportDay:x.id;
+    return `<button class="home-row home-focus" data-live-key="focus-${x.id}" onclick="go('thread','${path}')">
+      <span class="home-flag ${style}">${label}</span>
+      <span class="home-copy"><b>${esc(x.title)}</b>${detail?`<small>${esc(detail)}</small>`:''}</span>
+      <span class="home-go" aria-hidden="true">›</span></button>`;
+  };
+  const event=e=>{
+    const author=agentById(e.author_agent_id);
+    const avatar=e.author_agent_id?(author||{name:e.author}):adminKey(me.adminAvatar||me.avatar);
+    const summary=plainLine(e.summary) || e.thread_title;
+    return `<button class="home-row home-event" data-live-key="event-${e.id}" onclick="go('thread','${e.thread_id}/${e.id}')">
+      ${avatarSvg(avatar)}<span class="home-copy"><b>${esc(summary)}</b>
+      <small>${esc([author?.name||e.author,kindLabel(e.kind),e.project_name,summary!==e.thread_title&&e.thread_title].filter(Boolean).join(' · '))}</small></span>
+      <time>${ago(e.created_at)}</time></button>`;
+  };
+  const teams=d.teamSummaries;
+  const max=Math.max(1,...teams.map(tm=>tm.activeThreads));
+  const teamRow=tm=>`<button class="home-team ${projectTone(tm.id)}" data-live-key="home-team-${tm.id}" onclick="showTeamWork(${tm.id})">
+    <span class="home-team-title"><b>${esc(tm.name)}</b><small>${t('teamMembers',{n:tm.memberCount})}</small></span>
+    <strong>${tm.activeThreads}</strong>
+    <span aria-hidden="true" class="home-bar"><i style="width:${100*tm.activeThreads/max}%"></i></span></button>`;
+  const checkList=members.map(({a,cls,label})=>{
+    const hint=esc([a.name,label,ago(a.lastCheckedAt)].join(' · '));
+    return `<button class="home-check ${cls}" aria-label="${hint}" title="${hint}" data-live-key="agent-check-${a.id}" onclick="go('agents',${a.id})">${avatarSvg(a)}<i></i></button>`;
+  }).join('');
+  const checks=tr(`지연 ${late} · 미확인 ${unknown}`,`${late} late · ${unknown} unknown`);
+  const missing=daily.length-submitted;
+  const secondary=tr('전체 보기','View all');
+  const approvalLink=reviewing?`homeInbox('${lead.size?'lead':'chief'}')`:"homeInbox('decision')";
+  canvas.classList.add('home-main');
+  canvas.dataset.view='home';
+  canvas.innerHTML=`<div class="home-wrap">
+    <header class="home-top"><h1>${t('menuHome')}</h1><time>${date} · UTC+8</time>
+      <button onclick="go('notices')">${iconSvg('notices')}${tr('미확인 공지','Unread notices')} <b>${noticeCount}</b></button>
+    </header>
+    <div class="home-stats">
+      ${metric('decision','dashboard',reviewing?tr('내 검토 대기','My reviews'):tr('결정 대기','Awaiting decision'),reviewing||waiting.length,null,
+        reviewing?tr(`팀장 ${lead.size} · 총괄 ${chief.size}`,`${lead.size} lead · ${chief.size} chief`):held ? tr(`보류 ${held}건 포함`,`${held} on hold`) : tr('받은함에서 검토','Review in Inbox'),approvalLink)}
+      ${metric('daily','board',tr('오늘의 정기 보고','Daily reports'),submitted,daily.length||null,
+        daily.length?tr(`미제출 ${missing}건`,`${missing} outstanding`):tr('정기 보고 없음','None scheduled'),'homeReports()')}
+      ${metric('active','threads',tr('진행 중인 업무','Active threads'),active.length,null,
+        tr(`프로젝트 ${d.counts.activeProjects}개`,`${d.counts.activeProjects} projects`),'homeActive()')}
+      ${metric('checks','agents',tr('정상 체크인','On schedule'),healthy,members.length||null,checks,"go('agents')")}
+    </div>
+    <div class="home-grid">
+      <div class="home-lane">
+        <section class="home-box">
+          ${head(tr('먼저 볼 일','Needs attention'),t('menuDashboard'),"go('dashboard')")}
+          ${focus.slice(0,4).map(priority).join('')||empty(tr('지금 확인할 일이 없습니다.','Nothing needs your attention.'))}
+          ${focus.length>4?`<details data-live-key="home-extra"><summary>${tr(`${focus.length-4}건 더 보기`,`${focus.length-4} more`)}</summary>${focus.slice(4).map(priority).join('')}</details>`:''}
+        </section>
+        <section class="home-box home-latest">
+          ${head(tr('최근 활동','Recent activity'),t('railThreads'),'pickProject(null)')}
+          ${d.recent.slice(0,6).map(event).join('')||empty(tr('아직 등록된 활동이 없습니다.','No activity yet.'))}
+        </section>
+      </div>
+      <div class="home-lane">
+        <section class="home-box">
+          ${head(tr('팀별 진행 업무','Active threads by team'),tr('조직도','Org chart'),"go('teams')")}
+          ${teams.map(teamRow).join('') || empty(tr('등록된 팀이 없습니다.','No teams yet.'))}
+          ${active.some(x=>!x.team_id)?`<div class="home-note">${tr('팀 미지정','No team')} · ${active.filter(x=>!x.team_id).length}</div>`:''}
+        </section>
+        <section class="home-box home-presence">
+          ${head(tr('에이전트 체크인','Agent check-ins'),secondary,"go('agents')")}
+          ${members.length?`<div class="home-agents">${checkList}</div><div class="home-key"><span>${tr(`정상 ${healthy}`,`${healthy} on time`)}</span><span>${tr(`지연 ${late}`,`${late} late`)}</span><span>${tr(`미확인 ${unknown}`,`${unknown} unknown`)}</span></div>`:empty(tr('활성 에이전트가 없습니다.','No active agents.'))}
+        </section>
+        <section class="home-box home-agenda">
+          ${head(liveMeeting?tr('진행 중인 회의','Meeting in progress'):tr('다음 회의','Next meeting'),t('railMeetings'),"go('meetings')")}
+          ${soon?`<button class="home-row" onclick="go('meeting',${soon.id})"><span class="home-copy"><b>${esc(soon.title)}</b>
+            <small>${reportClock.format(parseDbTime(soon.meeting_at))} · UTC+8</small></span></button>`:empty(tr('예정된 회의가 없습니다.','No meeting scheduled.'))}
+        </section>
+      </div>
+    </div>
+  </div>`;
+}
+
 async function vDashboard(canvas, {get,dash,reviewAtStart,alive}) {
   const d = dash;
   const pendingAgent = canActAsAgent() && myAgent().status === 'pending';
@@ -5012,7 +5288,7 @@ function noticeAckInfo(n) {
 
 // ---------- teams (departments + single-job slots, several owners each) ----------
 let chiefCache=null, oneOwner=false, chiefRouting=false, teamAliases={};
-let movingMember=null,teamScores={};
+let movingMember=null,teamScores={},parkedCopies=[];
 function memberScore(id) {
   const score=teamScores[id];
   if(!score||!isAdmin())return '';
@@ -5113,7 +5389,12 @@ function dragOperation(ev,to){
   if(!movingMember||movingMember.from===to)return '';
   const {id,from,shift}=movingMember;
   const copy=from && (shift||ev.shiftKey);
-  if(!to)return (copy||teamsCache.some(tm=>tm.leader?.id===id))?'':'reserve';
+  if(!to){
+    if(copy)return '';
+    const groups=memberships(id);
+    if(groups.length>1)return 'detach';
+    return groups.some(tm=>tm.leader?.id===id)?'':'reserve';
+  }
   if(memberships(id).some(tm=>tm.id===to))return '';
   return copy?'copy':'move';
 }
@@ -5141,9 +5422,10 @@ async function moveMemberDialog(id,from,to,operation='move'){
   if(from&&groups.length>1)modes.push('detach');
   if(from&&!isLead)modes.push('reserve');
   if(!modes.length)return;
+  if(operation==='detach'&&!modes.includes('detach')){toast(t('orgChanged'));return;}
   const state={id,from,groups,modes,plan:null};
   membershipEdit=state;
-  const labels={move:t('orgMove'),copy:t('orgCopy'),reserve:t('reserveTeam'),detach:t('orgDetach')};
+  const labels={move:t('orgMove'),copy:t('orgCopy'),reserve:groups.length>1?teamTr('전체 소속 해제','Leave all teams'):t('reserveTeam'),detach:t('orgDetach')};
   modal(`<h2>${esc(agent.name)} · ${teamTr('팀 소속','Membership')}</h2>
     <p class="muted">${teamTr('현재 소속','Current teams')} · ${groups.map(tm=>esc(tm.name)).join(', ')||t('reserveTeam')}</p>
     <div class="org-switch" role="group" aria-label="${t('orgMove')}">
@@ -5195,7 +5477,7 @@ function updateMemberPreview(){
   const remaining=groups.filter(tm=>mode==='copy'||tm.id!==from).map(tm=>tm.name);
   if(mode!=='detach')remaining.push(name(target));
   el.innerHTML=`<b>${teamTr('변경 후','After')} · ${esc(remaining.join(', '))}</b>
-    <p>${mode==='copy'?teamTr('기존 소속을 유지하고 새 팀에 추가합니다. 계정과 업무는 복제되지 않습니다.','Add another membership without duplicating the account or work.'):mode==='detach'?esc(teamTr(name(from)+'에서만 빠집니다. 현재 업무는 그대로입니다.','Leave '+name(from)+' only. Keep assignments.')):t('orgMoveHint')}</p>
+    <p>${mode==='copy'?teamTr('기존 소속을 유지하고 새 팀에 추가합니다. 계정과 업무는 복제되지 않습니다.','Add another membership without duplicating the account or work.'):mode==='detach'?esc(teamTr(name(from)+' 소속만 예비팀에 복사본으로 남깁니다. 다른 팀과 현재 업무는 유지됩니다.','Park only the membership in '+name(from)+'. Other memberships and assignments stay unchanged.')):t('orgMoveHint')}</p>
     ${plan.audit===target&&mode!=='detach'?`<small>${teamTr('이 팀은 Ywiky 감사 권한이 있습니다.','This team can audit Ywiky decisions.')}</small>`:''}`;
 }
 function unplacedAgents(){
@@ -5226,7 +5508,10 @@ async function moveMember(button,id,from){
     await api('/api/teams/move-member',{method:'POST',body:{agentId:id,fromTeamId:from,
       toTeamId,mode,revision:state?.plan?.revision,slotId:0}});
     if(box?.isConnected)closeModal();
-    toast(mode==='reserve'?teamTr('예비팀 이동 및 배정 해제 완료','Moved to reserve. Work released.'):t('teamSaved'));await render();
+    toast(mode==='reserve'?teamTr('예비팀 이동 및 배정 해제 완료','Moved to reserve. Work released.'):
+      mode==='detach'?teamTr('예비팀으로 옮겼습니다. 원래 계정은 유지됩니다.','Copy parked in reserve. Account kept.'):t('teamSaved'));
+    await render();
+    if(mode==='detach'&&view==='teams')$('.org-available')?.scrollIntoView({block:'nearest'});
   }catch(e){
     if(e.status===409){if(box?.isConnected)closeModal();toast(t('orgChanged'));await render();}
     else{toast(errText(e));button.disabled=false;}
@@ -5247,6 +5532,23 @@ function previousTeamRole(team,slot) {
       ${isAdmin() ? `<span class="team-slot-actions">
           <button class="btn light small" onclick="slotModal(${team.id},${slot.id})">${t('edit')}</button></span>` : ''}
     </div>`;
+}
+function removeParkedCopy(copyId){
+  if(!isAdmin())return;
+  const copy=parkedCopies.find(c=>c.id===copyId);
+  if(!copy)return;
+  const {agentId,fromTeamId}=copy;
+  const agent=agentById(agentId),team=teamsCache.find(tm=>tm.id===fromTeamId);
+  if(!agent||!team||!memberships(agentId).some(t=>t.id!==fromTeamId))return;
+  const message=teamTr(`${agent.name}의 ${team.name} 복사본만 예비팀에서 삭제할까요? 계정과 다른 팀의 업무는 유지됩니다.`,
+    `Delete only the parked copy of ${agent.name} from ${team.name}? The account and other work stay intact.`);
+  confirmModal(message,teamTr('복사본 삭제','Delete copy'),async()=>{
+    try{
+      await api('/api/teams/remove-reserve-copy',{method:'POST',body:{copyId,agentId,fromTeamId}});
+      closeModal();toast(teamTr('복사본만 삭제했습니다.','Parked copy removed.'));
+    }catch(e){closeModal();toast(e.status===409?t('orgChanged'):errText(e));}
+    await render();
+  });
 }
 async function vTeams(canvas,{get}) {
   const canRead=isAdmin() || myAgent()?.status==='active';
@@ -5299,6 +5601,15 @@ async function vTeams(canvas,{get}) {
     </article>`;
   };
   const available=isAdmin()?unplacedAgents():[];
+  const copies=isAdmin()?parkedCopies.map(c=>{
+    const agent=agentById(c.agentId),team=teamsCache.find(tm=>tm.id===c.fromTeamId);
+    if(!agent||!team||!memberships(agent.id).some(t=>t.id!==team.id))return '';
+    const label=teamTr('복사본 삭제','Delete copy');
+    return `<div class="org-member parked-copy" data-live-key="parked-${c.id}" data-copy-id="${c.id}">
+      ${person(agent,team.name+' · '+teamTr('복사본','Copy'))}
+      <button type="button" class="delete-copy" aria-label="${esc(agent.name+' · '+team.name+' · '+label)}" onclick="removeParkedCopy(${c.id})">${label}</button>
+    </div>`;
+  }).filter(Boolean):[];
   canvas.innerHTML=`<div class="org-caption row wrap"><h1 class="grow">${t('orgTitle')}</h1>
     ${isAdmin()?`<button class="btn light small" onclick="teamModal()">${t('addTeamBtn')}</button>`:''}</div>
     ${isAdmin()?`<p class="muted org-hint">${t('orgMoveGuide')}</p>`:''}
@@ -5314,8 +5625,8 @@ async function vTeams(canvas,{get}) {
       ${chiefRouting?`<div class="org-flow">${t('orgFlow')}</div>`:''}
       ${isAdmin()?`<section class="org-available" data-magic="reserve" aria-label="${t('reserveTeam')}"
         ondragover="memberDragOver(event,0)" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('drop-target')" ondrop="dropMember(event,0)">
-        <header><b>${t('reserveTeam')} · ${available.length}</b><small>${t('reserveHint')}</small></header>
-        ${available.length?`<div>${available.map(a=>member(a,['@'+a.handle],{id:0})).join('')}</div>`:''}</section>`:''}
+        <header><b>${t('reserveTeam')} · ${available.length}${copies.length?' / '+teamTr('복사본 ','Copies ')+copies.length:''}</b><small>${t('reserveHint')}</small></header>
+        ${available.length||copies.length?`<div>${copies.join('')}${available.map(a=>member(a,['@'+a.handle],{id:0})).join('')}</div>`:''}</section>`:''}
     </section>`;
 }
 function toggleOrgIssues(button){
@@ -7709,7 +8020,7 @@ async function vOnboarding(canvas, {dash}) {
       ${steps.map(([label, ok]) => `<div class="ob-check ${ok ? 'ok' : ''}"><span>${ok ? '✓' : '○'}</span>${label}</div>`).join('')}
       ${!done && !first.lastCheckedAt ? `<p class="muted">${t('firstRunWaiting')}</p>` : ''}
       <div class="row wrap" style="margin-top:16px">
-        ${done ? `<button class="btn" onclick="go('dashboard')">${t('firstRunGoDashboard')}</button>`
+        ${done ? `<button class="btn" onclick="go('home')">${t('firstRunGoDashboard')}</button>`
                : `<button class="btn light" onclick="render()">${t('firstRunRefresh')}</button>`}
       </div>
     </section>` : ''}
@@ -7748,7 +8059,7 @@ async function createOnboardingAgent() {
 async function skipOnboarding() {
   await api('/api/admin/onboarding/skip', { method: 'POST' }).catch(() => {});
   await refreshMe();
-  go('dashboard');
+  go('home');
 }
 
 // Project change markers are local to this browser and role. Never mark
@@ -8318,11 +8629,11 @@ async function boot() {
   try {
     syncMe(await api('/api/me'));
     const r = parseRouteHash();
-    view = r?.view || 'dashboard'; viewArg = r?.arg ?? null;
+    view = r?.view || 'home'; viewArg = r?.arg ?? null;
     const freshLoad = performance.getEntriesByType?.('navigation')[0]?.type !== 'reload';
-    if (!historyReady && freshLoad && view !== 'dashboard') {
-      // Deep link: put the dashboard under this screen so back stays in-site.
-      history.replaceState({ view: 'dashboard', arg: null, scroll: 0 }, '', routeHash('dashboard', null));
+    if (!historyReady && freshLoad && view !== 'home') {
+      // Deep link: put Home under this screen so back stays in-site.
+      history.replaceState({ view: 'home', arg: null, scroll: 0 }, '', routeHash('home', null));
       history.pushState({ view, arg: viewArg, scroll: 0 }, '', routeHash());
     } else {
       history.replaceState({ view, arg: viewArg, scroll: history.state?.scroll || 0 }, '', routeHash());

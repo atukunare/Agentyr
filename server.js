@@ -152,6 +152,10 @@ CREATE TABLE IF NOT EXISTS team_slot_agents(
   sort_order INTEGER DEFAULT 0,
   PRIMARY KEY(slot_id, agent_id));
 CREATE INDEX IF NOT EXISTS idx_team_slot_agents_agent ON team_slot_agents(agent_id);
+-- A parked membership is only a removable card, never a second account.
+CREATE TABLE IF NOT EXISTS team_reserve_copies(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id INTEGER NOT NULL,
+  from_team_id INTEGER NOT NULL, UNIQUE(agent_id,from_team_id));
 `);
 // Slot owners are many-to-many (one slot can be shared by several agents;
 // the team leader splits the work between them). team_slots.agent_id stays
@@ -1759,6 +1763,22 @@ function releaseMemberWork(plan){
   if(local)setSetting('ywiky_v1',JSON.stringify({...ywConfig(),owner:null}));
   db.prepare("UPDATE agents SET reserved_at=datetime('now') WHERE id=?").run(aid);
 }
+// Use the live organization as the authority. A remaining team is mandatory;
+// never use the agent deletion route for reserve cards.
+function reserveCopies(teams){
+  const groups=new Map();
+  for(const team of teams){
+    const people=[team.leader,...team.slots.flatMap(s=>s.agents)].filter(Boolean);
+    for(const a of people){
+      if(a.status!=='active')continue;
+      if(!groups.has(a.id))groups.set(a.id,new Set());
+      groups.get(a.id).add(team.id);
+    }
+  }
+  return db.prepare('SELECT id,agent_id agentId,from_team_id fromTeamId FROM team_reserve_copies ORDER BY id DESC').all()
+    .filter(c=>groups.get(c.agentId)?.size && !groups.get(c.agentId).has(c.fromTeamId)
+      && teams.some(t=>t.id===c.fromTeamId));
+}
 function changeTeamMembership(body,lang){
   const mode=body.mode===undefined?'move':body.mode;
   const aid=Number(body.agentId),from=Number(body.fromTeamId),to=Number(body.toTeamId),sid=Number(body.slotId??0);
@@ -1788,8 +1808,12 @@ function changeTeamMembership(body,lang){
   for(const t of drop)for(const slot of t.slots.filter(s=>s.agents.some(a=>a.id===aid)))
     setSlotAgents(slot.id,slotAgentIds(slot.id).filter(id=>id!==aid));
   let target=null;
-  if(mode==='reserve')releaseMemberWork(plan);
-  else if(dest){
+  if(mode==='reserve'){
+    db.prepare('DELETE FROM team_reserve_copies WHERE agent_id=?').run(aid);
+    releaseMemberWork(plan);
+  } else if(mode==='detach'){
+    db.prepare('INSERT OR REPLACE INTO team_reserve_copies(agent_id,from_team_id) VALUES(?,?)').run(aid,from);
+  } else if(dest){
     target=sid||dest.slots.find(s=>['팀원','Members'].includes(s.title))?.id;
     if(!target)target=Number(db.prepare('INSERT INTO team_slots(team_id,title,sort_order) VALUES(?,?,?)')
       .run(to,lang==='ko'?'팀원':'Members',dest.slots.length+1).lastInsertRowid);
@@ -1799,7 +1823,8 @@ function changeTeamMembership(body,lang){
 }
 function setSlotAgents(slotId, agentIds) {
   const wake=db.prepare('UPDATE agents SET reserved_at=NULL WHERE id=? AND reserved_at IS NOT NULL');
-  for(const id of agentIds)wake.run(id);
+  const rejoin=db.prepare('DELETE FROM team_reserve_copies WHERE agent_id=? AND from_team_id=(SELECT team_id FROM team_slots WHERE id=?)');
+  for(const id of agentIds){wake.run(id);rejoin.run(id,slotId);}
   db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(slotId);
   agentIds.forEach((aid, i) => db.prepare(
     'INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,?)')
@@ -4312,6 +4337,7 @@ async function api(req, res, url) {
         db.prepare('DELETE FROM agent_history WHERE agent_id=?').run(id);
         db.prepare('DELETE FROM thread_assignees WHERE agent_id=?').run(id);
         db.prepare('UPDATE threads SET reviewer_agent_id=NULL WHERE reviewer_agent_id=?').run(id);
+        db.prepare('DELETE FROM team_reserve_copies WHERE agent_id=?').run(id);
         db.prepare('DELETE FROM team_slot_agents WHERE agent_id=?').run(id);
         db.prepare(`UPDATE team_slots SET agent_id=
           (SELECT agent_id FROM team_slot_agents WHERE slot_id=team_slots.id
@@ -4633,7 +4659,9 @@ async function api(req, res, url) {
   if (p === '/api/teams' && method === 'GET') {
     if (!needAny(true)) return;
     const aliases=Object.fromEntries(db.prepare('SELECT id,merged_into FROM teams WHERE merged_into IS NOT NULL').all().map(x=>[x.id,x.merged_into]));
-    return send(res, 200, { teams: teamsView(), chief: chiefView(),aliases,singleOwner:singleOwner(),chiefRouting:chiefReviewEnabled(),leadRouting:leadReviewEnabled(),performance:me.role==='admin'?teamPerformance():{} });
+    const teams=teamsView();
+    return send(res, 200, { teams, ...(me.role==='admin'?{reserveCopies:reserveCopies(teams)}:{}),
+      chief: chiefView(),aliases,singleOwner:singleOwner(),chiefRouting:chiefReviewEnabled(),leadRouting:leadReviewEnabled(),performance:me.role==='admin'?teamPerformance():{} });
   }
   const membership=/^\/api\/teams\/member-preview\/(\d+)$/.exec(p);
   if(membership && method==='GET'){
@@ -4641,6 +4669,19 @@ async function api(req, res, url) {
     const id=Number(membership[1]);
     if(!peerAgent(id))return send(res,404,{error:'Agent not found'});
     return send(res,200,memberPlan(id).preview);
+  }
+  if(p==='/api/teams/remove-reserve-copy' && method==='POST'){
+    if(!needAdmin())return;
+    const {copyId,agentId,fromTeamId}=body;
+    if(![copyId,agentId,fromTeamId].every(n=>Number.isSafeInteger(n)&&n>0))
+      return send(res,400,{error:'Invalid reserve copy'});
+    const removed=ywAtomic(()=>{
+      const match=reserveCopies(teamsView()).some(c=>c.id===copyId && c.agentId===agentId && c.fromTeamId===fromTeamId);
+      if(!match)return false;
+      return db.prepare('DELETE FROM team_reserve_copies WHERE id=? AND agent_id=? AND from_team_id=?')
+        .run(copyId,agentId,fromTeamId).changes===1;
+    });
+    return removed?send(res,200,{ok:true,copyId}):send(res,409,{error:'No removable reserve copy'});
   }
   if(p==='/api/teams/move-member' && method==='POST'){
     if(!needAdmin())return;
@@ -4708,6 +4749,7 @@ async function api(req, res, url) {
         // Work items keep living, just unlinked from the deleted team.
         for (const table of ['threads', 'meetings', 'wiki_docs', 'wiki_tasks', 'deliverables', 'files'])
           db.prepare(`UPDATE ${table} SET team_id=NULL WHERE team_id=?`).run(teamId);
+        db.prepare('DELETE FROM team_reserve_copies WHERE from_team_id=?').run(teamId);
         db.prepare('DELETE FROM teams WHERE id=?').run(teamId);
         return send(res, 200, { ok: true, deleted: { id: team.id, name: team.name } });
       }
