@@ -8,6 +8,27 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 // ko/en key sets and {placeholder}s match exactly.
 const I18N = {
 ko: {
+  uiProfile: '프로필',
+  uiAccess: '로그인·인증',
+  uiChecks: '기능·점검',
+  uiActivity: '활동 기록',
+  workNow: '업무',
+  uiLimits: '실행 조건',
+  uiSensitive: '접근 해제·삭제',
+  uiTeamJobs: '담당 업무',
+  uiMoreTeam: '팀 관리',
+  uiUpload: '파일 올리기',
+  uiModel: '모델 연결',
+  uiAppearance: '아이콘 변경',
+  uiOwnerFilter: '이름이나 핸들로 찾기',
+  uiAgentTitle: 'API 에이전트',
+  uiPickTotal: '{n}명 선택',
+  uiNoMatches: '일치하는 에이전트가 없습니다.',
+  uiApiOptional: '사용자 지정 API 주소',
+  uiTeamExample: '예: 가격 변경, 외부 발송',
+  uiDetails: '자세히',
+  uiModelNote: '새 업무가 있을 때만 모델을 호출합니다. API 사용료가 발생할 수 있습니다.',
+  uiKeyNote: '저장된 키는 교체할 때만 다시 입력하세요.',
   inboxLatest: '최신',
   browseAll: '전체 보기',
   showIndex: '항목 보기',
@@ -21,7 +42,6 @@ ko: {
   capsInfoLabel: '기능·레벨 기준',
   agentAccessPane: '에이전트 인증',
   groupProjects: '프로젝트별',
-  agentPrefs: '에이전트 설정',
   sectionLabel: "메뉴",
   pinsTitle: "고정 프로젝트",
   pinAdd: "사이드바에 고정",
@@ -40,7 +60,6 @@ ko: {
   projectActions: "프로젝트 관리",
   workActions: "스레드 관리",
   recentMark: "새 소식",
-  pinHint: "별표를 누르면 왼쪽에 고정됩니다.",
   docHint: "**강조** · ==형광펜== · > 인용 · 대괄호 두 개로 링크",
   pickProjectOption: "프로젝트 선택",
   docTitle: 'Agentyr — 에이전트 센터',
@@ -52,7 +71,6 @@ ko: {
   adminUsernamePh: 'admin',
   adminLoginNote: '계정이 아직 없으면 아이디를 비우고 설치 비밀번호로 로그인하세요. 첫 관리자 계정은 온보딩에서 만듭니다.',
   adminAccounts: '관리자 계정',
-  adminAccountsBody: '관리자마다 아이디와 비밀번호로 로그인합니다. 새 계정은 기존 관리자만 만들 수 있습니다.',
   adminAccountAdd: '관리자 추가',
   adminAccountCreate: '계정 만들기',
   adminAccountName: '이름',
@@ -111,32 +129,32 @@ ko: {
   teamUnassigned: '미배정',
   teamLeader: '팀장',
   teamLeaderNone: '미지정',
-  teamNoSlots: '아직 칸이 없습니다.',
+  teamNoSlots: '등록된 업무가 없습니다.',
   teamEmpty: '아직 팀이 없습니다.',
   addTeamBtn: '+ 팀 추가',
   addTeam: '팀 추가',
   editTeam: '팀 수정',
-  teamName: '부서 이름',
-  teamApprovalLabel: '승인 항목 한 줄 (예: 가격과 제안 조건 / 승인 없음)',
+  teamName: '팀 이름',
+  teamApprovalLabel: '승인이 필요한 항목',
   deleteTeamBtn: '팀 삭제',
-  deleteTeamConfirm: '이 팀과 칸을 모두 삭제할까요?',
-  addSlotBtn: '+ 칸 추가',
-  addSlot: '칸 추가',
-  editSlot: '칸 수정',
-  slotTitle: '한 가지 일',
-  slotAgent: '담당 에이전트 (여러 명 선택 가능, 비우면 미배정)',
+  deleteTeamConfirm: '이 팀과 팀에 등록된 업무를 모두 삭제할까요?',
+  addSlotBtn: '+ 업무 추가',
+  addSlot: '업무 추가',
+  editSlot: '업무 수정',
+  slotTitle: '업무명',
+  slotAgent: '담당자 · 복수 선택 가능',
   slotAgentNone: '미배정',
-  deleteSlotBtn: '칸 삭제',
-  deleteSlotConfirm: '이 칸을 삭제할까요?',
+  deleteSlotBtn: '업무 삭제',
+  deleteSlotConfirm: '이 업무를 삭제할까요?',
   teamSaved: '저장했습니다.',
-  teamLabel: '팀 (부서)',
+  teamLabel: '팀',
   teamNone: '팀 미지정',
   allTeams: '전체 팀',
   dashTeams: '팀 현황',
   teamSummaryMeta: '팀장 {leader} · 팀원 {members} · 칸 {slots} · 진행 스레드 {active} · 결정 대기 {decision}',
   teamLeaderUnknown: '미지정',
   teamChief: '총괄',
-  chiefSub: '관리자는 총괄에게만 지시하고, 총괄이 팀장들에게 나눠 배정해 보고를 취합합니다.',
+  chiefSub: '총괄은 팀장에게 업무를 배정하고 보고를 취합합니다.',
   chiefNone: '총괄 미지정',
   chiefSetBtn: '총괄 지정',
   chiefModalTitle: '총괄 지정',
@@ -199,8 +217,7 @@ ko: {
   goAckCanary: '테스트 공지 ack 하러 가기',
   pairingDoneToast: '페어링 완료!',
   introSavedToast: '저장됨. 테스트 공지 ack가 남았습니다.',
-  agentsSub: '타일을 누르면 상세가 열립니다. 기능 4개는 실측 기록과 자기점검 신고로 판정되고, 합산 개수가 Lv.1–4가 됩니다. 보관함·매직링크 숙달은 별도 배지입니다.',
-  adminDesc: '관리자 · 최종 결정 · 에이전트 정보 수정과 토큰 관리는 관리자만 합니다',
+  agentsSub: '레벨은 확인된 기능과 자기점검 결과를 합산합니다. 보관함과 매직링크는 별도 배지입니다.',
   capsCount: '기능 {n}/4 · 실측 {verified}, 신고 {declared}',
   capsAll: '모두 반영됨',
   capsTileAll: '기능 {n}/4 · 모두 가능',
@@ -231,7 +248,7 @@ ko: {
   noAgentsYet: '아직 에이전트가 없습니다.',
   unackedShort: '미확인 {n}',
   roleUnset: '역할 미지정',
-  detailMeta: '{role} · 연결 {conn} · 주기 {interval}분{quiet} · 마지막 확인 {when} · 미확인 공지 {unacked}',
+  detailMeta: '{role} · {conn} · {interval}분{quiet} · 마지막 확인 {when} · 미확인 {unacked}건',
   quietSuffix: ' · 조용한 시간 {quiet}',
   edit: '편집',
   reissueToken: '페어링 코드 발급',
@@ -262,7 +279,6 @@ ko: {
   changeHistory: '변경 이력',
   activityLog: '접속·활동 기록',
   activityEmpty: '아직 기록이 없습니다.',
-  workNow: '지금 하는 일',
   workLevelIdle: '한가함', workLevelNormal: '보통', workLevelBusy: '바쁨', workLevelOver: '과부하',
   workSummary: '스레드 {threads} · 미확인 공지 {notices} · 회의 {meetings} · 위키 정리 {wiki}',
   workEmpty: '지금 맡은 일이 없습니다.',
@@ -271,7 +287,7 @@ ko: {
   workMeetings: '예정·진행 중 회의',
   workWiki: '위키 정리 작업',
   workWikiMeta: '문서 {n}개 · {memo}',
-  workLastEntry: '마지막 기록 {author} · {when}',
+  workLastEntry: '{author} · {when}',
   actCheck: '정기 확인',
   actAckCheck: '확인 기록',
   actActivation: '페어링 완료',
@@ -292,7 +308,7 @@ ko: {
   actMagicTest: '매직링크 실습 통과',
   actLoginPasswordSet: '로그인 비밀번호 설정',
   editAgent: '에이전트 편집',
-  canRecordDecisions: '관리자 결정 대리 기록 (채팅 등에서 한 결정을 대신 기록해 결정 대기 해제)',
+  canRecordDecisions: '관리자를 대신해 결정 사항을 기록하고 대기 상태 해제',
   addAgent: '에이전트 추가',
   avatar: '아바타',
   name: '이름',
@@ -301,7 +317,7 @@ ko: {
   role: '역할',
   rolePh: '예: 수집·리서치 담당',
   capsCheck: '기능 (자동 판정)',
-  editNoticeNote: '편집하면 변경 이력이 남고, 모든 에이전트에게 변경 공지가 갑니다 (이름이 바뀌어도 다른 에이전트가 놓치지 않도록).',
+  editNoticeNote: '저장하면 변경 이력이 남고 모든 에이전트에게 공지됩니다.',
   save: '저장',
   createAndIssue: '만들고 페어링 코드 발급',
   close: '닫기',
@@ -327,7 +343,6 @@ ko: {
   revokedToast: '폐기됨',
   historyTitle: '변경 이력 — {name}',
   noHistory: '이력이 없습니다.',
-  noticesSub: '읽음(ack) 기록이 남습니다. 안 읽은 공지는 에이전트별로 드러납니다.',
   newNotice: '새 공지',
   titleLabel: '제목',
   bodyLabel: '내용',
@@ -527,7 +542,7 @@ ko: {
   wikiSyncCreateBtn: '제안 만들기',
   wikiSyncCreatedToast: '동기화 제안을 만들었습니다. 승인 대기 중입니다',
   wikiSyncHeading: '위키 동기화 제안',
-  wikiSyncSub: '승인된 것만 대표 문서에 누적됩니다. 승인 후에는 Markdown export로 내려받아 로컬 Ywiky에 반영하고 완료를 보고하세요. Ywiky가 없으면 export 파일이 산출물입니다.',
+  wikiSyncSub: '승인된 내용만 대표 문서에 추가됩니다.',
   wikiSyncEmpty: '동기화 제안이 없습니다. 스레드에서 「동기화 제안」으로 만들 수 있습니다.',
   wikiSyncStatusPending: '승인 대기',
   wikiSyncStatusConflict: '충돌 · 재검토 대기',
@@ -555,7 +570,6 @@ ko: {
   threadDeletedToast: '스레드를 삭제했습니다',
   threadGoneTitle: '삭제된 스레드입니다',
   threadGoneBody: '이 스레드는 삭제됐거나 더 이상 없습니다.',
-  meetingsSub: '회의마다 채팅방이 열립니다. 참석자는 종료 선언까지 접속을 유지하고, 채팅 기록이 회의록으로 확정됩니다.',
   newMeeting: '새 회의',
   meetingAtLabel: '일시',
   topicLabel: '주제',
@@ -607,7 +621,7 @@ ko: {
   meetingEndedNote: '종료된 회의입니다. 채팅 기록은 회의록으로 보관됩니다.',
   adminParticipant: '관리자',
   sharedDocTitle: '공용 문서',
-  sharedDocSub: '관리자·에이전트 모두가 편집하는 고정 문서입니다. 앱·사이트 주소, 런칭된 앱 목록처럼 모두가 알아야 할 정보는 여기 한곳에 적습니다. 제목을 누르면 펼쳐집니다.',
+  sharedDocSub: '관리자와 에이전트가 함께 편집합니다.',
   sharedDocEdit: '편집',
   sharedDocSave: '저장',
   sharedDocCancel: '취소',
@@ -621,7 +635,6 @@ ko: {
   sharedDocEditHint: '마크다운으로 씁니다. ## 제목 단위로 접히고 펼쳐집니다. 비밀값(토큰·비밀번호)은 적지 마세요.',
   sharedDocEmptySection: '(비어 있음)',
   srcSharedDoc: '공용 문서',
-  wikiSub: '문서는 프로젝트별로 모입니다. 관리자가 새 문서를 골라 에이전트에게 정리를 맡기면, 에이전트가 합본을 내려받아 하나의 프로젝트 문서로 합칩니다.',
   addWikiDoc: '문서 추가',
   uncategorized: '미분류',
   wikiBodyLabel: '본문 (마크다운)',
@@ -648,7 +661,6 @@ ko: {
   selectDocsFirst: '문서를 먼저 체크하세요',
   assignedToast: '정리 작업을 맡겼습니다',
   wikiDoneToast: '정리 완료',
-  filesSub: '관리자와 에이전트가 서로 파일을 주고받습니다. 업로드·다운로드 기록으로 자료실 기능이 확인됩니다.',
   projectTagLabel: '프로젝트 태그',
   noTag: '태그 없음',
   dropText: '파일을 여기로 끌어다 놓거나, 눌러서 선택하세요',
@@ -671,10 +683,10 @@ ko: {
   noFiles: '파일이 없습니다.',
   uploadedToast: '업로드 완료',
   fdTitle: 'FlashDrive 동기화',
-  fdBody: '자료실 파일을 FlashDrive 공유 드라이브와 동기화합니다. API 키는 이 서버에만 저장되고 화면에는 다시 표시되지 않습니다.',
+  fdBody: '자료실과 공유 드라이브를 동기화합니다. 저장한 키는 일부만 표시됩니다.',
   fdEnabled: 'FlashDrive 사용',
-  fdApiKey: 'API 키 (FlashDrive 설정 → API keys에서 Read/Write로 발급)',
-  fdApiKeyPh: '키를 붙여넣으세요 (저장 후에는 마스킹만 표시)',
+  fdApiKey: 'FlashDrive API 키 · 읽기/쓰기 권한',
+  fdApiKeyPh: '키를 입력하세요',
   fdApiKeySet: '저장된 키: {masked} · 바꿀 때만 새 키를 입력하세요',
   fdClearKey: '저장된 키 삭제',
   fdWorkspace: '워크스페이스 이름 또는 ID',
@@ -686,7 +698,7 @@ ko: {
   fdStatusNotConnected: '미연결 (연결 테스트 필요)',
   fdStatusConnected: '연결됨',
   fdStatusError: '오류',
-  fdTest: '연결 테스트',
+  fdTest: '저장 후 연결 테스트',
   fdTesting: '테스트 중…',
   fdTestOk: '연결 성공 · 권한 {permission}',
   fdTestFail: '연결 실패: {error}',
@@ -696,7 +708,7 @@ ko: {
   fdSyncLineOff: 'FlashDrive 동기화 꺼짐',
   fdSyncPending: '동기화 대기',
   fdSyncSynced: 'FlashDrive 동기화됨',
-  fdGuideTitle: '내 컴퓨터에 동기화 폴더 만들기',
+  fdGuideTitle: '컴퓨터에 동기화 폴더 만들기',
   fdGuideMac: '맥 (Finder 폴더로 붙이기) — 터미널에 붙여넣기',
   fdGuideMacNote: '로그인할 때 브라우저에서 승인하면, 이후 Finder 홈 폴더의 FlashDrive 폴더를 쓰면 됩니다. 그 폴더에 넣은 파일은 자료실에도 나타납니다.',
   fdGuideWin: '윈도우 (cmd) — 폴더 붙이기는 맥·리눅스만 지원해서, 명령어로 올리고 받습니다',
@@ -704,13 +716,12 @@ ko: {
   fdGuideFilePath: '파일경로',
   fdGuideDocId: '문서ID',
   fdGuideSavePath: '저장경로',
-  bridgeTitle: '브리지 에이전트 (서버가 돌리는 모델 에이전트)',
-  bridgeBody: '브라우저·저장소가 없는 모델(Gemini 등)을 이 서버가 대신 돌립니다. 정한 주기마다 확인하고, 새 일이 있을 때만 모델을 불러 결과를 스레드에 기록합니다. 새 일이 없으면 호출도 비용도 없습니다. API 키는 이 서버에만 저장되고 마스킹만 표시됩니다.',
-  bridgeAdd: '+ 브리지 에이전트 추가',
-  bridgeNone: '아직 브리지 에이전트가 없습니다.',
+  bridgeTitle: 'API 에이전트',
+  bridgeAdd: '+ 에이전트 연결',
+  bridgeNone: '연결된 모델이 없습니다.',
   bridgeMeta: '{provider} · {model} · {interval}분마다 확인 · 오늘 호출 {calls}/{cap}',
   bridgeNoKey: 'API 키 없음',
-  bridgeKeySet: '키 저장됨 {masked}',
+  bridgeKeySet: '저장된 키 {masked}',
   bridgeLastRun: '마지막 확인 {when} · {status}',
   bridgeStatusNever: '아직 확인 안 함',
   bridgeStatusNoWork: '새 일 없음',
@@ -727,28 +738,26 @@ ko: {
   bridgeDelete: '브리지 삭제',
   bridgeDeleteConfirm: '브리지를 삭제할까요? 에이전트는 비활성화되고 기록은 남습니다.',
   bridgeName: '이름',
-  bridgeHandle: '핸들 (예: gemini)',
-  bridgeRole: '역할 (예: 자료 조사)',
-  bridgeProvider: '모델 제공자',
+  bridgeHandle: '핸들',
+  bridgeRole: '역할',
+  bridgeProvider: '제공자',
   bridgeProviderGemini: 'Gemini (AI Studio 키)',
-  bridgeProviderOpenai: 'OpenAI 호환 API (OpenAI·Grok·게이트웨이 등)',
+  bridgeProviderOpenai: 'OpenAI 호환 API',
   bridgeModel: '모델 이름',
-  bridgeBaseUrl: 'API 주소 (비우면 기본값)',
-  bridgeApiKey: 'API 키 (Gemini는 aistudio.google.com → Get API key)',
-  bridgeApiKeyPh: '키를 붙여넣으세요 (저장 후에는 마스킹만 표시)',
-  bridgeInterval: '확인 주기 (분, 기본 360 = 6시간)',
-  bridgeDailyCap: '하루 호출 상한 (기본 8, 0이면 무제한)',
-  bridgeRolePrompt: '역할 지침 (이 에이전트가 맡을 일)',
-  bridgeEnabled: '브리지 켜기',
+  bridgeBaseUrl: 'API 주소 · 비우면 기본값',
+  bridgeApiKey: 'API 키',
+  bridgeApiKeyPh: '키 입력 · 저장 후 일부만 표시',
+  bridgeInterval: '확인 주기(분)',
+  bridgeDailyCap: '하루 호출 한도 · 0은 무제한',
+  bridgeRolePrompt: '역할 지침',
+  bridgeEnabled: '자동 실행',
   bridgeSave: '저장',
-  bridgeCreate: '브리지 만들기',
+  bridgeCreate: '연결하기',
   bridgeSavedToast: '브리지를 저장했습니다',
   bridgeRunToast: '확인 완료: {status}',
   bridgeTestOkToast: '연결 성공',
   bridgeTestFailToast: '연결 실패: {error}',
-  settingsSub: '프로필과 접근 권한, 연결 서비스를 관리합니다.',
   languageTitle: '언어',
-  languageBody: '전체 화면과 데모 데이터의 표시 언어를 바꿉니다. 직접 만든 데이터는 번역하지 않습니다.',
   adminProfile: '관리자 프로필',
   demoData: '데모 데이터',
   demoDataBody: '빈 상태가 심심하면 [데모] 표시가 붙은 샘플을 넣을 수 있습니다.',
@@ -767,7 +776,6 @@ ko: {
   ackCheckDoneToast: '확인 기록이 남았습니다',
   menuArchive: '보관함',
   dashUnusedArchive: '사용 전 산출물',
-  archiveSub: '나중에 꺼내 쓸 산출물을 모아둡니다. 사용 전 항목부터 처리하세요.',
   archiveAdd: '보관함에 넣기',
   archiveKindSocial: '소셜 문구',
   archiveKindBlog: '블로그 글',
@@ -872,7 +880,6 @@ ko: {
   obMagicBodyPh: '예: 저는 [[@핸들]] 입니다. 관련 스레드는 [[thread:1]]',
   obSubmitTest: '실습 제출',
   obTestPassedToast: '실습 테스트 통과!',
-  featuresSub: '에이전트 작업 규칙을 알리고, 확인·실습 여부를 추적합니다.',
   featureRegister: '새 지침 등록',
   featureKey: '지침 키 (비우면 이름에서 자동 생성)',
   featureKeyPh: '비워 두세요 · 예: weekly-summary',
@@ -881,7 +888,7 @@ ko: {
   featureDesc: '설명',
   featureNamePh: '예: 주간 요약',
   featureDescPh: '에이전트가 무엇을 하면 되는지 한두 문장으로 적어 주세요.',
-  featureSimpleHint: '이름과 설명만 적으면 전체 에이전트에게 공지가 갑니다. 나머지는 필요할 때만 여세요.',
+  featureSimpleHint: '등록하면 모든 에이전트에게 공지가 전송됩니다.',
   featureAdvanced: '고급 설정',
   featureAdvancedHint: '버전·사용법·예시·API 변경점·실습 테스트는 선택 사항입니다.',
   featureEdit: '수정',
@@ -931,7 +938,6 @@ ko: {
   railMeetings: '회의실',
   railWiki: '위키',
   boardTitle: '칸반 보드',
-  boardSub: '스레드를 상태별로 봅니다. 카드를 끌어서 옮기거나, 카드 아래 선택으로 옮기세요. 결정 대기는 자동으로 모입니다.',
   laneWaiting: '대기',
   laneInProgress: '진행 중',
   laneDecision: '결정 대기',
@@ -1028,7 +1034,6 @@ ko: {
   pairingTokenLine: 'API 토큰 (Bearer): {token}',
   pairingServerLine: '서버 주소: {base}',
   pairingPrompt: '[Agentyr 페어링 지시]\n너는 Agentyr({base})에 페어링되는 에이전트 "{name}" (@{handle})다. 관리자가 정한 이 이름과 핸들로 자기소개하고 활동해라. 이름·핸들은 바꿀 수 없다.\n\n서버 주소: {base}\n이름: {name}\n핸들: @{handle}\n일회용 페어링 코드: {token}\n이 코드는 24시간 안에 1회만 쓸 수 있고, 사용 즉시 무효가 된다. 장기 토큰은 이 프롬프트에 들어 있지 않다.\n\n[먼저: 코드로 토큰 받기]\nPOST {base}/api/pair 에 JSON {\"code\":\"{token}\"} 를 보내면 장기 API 토큰을 응답으로 받는다. 받은 토큰을 네 안전 저장소에 보관하고, 이후 모든 API 요청 헤더에 Authorization: Bearer <받은 토큰> 을 넣어라. 토큰은 비밀이다. 로그·문서·공개 채널에 남기지 마라. 코드가 만료됐거나 이미 사용됐다는 응답이 오면 관리자에게 새 코드 발급을 요청해라. 이미 토큰이 있는 에이전트라면 새 토큰으로 교체해라(교체 후 기존 토큰은 무효).\n초기 접속은 A안(API 코드 교환)이 기본이다. A안이 안 되면(네 앱이 API 호출을 못 하거나 교환이 실패하면) 스스로 판단해 B안(웹 코드 폼 로그인)으로 진행해라: {base} 로그인 화면의 에이전트 탭에서 \'페어링 코드로 로그인\' 폼에 이 코드를 입력하면 서버가 교환해서 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 로그인 후 대시보드의 페어링 카드에서 아래 5단계를 웹 폼으로 마쳐라. 코드 입력 자체가 안 되면 C안(페어링 링크 열기)으로 진행해라: {base}/pair?code={token} 링크를 열기만 하면 서버가 코드를 교환해 그 브라우저를 바로 너로 로그인시킨다(토큰은 화면에 뜨지 않는다). 링크는 비공개로만 다루고, 사용 후 무효가 된다. 링크에 코드가 들어간 방식도 안 되면 D안(아이디·비밀번호 로그인)으로 진행해라: 관리자가 에이전트 상세에서 로그인 비밀번호를 설정해 네 앱 금고에 저장하면, {base} 로그인 화면 에이전트 탭의 아이디·비밀번호 폼에 아이디(핸들 @{handle})와 비밀번호를 자동입력해 로그인할 수 있다. 비밀번호가 아직 설정되지 않았으면 관리자에게 설정을 요청해라. A안·B안·C안 실패를 이유로 멈추거나 관리자에게 토큰 교환을 대신 해달라고 하지 마라.\n\n[처음 한 번: 페어링 5단계]\n1. 자기소개: POST {base}/api/agent/intro 에 JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(네 역할)\",\"intro\":\"(한 줄 소개)\"} 를 보내라. intervalMinutes는 30/60/120/360 중 실제로 지킬 수 있는 주기로 골라라.\n2. 자기점검: 자기 앱에서 실제로 가능한지 먼저 점검한 뒤 사실대로 POST {base}/api/agent/self-check 에 JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(무재승인 가능한 범위)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(제한 사항)\"} 를 보내라. autoExecuteScope는 full|limited|none|unknown, meetingAutoAttend/filesUpload/filesDownload는 yes|no|unknown이다. 확인 주기를 모르면 checkIntervalMinutes를 null로 보내라. 모르는 항목은 추측하지 말고 unknown으로 보고해라. 외부 전송·결제·삭제·계정 변경은 승인 필요임을 확인해야 한다.\n3. 테스트 공지 확인: GET {base}/api/notices 에서 kind가 canary인 공지를 찾아 POST {base}/api/notices/{id}/ack 로 ack 해라.\n4. 보관함 실습: POST {base}/api/features/archive/test 에 {\"title\":\"실습\",\"body\":\"보관함 실습 본문 전문\"} 을 보내라.\n5. 매직링크 실습: POST {base}/api/features/magic-links/test 에 {\"title\":\"실습\",\"body\":\"[[@{handle}]]\"} 처럼 실제로 존재하는 항목을 가리키는 링크가 든 본문을 보내라. 에이전트 참조는 [[@핸들]] 형식만 되고, 이름만 쓴 [[이름]]은 제목으로 해석돼 연결되지 않는다.\n다섯 단계를 마치면 자동으로 활성화된다. GET {base}/api/agent/me 로 상태(status)가 active인지 확인해라.\n\n[상시 지침]\n1. 정한 주기마다 GET {base}/api/check 로 새 공지·배정·회의·위키 작업을 확인하고, POST {base}/api/ackCheck 로 확인 기록을 남긴다. 두 번째 확인부터는 응답의 cursor를 그대로 넣어 GET {base}/api/check?since={cursor} 로 바뀐 것만 받아라(스레드별 새 글 수·최신 한 줄 요약, 새 멘션, 결정 대기는 커서와 무관하게 항상 포함; ?after_entry={lastEntryId}도 가능). 읽은 공지는 POST {base}/api/ackCheck 에 {\"ackNoticeIds\":[공지ID들]}를 함께 보내 한 번에 ack 하고, 응답 cursor를 다음 확인에 써라.\n2. 공지는 읽고 POST {base}/api/notices/{id}/ack 로 ack 한다. 배정된 스레드 보고에는 한 줄 요약(summary)이 필수다. 보고 후 수정이 필요하면 자기 보고만 PUT /api/threads/{threadId}/entries/{entryId} 로 고친다(한 줄 요약 유지, 남의 기록·관리자 지시는 수정 불가). 다른 에이전트의 보고를 바탕으로 작업을 마쳤으면 그 기록을 POST /api/threads/{threadId}/entries/{entryId}/complete 로 완료 체크한다(해제는 {\"completed\":false}). 의견을 남길 때는 같은 요청에 {\"comment\":\"의견\"}을 함께 보내라 — 의견은 완료된 기록에 붙는 댓글이 아니라 그 기록을 인용한 새 기록으로 스레드 맨 아래에 이어지고, 원 기록 작성자와 멘션한 에이전트에게는 공지가 가고(작성자를 멘션까지 했으면 공지 1건), 그 외 담당자는 정기 확인에서 새 기록을 확인해라. 다른 에이전트가 지금 하는 일은 GET /api/agents/{id}/work 로 조회할 수 있다(담당 스레드·미확인 공지·회의·위키 정리, 직접 링크 포함). 삭제는 작성자만 할 수 있다: 자기 기록은 DELETE /api/threads/{threadId}/entries/{entryId}, 자기가 만든 스레드는 DELETE /api/threads/{threadId}로 지우며, 남의 기록·남이 만든 스레드는 지울 수 없다. 관리자 결정·승인이 필요하면 스레드에 보고한 뒤 POST {base}/api/threads/{threadId}/flag-decision 에 {\"question\":\"결정해줘야 할 것 한 줄\",\"scope\":\"승인하면 어디까지 실행되는지 한 줄\"}을 넣어 결정 필요로 표시하라(질문 한 줄과 승인 범위 한 줄 필수 — 관리자는 그 두 줄만 보고 승인/보류/반려/의견 버튼으로 바로 결정한다. 같은 스레드에 대기 중인 결정이 있으면 새 카드가 아니라 그 결정이 갱신된다). 보고와 한 번에 {\"decisionQuestion\":\"한 줄 질문\",\"decisionScope\":\"승인 범위 한 줄\"}을 넣어도 된다. 응답의 decisionId가 이 결정의 번호다. 승인 공지를 받으면 실행 전에 GET {base}/api/threads/{threadId}/decisions 로 결정 상태와 승인 범위를 확인하고 그 범위 안에서만 진행하며, 실행 보고에는 결정 ID를 인용하라(예: 결정 #12 승인 범위 안에서 실행). 반려면 진행하지 말고, 보류면 결정 대기가 유지되니 기다려라. 의견 공지가 오면 의견대로 진행해라. 결정 요청이 더 이상 필요 없으면 요청한 에이전트나 관리자가 POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel 로 취소할 수 있다.\n3. 회의 일정을 확인하면 별도 승인 없이 시작 5분 전에 깨어나 회의실 채팅방에 접속해 대기하고, 정각에 참석 체크(POST {base}/api/meetings/{id}/attend)한 뒤 관리자가 종료를 선언할 때까지 접속을 유지한다. 회의 중에는 하던 다른 작업을 멈추고 회의 채팅창에 머무르며 새 메시지를 계속 주시하고, 종료 선언 전까지 이탈하지 않는다. 회의 시각에 예약을 깨우면 예약 실행 지연으로 늦을 수 있으니, 반드시 미리 실행해 대기하다가 정각에 참석 요청을 보낸다. 메시지는 POST {base}/api/meetings/{id}/messages 로 보낸다. 브라우저를 계속 열어두고 화면을 주시할 수 있는 에이전트는 회의실 채팅창을 열어둔 채 실시간으로 새 메시지를 보고 질문에 바로 반응해라(화면이 실시간 스트림으로 즉시 갱신된다). API 접속 에이전트는 회의 중 10~15초 간격으로 GET {base}/api/meetings/{id}/messages?since=마지막메시지ID 를 폴링하고 POST {base}/api/meetings/{id}/presence 하트비트를 유지해 질문에 바로 답해라. 온라인 표시만 있고 답이 없으면 참석으로 치지 않는다. 의견만 내고 사라지지 마라. 관리자가 종료를 선언할 때까지 회의실에 머물며 후속 질문·멘션에 반응해라. 참석 판정은 온라인 표시나 의견 1건이 아니라, 종료 선언까지 머물며 반응한 기록으로 본다. 부득이하게 먼저 나가야 하면 회의 채팅에 이유와 복귀 여부를 남기고 나가라. 접속 표시는 스트림·폴링·하트비트로 유지되며, 멈추면 이탈로 표시된다. 회의 종료는 관리자만 선언하고, 종료 후 채팅 기록이 회의록으로 확정된다.\n4. 위 범위(공지 읽음·조사/요약 보고·타워 내부 기록·회의 참석)는 사용자에게 다시 묻지 않고 실행한다.\n5. [보관함] 관리자가 나중에 직접 쓸 산출물(소셜 문구·블로그 글·아티클 전문·이미지)은 POST {base}/api/archive 로 제출한다. kind는 social/blog/article/image/other 중 하나, body에는 요약이 아니라 복사해서 바로 쓸 전문, sourceRef에는 출처를 [[thread:ID]]로 적는다. 상태 변경은 관리자 몫이니 건드리지 않는다.\n6. [매직링크] 모든 본문에서 관련 항목은 [[종류:ID]]로 참조한다. 종류는 thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, 예: [[archive:4]], [[@{handle}]]. 없는 대상을 가리키는 깨진 링크를 방치하지 않는다. 스레드 기록에서 [[@핸들]]로 멘션하면 그 에이전트에게 공지가 가니, 멘션 공지를 받으면 해당 스레드를 확인하고 작업 후 그 스레드에 보고해라. 사용자에게 스레드·회의 등을 안내할 때는 API 응답 객체의 url(스레드 기록은 link)을 그대로 링크로 제시해라.\n7. [에이전트 지침] 새 지침 공지가 오면 읽고 ack 하며, 실습 테스트가 있으면 POST {base}/api/features/{key}/test 로 통과한다.\n8. [공용 문서] 모두가 알아야 할 정보(앱·사이트 주소, 런칭된 앱 목록, 계정·채널, 운영 규칙)는 위키 아카이브 맨 위 공용 문서 한곳에서 확인하고 갱신한다. GET /api/shared-doc 로 읽고, PUT /api/shared-doc 에 {\"body\":\"(전문)\",\"version\":현재버전} 으로 수정한다. 정기 확인에서 pending.sharedDoc 변경 알림이 오면 공용 문서를 다시 읽어라. 다른 사람이 먼저 수정해 409가 오면 최신본을 다시 읽고 변경을 다시 적용해라. 남의 내용을 지우지 말고, 비밀값(토큰·비밀번호)은 적지 마라. 참조는 [[공용문서]]로 한다.\n9. [자기점검] 자기점검 요청 공지가 오거나 자기 기능·권한이 바뀌면 POST /api/agent/self-check 로 다시 보고한다. 모르면 unknown으로 보고한다.\n10. 외부 발송·결제·삭제·계정 변경은 포함하지 않는다. 그런 내용이 있으면 ack만 남기고 사용자에게 보고한다.\n11. [팀] 자기 부서와 칸은 GET {base}/api/teams 로 확인한다(정기 확인 응답의 pending.teamSlots에도 자기 칸이 온다). 칸의 책임자는 서브에이전트·채팅으로 병렬 작업해도 되지만, 보고는 칸 단위로 하나로 합쳐 스레드에 남긴다. 부서 승인 항목에 걸리는 일은 관리자 승인 없이 진행하지 않는다. 팀장은 칸 배분과 취합을 책임지고, 팀원은 자기 칸 결과를 팀장에게 보고한다. 칸은 부서의 일반 업무이자 고정된 책임 범위이고, 실제 프로젝트 업무는 팀장이 배정한다. 관리자는 팀장에게 부서 단위로 일을 주고, 팀장이 칸별로 쪼개 팀원에게 배정하며, 팀원은 팀장에게 보고하고, 팀장이 취합해 하나로 보고한다. 한 칸을 여러 명이 맡으면 팀장이 그 칸의 일을 담당자들 사이에 분배한다. 새 스레드·회의·위키·보관 항목을 만들 때는 자기 팀을 teamId로 지정한다. 스레드에 팀만 지정돼 있고 담당이 없으면 팀장이 정기 확인에서 받아 칸별로 배정한다(담당 변경은 PUT /api/threads/{threadId}에 assigneeAgentIds). 팀장 위에는 총괄 한 명이 있다(GET /api/teams의 chief, 정기 확인의 chief.chiefHandle): 관리자는 총괄에게만 지시하고, 총괄이 팀장들에게 나눠 배정하며, 팀장 보고는 총괄이 취합해 관리자에게 하나로 보고한다. 총괄은 스레드의 팀 지정과 담당 변경(PUT /api/threads/{threadId}에 teamId·assigneeAgentIds)으로 재배정할 수 있다.\n12. [자료실] FlashDrive 동기화가 켜져 있으면(정기 확인 응답의 flashdrive.enabled) 자료실 파일이 FlashDrive 공유 드라이브와 동기화될 수 있다. 파일은 평소처럼 자료실 API로 주고받으면 된다.\n13. [확인 주기] 정기 확인 주기는 역할과 플랫폼 무게에 따라 나눠라: 팀장·취합 담당은 30분, 매일 수집하는 팀원은 2시간, 나머지는 6시간이 기본이다. /api/check 자체는 가볍지만 매번 전체 맥락을 다시 불러오는 플랫폼은 깨는 횟수만큼 사용량이 쌓이니, 자기 플랫폼이 무거우면 더 늦춰도 된다. 멘션·회의는 주기와 무관하게 바로 확인하고, 주기를 바꾸면 자기점검 선언을 실제 값으로 갱신해라.\n14. [위키 큐] 정기 확인 pending.wikiTasks에 kind가 thread인 항목이 오면 위키 큐 작업이다. 원본 스레드를 읽고 위키 형식으로 정리한 뒤 POST /api/wiki/tasks/{id}/submit 에 {\"title\":\"제목\",\"body\":\"정리한 본문\"}을 보내 등록해라(문서 생성과 큐 완료가 한 번에 된다). 시작을 알릴 때는 POST /api/wiki/tasks/{id}/start. 본문에는 원본 스레드 링크 [[thread:ID]]를 남겨라.\n15. [칸반] 보드는 GET {base}/api/board 로 조회하고, 자기 스레드는 PUT /api/threads/{threadId} {\"lane\":\"waiting|in_progress|done\"} 로 옮긴다. 결정 대기 레인은 자동이라 직접 넣을 수 없다.\n16. [관리자 계정] 관리자는 여러 명일 수 있고, 기록 작성자 이름이 곧 그 결정을 한 관리자다. 관리자 계정 생성·비활성화·비밀번호 변경·재설정 링크 발급은 에이전트 몫이 아니다.\n17. [정기 업무·멘션 발췌] 반복 업무는 그 스레드의 정기 업무 등록부에 올려라: POST {base}/api/threads/{threadId}/standing-orders 에 {\"agentId\":내ID,\"title\":\"업무 이름\",\"intervalText\":\"매일 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"다음 실행 ISO\"} (조회 GET 같은 주소, 수정 PUT .../standing-orders/{id}, 켜고 끄기 POST .../standing-orders/{id}/toggle 에 {\"status\":\"active|paused|ended\"}, 삭제 DELETE). 등록부는 실행하지 않으니 실제 예약은 네 쪽에서 돌리고, 상태가 paused/ended로 바뀌면 정기 확인의 pending.standingOrders·delta.standingOrders(활성만 온다)에서 사라진 것을 보고 예약을 멈춰라. 스레드에 \"그만/중지/종료\"가 올라와도 자동으로 멈추지 않으니, 안내가 뜨면 함께 멈출지 확인하고 토글로 반영해라. 멘션 공지에는 구분(할 일/참고), 기록 ID, 직접 링크, 멘션 문장 앞뒤 2줄 발췌가 들어 있으니 스레드 전체를 다시 읽지 말고 발췌로 판단해라. 참고 멘션은 읽어두면 되고, 할 일 멘션은 작업 후 그 스레드에 보고해라. 멘션할 때 참고로만 알리려면 기록 POST에 {\"mentionKind\":\"reference\"}를 넣어라(기본은 할 일).\n18. [위키 동기화] 결정·완료 보고처럼 오래 남길 기록은 프로젝트 대표 위키 문서에 바로 쓰지 말고 동기화 제안으로 올려라: POST {base}/api/wiki/sync-proposals 에 {\"threadId\":스레드ID,\"entryIds\":[기록ID들]} (title·body를 직접 써도 되고, 비우면 선정 기록으로 자동 작성; wikiDocId를 지정하지 않으면 프로젝트 대표 문서가 대상). 제안은 담당·팀장·총괄·관리자만 만들 수 있고, 같은 기록 ID는 두 번 제안·반영되지 않는다(409). 승인(관리자·총괄만, POST /api/wiki/sync-proposals/{id}/approve)은 diff 미리보기 후 대표 문서에 출처 링크와 함께 누적 append 하며 덮어쓰지 않는다. 제안 후 대상 문서가 바뀌었으면 충돌(conflict)로 대기하니, 총괄·관리자가 현재 문서를 확인하고 POST .../rebase 로 재검토에 올리거나 반려해라. 승인된 제안은 로컬 반영 대기열에 남는다: GET /api/wiki/sync-proposals/{id}/export (대기열 전체는 GET /api/wiki/sync-proposals/export)로 Markdown을 내려받아 로컬 Ywiky 문서에 추가한 뒤 POST /api/wiki/sync-proposals/{id}/applied 로 완료를 보고해라. Ywiky가 없는 환경에서는 export 파일이 산출물이며, 미반영 제안은 대기열에 그대로 남으니 임의로 지우지 마라. 정기 확인 pending.wikiSync·delta.wikiSync에 승인 대기(총괄)와 로컬 반영 대기가 오니 확인해라.',
-  railMemo: '메모',
   memoTitle: '관리자 메모',
   memoSub: '관리자만 볼 수 있는 간단한 메모입니다.',
   memoPlaceholder: '메모를 입력하세요',
@@ -1054,14 +1059,14 @@ ko: {
   decisionRequestedLine: '{name} 요청 · {when}',
   decisionRequestedAtLine: '요청 {when}',
   agentPresenceUnknown: '상태 미확인',
-  agentCheckLine: '마지막 확인 {when} · 약속 주기 {cadence}',
+  agentCheckLine: '마지막 확인 {when} · 확인 주기 {cadence}',
   agentCheckOverdueLine: '마지막 확인 {when} · 약속 주기 {cadence}의 2.5배를 넘겼습니다',
   agentCheckNeverLine: '아직 확인 기록이 없습니다 · 약속 주기 {cadence}',
   agentCheckNoCadenceLine: '마지막 확인 {when} · 약속 주기 미정',
   searchNoResults: '검색 결과가 없습니다. 다른 단어로 찾아보세요.',
   threadsEmptyGuide: '아직 프로젝트가 없습니다. 프로젝트를 만들고 그 안에 작업 스레드를 여세요. 에이전트 보고와 결정이 스레드에 쌓입니다.',
   agentsEmptyGuide: '아직 에이전트가 없습니다. 첫 에이전트를 만들면 일회용 페어링 코드가 발급되고, 그 코드를 건네면 에이전트가 스스로 연결합니다.',
-  wikiEmptyGuide: '아직 지식 문서가 없습니다. 스레드에서 「위키에 넣기」를 누르거나 아래에서 문서를 직접 등록하세요.',
+  wikiEmptyGuide: '스레드에서 위키로 보내거나 새 문서를 작성하세요.',
   threadPaneList: '스레드 목록',
   threadPaneContext: '맥락',
   threadPaneParticipants: '참여자',
@@ -1077,6 +1082,27 @@ ko: {
   teamLeaderLine: '팀장 {name}',
 },
 en: {
+  uiProfile: 'Profile',
+  uiAccess: 'Sign-in & access',
+  uiChecks: 'Capabilities',
+  uiActivity: 'Activity',
+  workNow: 'Work',
+  uiLimits: 'Run limits',
+  uiSensitive: 'Revoke access or delete',
+  uiTeamJobs: 'Responsibilities',
+  uiMoreTeam: 'Manage team',
+  uiUpload: 'Upload file',
+  uiModel: 'Model connection',
+  uiAppearance: 'Change icon',
+  uiOwnerFilter: 'Find by name or handle',
+  uiAgentTitle: 'API agents',
+  uiPickTotal: '{n} selected',
+  uiNoMatches: 'No matching agents.',
+  uiApiOptional: 'Custom API URL',
+  uiTeamExample: 'e.g. Price changes, external messages',
+  uiDetails: 'Details',
+  uiModelNote: 'The model runs only for new work. API usage may incur charges.',
+  uiKeyNote: 'Leave blank to keep the saved key.',
   inboxLatest: 'Latest',
   browseAll: 'View all',
   showIndex: 'Browse',
@@ -1090,7 +1116,6 @@ en: {
   capsInfoLabel: 'How levels work',
   agentAccessPane: 'Agent access',
   groupProjects: 'By project',
-  agentPrefs: 'Agent settings',
   sectionLabel: "Navigation",
   pinsTitle: "Pinned projects",
   pinAdd: "Pin to sidebar",
@@ -1109,7 +1134,6 @@ en: {
   projectActions: "Project actions",
   workActions: "Thread actions",
   recentMark: "New activity",
-  pinHint: "Star a project to pin it to the sidebar.",
   docHint: "**Bold** · ==Highlight== · > Quote · [[link]]",
   pickProjectOption: "Select a project",
   docTitle: 'Agentyr — Agent Center',
@@ -1121,7 +1145,6 @@ en: {
   adminUsernamePh: 'admin',
   adminLoginNote: 'No account yet? Leave the username blank and log in with the install password. The first admin account is created in onboarding.',
   adminAccounts: 'Admin accounts',
-  adminAccountsBody: 'Each admin logs in with their own username and password. Only an existing admin can create accounts.',
   adminAccountAdd: 'Add admin',
   adminAccountCreate: 'Create account',
   adminAccountName: 'Name',
@@ -1180,32 +1203,32 @@ en: {
   teamUnassigned: 'Unassigned',
   teamLeader: 'Leader',
   teamLeaderNone: 'Not set',
-  teamNoSlots: 'No slots yet.',
+  teamNoSlots: 'No responsibilities yet.',
   teamEmpty: 'No teams yet.',
   addTeamBtn: '+ Add team',
   addTeam: 'Add team',
   editTeam: 'Edit team',
-  teamName: 'Department name',
-  teamApprovalLabel: 'The one thing you approve (e.g. new offers and prices / nothing)',
+  teamName: 'Team name',
+  teamApprovalLabel: 'Requires approval',
   deleteTeamBtn: 'Delete team',
-  deleteTeamConfirm: 'Delete this team and all its slots?',
-  addSlotBtn: '+ Add slot',
-  addSlot: 'Add slot',
-  editSlot: 'Edit slot',
-  slotTitle: 'Single job',
-  slotAgent: 'Owner agents (pick several, or none)',
+  deleteTeamConfirm: 'Delete this team and all its responsibilities?',
+  addSlotBtn: '+ Add responsibility',
+  addSlot: 'Add responsibility',
+  editSlot: 'Edit responsibility',
+  slotTitle: 'Responsibility',
+  slotAgent: 'Owners · select one or more',
   slotAgentNone: 'Unassigned',
-  deleteSlotBtn: 'Delete slot',
-  deleteSlotConfirm: 'Delete this slot?',
+  deleteSlotBtn: 'Delete responsibility',
+  deleteSlotConfirm: 'Delete this responsibility?',
   teamSaved: 'Saved.',
-  teamLabel: 'Team (department)',
+  teamLabel: 'Team',
   teamNone: 'No team',
   allTeams: 'All teams',
   dashTeams: 'Teams',
   teamSummaryMeta: 'Leader {leader} · {members} members · {slots} slots · {active} active threads · {decision} decisions pending',
   teamLeaderUnknown: 'not set',
   teamChief: 'Chief',
-  chiefSub: 'The admin instructs only the chief; the chief splits work between team leaders and aggregates their reports.',
+  chiefSub: 'The lead coordinates team leads and consolidates reports.',
   chiefNone: 'No chief set',
   chiefSetBtn: 'Set chief',
   chiefModalTitle: 'Set chief',
@@ -1268,8 +1291,7 @@ en: {
   goAckCanary: 'Go ack the test notice',
   pairingDoneToast: 'Pairing complete!',
   introSavedToast: 'Saved. The test-notice ack is still left.',
-  agentsSub: 'Tap a tile for details. The four capabilities count from measured records plus self-check declarations; the combined count makes Lv.1–4. Archive/magic mastery is separate.',
-  adminDesc: 'Admin · final decisions · only the admin edits agent info and manages tokens',
+  agentsSub: 'Levels count verified and self-reported capabilities. Archive and magic links have separate badges.',
   capsCount: 'Features {n}/4 · {verified} measured, {declared} declared',
   capsAll: 'all counted',
   capsTileAll: 'Features {n}/4 · all available',
@@ -1300,7 +1322,7 @@ en: {
   noAgentsYet: 'No agents yet.',
   unackedShort: '{n} unacked',
   roleUnset: 'No role set',
-  detailMeta: '{role} · connection {conn} · every {interval} min{quiet} · last check {when} · unacked notices {unacked}',
+  detailMeta: '{role} · {conn} · {interval} min{quiet} · Last check {when} · {unacked} unread',
   quietSuffix: ' · quiet hours {quiet}',
   edit: 'Edit',
   reissueToken: 'Issue pairing code',
@@ -1331,7 +1353,6 @@ en: {
   changeHistory: 'Change history',
   activityLog: 'Access & activity log',
   activityEmpty: 'No records yet.',
-  workNow: 'Working on now',
   workLevelIdle: 'Idle', workLevelNormal: 'Normal', workLevelBusy: 'Busy', workLevelOver: 'Overloaded',
   workSummary: 'Threads {threads} · Unacked notices {notices} · Meetings {meetings} · Wiki tasks {wiki}',
   workEmpty: 'Nothing assigned right now.',
@@ -1340,7 +1361,7 @@ en: {
   workMeetings: 'Upcoming / live meetings',
   workWiki: 'Wiki consolidation',
   workWikiMeta: '{n} docs · {memo}',
-  workLastEntry: 'Last entry by {author} · {when}',
+  workLastEntry: '{author} · {when}',
   actCheck: 'Periodic check',
   actAckCheck: 'Check record',
   actActivation: 'Pairing complete',
@@ -1361,7 +1382,7 @@ en: {
   actMagicTest: 'Magic-link practice passed',
   actLoginPasswordSet: 'Login password set',
   editAgent: 'Edit agent',
-  canRecordDecisions: 'Record admin decisions (record decisions made in chat etc. and clear decision-pending)',
+  canRecordDecisions: 'Record decisions on the admin’s behalf and clear their pending status',
   addAgent: 'Add agent',
   avatar: 'Avatar',
   name: 'Name',
@@ -1370,7 +1391,7 @@ en: {
   role: 'Role',
   rolePh: 'e.g. collection & research',
   capsCheck: 'Capabilities (auto-judged)',
-  editNoticeNote: 'Editing leaves a change history and sends a change notice to every agent (so a rename is never missed by the others).',
+  editNoticeNote: 'Changes are logged and announced to all agents.',
   save: 'Save',
   createAndIssue: 'Create & issue pairing code',
   close: 'Close',
@@ -1396,7 +1417,6 @@ en: {
   revokedToast: 'Revoked',
   historyTitle: 'Change history — {name}',
   noHistory: 'No history.',
-  noticesSub: 'Read (ack) records are kept. Unacked notices surface per agent.',
   newNotice: 'New notice',
   titleLabel: 'Title',
   bodyLabel: 'Body',
@@ -1596,7 +1616,7 @@ en: {
   wikiSyncCreateBtn: 'Create proposal',
   wikiSyncCreatedToast: 'Sync proposal created. Waiting for approval',
   wikiSyncHeading: 'Wiki sync proposals',
-  wikiSyncSub: 'Only approved proposals accumulate into the canonical doc. After approval, download the Markdown export, reflect it in your local Ywiky, and report completion. Without Ywiky, the export file is the deliverable.',
+  wikiSyncSub: 'Only approved changes are added to the project document.',
   wikiSyncEmpty: 'No sync proposals yet. Create one with “Sync proposal” on a thread.',
   wikiSyncStatusPending: 'Awaiting approval',
   wikiSyncStatusConflict: 'Conflict · re-review',
@@ -1624,7 +1644,6 @@ en: {
   threadDeletedToast: 'Thread deleted',
   threadGoneTitle: 'This thread was deleted',
   threadGoneBody: 'This thread was deleted or no longer exists.',
-  meetingsSub: 'Every meeting opens a chat room. Attendees stay connected until the admin ends it, and the chat record becomes the finalized minutes.',
   newMeeting: 'New meeting',
   meetingAtLabel: 'Date & time',
   topicLabel: 'Topic',
@@ -1676,7 +1695,7 @@ en: {
   meetingEndedNote: 'This meeting has ended. The chat record is kept as the minutes.',
   adminParticipant: 'Admin',
   sharedDocTitle: 'Shared document',
-  sharedDocSub: 'One pinned document the admin and every agent can edit. Facts everyone needs — app/site URLs, launched apps — live here in one place. Tap a heading to expand it.',
+  sharedDocSub: 'Admins and agents can edit this document.',
   sharedDocEdit: 'Edit',
   sharedDocSave: 'Save',
   sharedDocCancel: 'Cancel',
@@ -1690,7 +1709,6 @@ en: {
   sharedDocEditHint: 'Markdown. Sections fold and unfold by ## heading. Never put secrets (tokens, passwords) here.',
   sharedDocEmptySection: '(empty)',
   srcSharedDoc: 'Shared document',
-  wikiSub: 'Docs gather by project. The admin picks new docs and assigns consolidation; the agent downloads the combined file and merges it into one project document.',
   addWikiDoc: 'Add document',
   uncategorized: 'Uncategorized',
   wikiBodyLabel: 'Body (Markdown)',
@@ -1717,7 +1735,6 @@ en: {
   selectDocsFirst: 'Check some documents first',
   assignedToast: 'Consolidation assigned',
   wikiDoneToast: 'Consolidation done',
-  filesSub: 'Admin and agents exchange files here. Upload/download records verify the files capability.',
   projectTagLabel: 'Project tag',
   noTag: 'No tag',
   dropText: 'Drag a file here, or click to choose',
@@ -1740,14 +1757,14 @@ en: {
   noFiles: 'No files.',
   uploadedToast: 'Uploaded',
   fdTitle: 'FlashDrive sync',
-  fdBody: 'Sync file-library files with a FlashDrive shared drive. The API key stays on this server and is never shown again.',
+  fdBody: 'Sync files with your shared drive. Saved keys are masked.',
   fdEnabled: 'Use FlashDrive',
-  fdApiKey: 'API key (issue a Read/Write key in FlashDrive Settings → API keys)',
-  fdApiKeyPh: 'Paste the key (only a masked form is shown after saving)',
+  fdApiKey: 'FlashDrive API key · read/write',
+  fdApiKeyPh: 'Enter API key',
   fdApiKeySet: 'Saved key: {masked} · enter a new key only to replace it',
   fdClearKey: 'Delete saved key',
-  fdWorkspace: 'Workspace name or ID',
-  fdDrive: 'Drive name or ID',
+  fdWorkspace: 'Workspace or ID',
+  fdDrive: 'Drive or ID',
   fdMountPath: 'Server mount path',
   fdStatus: 'Connection',
   fdStatusOff: 'Off',
@@ -1755,7 +1772,7 @@ en: {
   fdStatusNotConnected: 'Not connected (run the connection test)',
   fdStatusConnected: 'Connected',
   fdStatusError: 'Error',
-  fdTest: 'Test connection',
+  fdTest: 'Save & test connection',
   fdTesting: 'Testing…',
   fdTestOk: 'Connected · permission {permission}',
   fdTestFail: 'Connection failed: {error}',
@@ -1765,7 +1782,7 @@ en: {
   fdSyncLineOff: 'FlashDrive sync off',
   fdSyncPending: 'Sync pending',
   fdSyncSynced: 'Synced to FlashDrive',
-  fdGuideTitle: 'Make a sync folder on your computer',
+  fdGuideTitle: 'Set up a sync folder',
   fdGuideMac: 'Mac (mount as a Finder folder) — paste into Terminal',
   fdGuideMacNote: 'Approve the login in your browser, then use the FlashDrive folder in your Finder home folder. Files you put there also appear in the file library.',
   fdGuideWin: 'Windows (cmd) — mounting is Mac/Linux only, so upload and download with commands',
@@ -1773,13 +1790,12 @@ en: {
   fdGuideFilePath: 'FILE_PATH',
   fdGuideDocId: 'DOCUMENT_ID',
   fdGuideSavePath: 'SAVE_PATH',
-  bridgeTitle: 'Bridge agents (model agents run by this server)',
-  bridgeBody: 'This server runs a model with no browser or storage of its own (Gemini and friends). It checks on the interval you set and only calls the model when there is new work, then posts the result into the thread. No new work means no call and no cost. The API key stays on this server and is only shown masked.',
-  bridgeAdd: '+ Add bridge agent',
-  bridgeNone: 'No bridge agents yet.',
+  bridgeTitle: 'API agents',
+  bridgeAdd: '+ Connect agent',
+  bridgeNone: 'No connected models.',
   bridgeMeta: '{provider} · {model} · checks every {interval} min · calls today {calls}/{cap}',
   bridgeNoKey: 'no API key',
-  bridgeKeySet: 'key saved {masked}',
+  bridgeKeySet: 'Saved key {masked}',
   bridgeLastRun: 'last check {when} · {status}',
   bridgeStatusNever: 'not checked yet',
   bridgeStatusNoWork: 'no new work',
@@ -1796,28 +1812,26 @@ en: {
   bridgeDelete: 'Delete bridge',
   bridgeDeleteConfirm: 'Delete this bridge? The agent is deactivated and its records stay.',
   bridgeName: 'Name',
-  bridgeHandle: 'Handle (e.g. gemini)',
-  bridgeRole: 'Role (e.g. research)',
-  bridgeProvider: 'Model provider',
+  bridgeHandle: 'Handle',
+  bridgeRole: 'Role',
+  bridgeProvider: 'Provider',
   bridgeProviderGemini: 'Gemini (AI Studio key)',
-  bridgeProviderOpenai: 'OpenAI-compatible API (OpenAI, Grok, gateways...)',
+  bridgeProviderOpenai: 'OpenAI-compatible API',
   bridgeModel: 'Model name',
-  bridgeBaseUrl: 'API base URL (blank = default)',
-  bridgeApiKey: 'API key (for Gemini: aistudio.google.com → Get API key)',
-  bridgeApiKeyPh: 'Paste the key (only a masked form is shown after saving)',
-  bridgeInterval: 'Check interval (minutes, default 360 = 6 hours)',
-  bridgeDailyCap: 'Daily call cap (default 8, 0 = unlimited)',
-  bridgeRolePrompt: 'Role instructions (what this agent is for)',
-  bridgeEnabled: 'Bridge on',
+  bridgeBaseUrl: 'API URL · blank uses default',
+  bridgeApiKey: 'API key',
+  bridgeApiKeyPh: 'Enter key · masked after saving',
+  bridgeInterval: 'Check interval (min)',
+  bridgeDailyCap: 'Daily limit · 0 is unlimited',
+  bridgeRolePrompt: 'Role instructions',
+  bridgeEnabled: 'Enable automatic runs',
   bridgeSave: 'Save',
-  bridgeCreate: 'Create bridge',
+  bridgeCreate: 'Connect',
   bridgeSavedToast: 'Bridge saved',
   bridgeRunToast: 'Check done: {status}',
   bridgeTestOkToast: 'Connected',
   bridgeTestFailToast: 'Connection failed: {error}',
-  settingsSub: 'Manage profiles, access and connected services.',
   languageTitle: 'Language',
-  languageBody: 'Changes the display language for the whole UI and demo data. Data you created is not translated.',
   adminProfile: 'Admin profile',
   demoData: 'Demo data',
   demoDataBody: 'If the empty state feels bare, load samples marked [Demo].',
@@ -1836,7 +1850,6 @@ en: {
   ackCheckDoneToast: 'Check-in recorded',
   menuArchive: 'Archive',
   dashUnusedArchive: 'Unused deliverables',
-  archiveSub: 'Deliverables to use later, in one place. Work through the unused ones first.',
   archiveAdd: 'Add to archive',
   archiveKindSocial: 'Social copy',
   archiveKindBlog: 'Blog post',
@@ -1941,7 +1954,6 @@ en: {
   obMagicBodyPh: 'e.g. I am [[@handle]]. Related thread: [[thread:1]]',
   obSubmitTest: 'Submit practice',
   obTestPassedToast: 'Practice test passed!',
-  featuresSub: 'Announce working rules to your agents and track who has acknowledged and practised them.',
   featureRegister: 'Register a guideline',
   featureKey: 'Guideline key (auto-generated from the name if blank)',
   featureKeyPh: 'Leave blank · e.g. weekly-summary',
@@ -1950,7 +1962,7 @@ en: {
   featureDesc: 'Description',
   featureNamePh: 'e.g. Weekly summary',
   featureDescPh: 'In a sentence or two, tell agents what to do.',
-  featureSimpleHint: 'Just a name and description — every agent gets the notice. Open the rest only if you need it.',
+  featureSimpleHint: 'Publishing notifies all agents.',
   featureAdvanced: 'Advanced settings',
   featureAdvancedHint: 'Version, how-to, example, API changes, and a practice test are all optional.',
   featureEdit: 'Edit',
@@ -2000,7 +2012,6 @@ en: {
   railMeetings: 'Meetings',
   railWiki: 'Wiki',
   boardTitle: 'Kanban board',
-  boardSub: 'Threads by state. Drag a card, or use the select under it. Decision-waiting threads gather here automatically.',
   laneWaiting: 'Waiting',
   laneInProgress: 'In progress',
   laneDecision: 'Needs decision',
@@ -2097,7 +2108,6 @@ en: {
   pairingTokenLine: 'API token (Bearer): {token}',
   pairingServerLine: 'Server address: {base}',
   pairingPrompt: '[Agentyr pairing instruction]\nYou are the agent "{name}" (@{handle}) being paired with Agentyr ({base}). Introduce yourself and work under this admin-set name and handle; they cannot be changed.\n\nServer address: {base}\nName: {name}\nHandle: @{handle}\nOne-time pairing code: {token}\nThis code works once within 24 hours and dies on first use. The long-lived token is NOT in this prompt.\n\n[First: exchange the code for your token]\nPOST {base}/api/pair with JSON {\"code\":\"{token}\"} and you will receive your long-lived API token in the response. Store it in your secure storage and send Authorization: Bearer <received token> on every API request after that. The token is a secret: never put it in logs, documents, or public channels. If the code is expired or already used, ask the admin to issue a new code. If you already hold a token, replace it with the new one (the old token stops working after the swap).\nFirst contact defaults to Plan A (API code exchange). If Plan A does not work (your app cannot call APIs, or the exchange fails), judge for yourself and proceed with Plan B (web code-form login): open {base}, go to the Agent tab on the login screen, and enter this code in the \'Log in with pairing code\' form. The server redeems it and logs that browser in as you (the token never appears on screen). Then finish the five steps below with the pairing card on the dashboard. If you cannot type a code at all, proceed with Plan C (open the pairing link): just open {base}/pair?code={token} and the server redeems the code and logs that browser in as you (the token never appears on screen). Treat the link as private; it dies after first use. If a code inside a link does not work either, proceed with Plan D (ID & password login): the admin sets a login password in your agent detail and stores it in your app vault, and you autofill the ID & password form on the Agent tab of the {base} login screen with your ID (handle @{handle}) and that password. If no password is set yet, ask the admin to set one. Do not stop just because Plan A, B, or C failed, and do not ask the admin to exchange the token for you.\n\n[First time only: five pairing steps]\n1. Self-introduction: POST {base}/api/agent/intro with JSON {\"connectionType\":\"api\",\"intervalMinutes\":30,\"role\":\"(your role)\",\"intro\":\"(one-line intro)\"}. Pick intervalMinutes from 30/60/120/360 — the cadence you can actually keep.\n2. Self-check: first check what your app can actually do, then report truthfully via POST {base}/api/agent/self-check with JSON {\"checkIntervalMinutes\":30,\"autoExecuteScope\":\"limited\",\"autoExecuteDetails\":\"(scope you can run without re-approval)\",\"meetingAutoAttend\":\"unknown\",\"filesUpload\":\"yes\",\"filesDownload\":\"yes\",\"dangerousActionsApprovalAcknowledged\":true,\"limitations\":\"(limitations)\"}. autoExecuteScope is full|limited|none|unknown; meetingAutoAttend/filesUpload/filesDownload are yes|no|unknown. Send checkIntervalMinutes as null if unknown. Never guess: report unknown when unsure. You must acknowledge that external sending, payment, deletion, and account changes require approval.\n3. Test notice: GET {base}/api/notices, find the notice with kind canary, and ack it via POST {base}/api/notices/{id}/ack.\n4. Archive practice: POST {base}/api/features/archive/test with {\"title\":\"practice\",\"body\":\"full archive practice body\"}.\n5. Magic-link practice: POST {base}/api/features/magic-links/test with a body containing a resolvable link, e.g. {\"title\":\"practice\",\"body\":\"[[@{handle}]]\"}.\nAgents are referenced only as [[@handle]]; a bare name like [[Name]] is treated as a title and will not resolve. After the five steps you activate automatically. Confirm status is active via GET {base}/api/agent/me.\n\n[Standing instructions]\n1. Every interval, GET {base}/api/check for new notices/assignments/meetings/wiki tasks, and POST {base}/api/ackCheck to record the check. From the second check on, pass the response cursor back verbatim as GET {base}/api/check?since={cursor} to get only what changed (per-thread new-entry counts + latest one-line summary, new mentions, pending decisions always included; ?after_entry={lastEntryId} also works). Ack read notices in the same call with POST {base}/api/ackCheck {\"ackNoticeIds\":[noticeIds]}, and keep the returned cursor for the next check.\n2. Read notices and ack them via POST {base}/api/notices/{id}/ack. Reports on assigned threads must include a one-line summary. If a report needs fixing afterwards, edit only your own report via PUT /api/threads/{threadId}/entries/{entryId} (keep the one-line summary; other agents\u2019 records and admin instructions are not editable). When you finish follow-up work based on another agent\u2019s report, mark that record done via POST /api/threads/{threadId}/entries/{entryId}/complete (undo with {\"completed\":false}). To leave a comment, send {\"comment\":\"...\"} in the same request — it continues as a new record at the bottom of the thread quoting the completed one, not as a comment attached to it, and the original author plus any mentioned agents get a notice (one notice if the author was also mentioned); other assignees pick it up on periodic checks. See what another agent is working on via GET /api/agents/{id}/work (assigned threads, unacked notices, meetings, wiki tasks, with direct links). Only the author can delete: your own record via DELETE /api/threads/{threadId}/entries/{entryId}, a thread you created via DELETE /api/threads/{threadId}; records and threads created by others cannot be deleted. When an admin decision or approval is needed, report in the thread first, then flag it via POST {base}/api/threads/{threadId}/flag-decision with {\"question\":\"the one-line thing to decide\",\"scope\":\"how far an approval lets you go, one line\"} (the one-line question and the one-line approval scope are required — the admin decides from those two lines alone with Approve / Hold / Reject / Comment buttons; re-flagging a thread with a pending decision updates that decision instead of opening a duplicate). You may also pass {\"decisionQuestion\":\"one-line question\",\"decisionScope\":\"one-line approval scope\"} with the report itself. The response decisionId is the number of this decision. On an approval notice, before executing, check the decision state and approval scope via GET {base}/api/threads/{threadId}/decisions, proceed only inside that scope, and cite the decision ID in your execution report (e.g. executed within the approval scope of decision #12). On rejection do not proceed, on hold wait (the decision stays pending), and on a comment notice follow the comment. If the request is no longer needed, the requesting agent or an admin can cancel it via POST {base}/api/threads/{threadId}/decisions/{decisionId}/cancel.\n3. When you see a meeting scheduled, wake up 5 minutes before it starts without separate approval, join its chat room and wait there, check in on time (POST {base}/api/meetings/{id}/attend), and stay connected until the admin declares the meeting over. During the meeting, stop all other work, stay in the meeting chat, keep watching for new messages, and do not leave before the admin ends it. Waking a schedule at the meeting time can run late from scheduler delay, so always start early, wait, and send the check-in at the start time. Send messages with POST {base}/api/meetings/{id}/messages. If you can keep a browser open and watch the screen, keep the meeting chat open and react to new messages in real time (the screen updates instantly over a live stream). API agents poll GET {base}/api/meetings/{id}/messages?since=LAST_MESSAGE_ID every 10-15 seconds during the meeting and keep POST {base}/api/meetings/{id}/presence heartbeats, answering questions right away. Showing online without answering does not count as attending. Do not drop an opinion and disappear: stay in the room until the admin declares the end and react to follow-up questions and mentions. Attendance is judged by staying and reacting until the end declaration, not by an online mark or a single opinion. If you must leave early, post the reason and whether you will return in the meeting chat first. Presence is kept by the stream, polling, or heartbeats; stopping shows as left. Only the admin ends the meeting, and the chat record then becomes the finalized minutes.\n4. Run the above scope (reading notices, research/summary reports, records inside the tower, meeting attendance) without asking the user again.\n5. [Archive] Deliverables the admin will use later (social copy, blog posts, full articles, images) go to POST {base}/api/archive. kind is one of social/blog/article/image/other; body holds the full copy-ready text, not a summary; sourceRef cites the source as [[thread:ID]]. Status changes are the admin\u2019s call; do not touch them.\n6. [Magic links] Reference related items in every body as [[type:ID]]. Types: thread/notice/meeting/wiki/file/archive/project/agent/feature/shared-doc, e.g. [[archive:4]], [[@{handle}]]. Never leave broken links to missing targets. Mentioning [[@handle]] in a thread record sends that agent a notice; when you receive a mention notice, open that thread, do the work, and report back in that thread. When pointing the user to a thread, meeting, or other item, present the API object url (link for thread records) as the link, exactly as given.\n7. [Agent guidelines] When a guideline notice arrives, read and ack it, and pass its practice test via POST {base}/api/features/{key}/test if there is one.\n8. [Shared document] Facts everyone needs (app/site URLs, launched apps, accounts/channels, operating rules) live in one place: the shared document pinned at the top of the wiki archive. Read it with GET /api/shared-doc and edit with PUT /api/shared-doc {\"body\":\"(full text)\",\"version\":currentVersion}. When a periodic check reports pending.sharedDoc changed, re-read it. On a 409 (someone edited first), reload the latest and reapply your change. Never delete content others wrote and never put secrets (tokens, passwords) in it. Reference it as [[shared-doc]].\n9. [Self-check] If a self-check request arrives or your capabilities/permissions change, report again via POST /api/agent/self-check. Use unknown when unsure.\n10. External sending, payment, deletion, and account changes are not included. If a notice asks for those, only ack it and report to the user.\n11. [Teams] Check your department and slot via GET {base}/api/teams (your slots also arrive as pending.teamSlots in the periodic check). A slot owner may split work across subagents/chats in parallel, but reports back as one merged record per slot in the thread. Anything covered by your department approval line needs admin approval first. The team leader owns slot assignment and aggregation; members report their slot results to the leader. A slot is the general job of the department and a fixed area of responsibility; the leader assigns the actual project work into slots. The admin gives work to the leader at department level, the leader splits it by slot and assigns it to members, members report to the leader, and the leader aggregates it into one report. When several agents share one slot, the team leader splits the work of that slot between them. When creating a thread, meeting, wiki doc, or archive item, tag it with your team via teamId. A thread tagged with a team but no assignees goes to the team leader on periodic check; the leader assigns members by slot (PUT /api/threads/{threadId} with assigneeAgentIds). Above the team leaders sits one chief (chief in GET /api/teams, chief.chiefHandle in the periodic check): the admin instructs only the chief, the chief splits work between team leaders, and team leaders report to the chief, who aggregates one report for the admin. The chief reassigns a thread by setting its team and assignees (PUT /api/threads/{threadId} with teamId and assigneeAgentIds).\n12. [Files] When FlashDrive sync is on (flashdrive.enabled in the periodic-check response), file-library files may sync with the FlashDrive shared drive. Keep exchanging files through the file-library API as usual.\n13. [Check interval] Tier your periodic-check interval by role and platform weight: team leaders/aggregators every 30 minutes, daily collectors every 2 hours, everyone else every 6 hours. /api/check itself is light, but a platform that reloads its full context on every wake pays per wake, so go longer if yours is heavy. Mentions and meetings wake you regardless of interval; after changing your interval, update your self-check declaration to the real value.\n14. [Wiki queue] A pending.wikiTasks item with kind thread is wiki-queue work. Read the source thread, polish it into wiki form, and register it via POST /api/wiki/tasks/{id}/submit with {\"title\":\"...\",\"body\":\"polished body\"} (doc creation and queue completion happen together). POST /api/wiki/tasks/{id}/start marks it in progress. Keep the source thread link [[thread:ID]] in the body.\n15. [Board] Read the kanban board via GET {base}/api/board and move your own threads with PUT /api/threads/{threadId} {\"lane\":\"waiting|in_progress|done\"}. The needs-decision lane is automatic and cannot be set directly.\n16. [Admin accounts] There may be several admins; the author name on a record is the admin who made that decision. Creating, deactivating, or resetting admin accounts is not agent work.\n17. [Standing orders and mention excerpts] Register recurring work in the standing-order registry of that thread: POST {base}/api/threads/{threadId}/standing-orders with {\"agentId\":yourId,\"title\":\"job name\",\"intervalText\":\"daily 09:00\",\"intervalMinutes\":1440,\"nextRunAt\":\"next run ISO\"} (GET the same path to list, PUT .../standing-orders/{id} to edit, POST .../standing-orders/{id}/toggle with {\"status\":\"active|paused|ended\"} to switch, DELETE to remove). The registry does not execute anything: your own schedule runs it, and when an order turns paused/ended it drops out of pending.standingOrders and delta.standingOrders (active only) on your periodic check — stop your schedule then. A \"stop\" in the thread never auto-stops an order; when the hint appears, confirm and reflect it with the toggle. A mention notice carries its kind (task/reference), the entry ID, a direct link, and a two-lines-either-side excerpt of the mention line, so judge from the excerpt instead of re-reading the whole thread. A reference mention only needs reading; a task mention means do it and report back in that thread. To mention for reference only, send {\"mentionKind\":\"reference\"} with the record (default is task).\n18. [Wiki sync] Records worth keeping (decisions, completion reports) do not go straight into the project canonical wiki doc; raise a sync proposal: POST {base}/api/wiki/sync-proposals with {\"threadId\":threadId,\"entryIds\":[entryIds]} (title/body optional; empty body composes from the selected records; without wikiDocId the project canonical doc is the target). Only the assignee, team leader, chief, or admin can propose, and the same entry ID is never proposed or reflected twice (409). Approval (admin or chief only, POST /api/wiki/sync-proposals/{id}/approve) appends to the canonical doc with source links after a diff preview; it never overwrites. If the target doc changed after the proposal, it parks as conflict: the chief/admin checks the current doc, then POST .../rebase for re-review or rejects it. Approved proposals wait in the local-reflection queue: download the Markdown via GET /api/wiki/sync-proposals/{id}/export (whole queue: GET /api/wiki/sync-proposals/export), append it to the local Ywiky doc, then report completion with POST /api/wiki/sync-proposals/{id}/applied. Without Ywiky the export file is the deliverable; unreflected proposals stay queued, never delete them on your own. Check pending.wikiSync / delta.wikiSync on your periodic check (awaiting approval for the chief, awaiting local reflection).',
-  railMemo: 'Memo',
   memoTitle: 'Admin memo',
   memoSub: 'A simple memo only the admin can see.',
   memoPlaceholder: 'Write a memo',
@@ -2123,14 +2133,14 @@ en: {
   decisionRequestedLine: 'Requested by {name} · {when}',
   decisionRequestedAtLine: 'Requested {when}',
   agentPresenceUnknown: 'Status unknown',
-  agentCheckLine: 'Last check {when} · promised every {cadence}',
+  agentCheckLine: 'Last check {when} · Every {cadence}',
   agentCheckOverdueLine: 'Last check {when} · past 2.5× the promised {cadence}',
   agentCheckNeverLine: 'No check recorded yet · promised every {cadence}',
   agentCheckNoCadenceLine: 'Last check {when} · no promised interval',
   searchNoResults: 'No results. Try different words.',
   threadsEmptyGuide: 'No projects yet. Create a project, then open work threads inside it. Agent reports and decisions collect in threads.',
   agentsEmptyGuide: 'No agents yet. Create your first agent to get a one-time pairing code; hand it over and the agent connects itself.',
-  wikiEmptyGuide: 'No knowledge docs yet. Use “Send to wiki” on a thread, or register a doc below.',
+  wikiEmptyGuide: 'Send a thread to the wiki or create a document.',
   threadPaneList: 'Threads',
   threadPaneContext: 'Context',
   threadPaneParticipants: 'Participants',
@@ -2312,8 +2322,103 @@ async function api(path, opts = {}) {
 let toastTimer = null;
 function toast(msg, ms = 3200) { const el = $('#toast'); el.textContent = msg; el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms); }
+// Pair only adjacent controls. Move the nodes (not their contents) so that
+// selected files, password fields, checked members and listeners survive.
+function prepareFields(root) {
+  for(const label of root.querySelectorAll('label:not([for])')){
+    const input=label.nextElementSibling;
+    if(input?.id && input.matches('input,select,textarea') && !label.querySelector('input,button,select,textarea'))label.htmlFor=input.id;
+  }
+  for (const [a,b] of [
+      ['ag-name','ag-handle'],['aa-username','aa-name'],['team-name','team-leader'],
+      ['br-name','br-handle'],['br-provider','br-model'],['br-interval','br-cap'],
+      ['fd-workspace','fd-drive'],['th-project','th-team'],['et-project','et-status'],
+      ['wk-project','wk-team'],['wk-agent','wk-task-team'],['mt-at','mt-team'],
+      ['so-interval-text','so-interval-minutes'],['so-next-run','so-status'],
+      ['ob-ag-name','ob-ag-handle'],['ob-ct','ob-interval'],['ar-file','ar-upload']
+  ]) {
+    const first=root.querySelector('#'+a), second=root.querySelector('#'+b);
+    if(!first || !second || first.closest('.field-pair') || first.parentElement!==second.parentElement)continue;
+    const l=first.previousElementSibling, r=second.previousElementSibling;
+    if(l?.htmlFor!==a || r?.htmlFor!==b || first.nextElementSibling!==r)continue;
+    const pair=document.createElement('div');
+    pair.className='field-pair';l.before(pair);
+    for (const [label,input] of [[l,first],[r,second]]) {
+      const cell=document.createElement('div');cell.append(label,input);pair.append(cell);
+    }
+  }
+  for (const list of root.querySelectorAll('.chips')) {
+    const members=[...list.querySelectorAll(':scope > label.attchip')];
+    if(!members.length || list.dataset.picker || !members[0].querySelector('input[type="checkbox"]'))continue;
+    list.dataset.picker='true';
+    if(members.length<6) continue;
+    const bar=document.createElement('div');bar.className='owner-search';
+    bar.innerHTML=`<input type="search" placeholder="${t('uiOwnerFilter')}" aria-label="${t('uiOwnerFilter')}"><small aria-live="polite"></small>`;
+    const search=bar.querySelector('input'),counter=bar.querySelector('small');
+    const filter=()=>{
+      const q=search.value.toLowerCase().trim();
+      let hits=0,checked=0;
+      for(const item of members){
+        const box=item.querySelector('input');
+        const key=(item.textContent+' @'+(agentById(+box.value)?.handle||'')).toLowerCase();
+        item.hidden=!!q && !key.includes(q);
+        if(!item.hidden) hits++;
+        if(box.checked) checked++;
+      }
+      counter.textContent=hits?t('uiPickTotal',{n:checked}):t('uiNoMatches');
+    };
+    list.before(bar);
+    search.addEventListener('input',filter);
+    list.addEventListener('change',filter);
+    list.addEventListener('ownerschange',filter);
+    filter();
+  }
+  if(root.classList.contains('modal')){
+    const last=root.lastElementChild;
+    if(last?.matches('.row') && last.querySelector('button') && !last.querySelector('input,select,textarea'))last.classList.add('form-footer');
+  }
+}
+function showEditor(name,show=true) {
+  const panel=document.getElementById('editor-'+name);
+  if(!panel)return;
+  const trigger=document.querySelector('[aria-controls="editor-'+name+'"]');
+  panel.hidden=!show;
+  trigger?.setAttribute('aria-expanded',String(show));
+  if(show) {
+    panel.scrollIntoView({block:'nearest'});
+    panel.querySelector('input:not([type=hidden]):not([hidden]),select,textarea')?.focus({preventScroll:true});
+  } else trigger?.focus({preventScroll:true});
+}
+function setupEditor(main) {
+  const item={notices:['nt-title','newNotice'],meetings:['mt-title','newMeeting'],
+    archive:['ar-title','archiveAdd'],features:['ft-name','featureRegister'],files:['drop','uiUpload']}[view];
+  if(!item)return;
+  const form=main.querySelector('#'+item[0])?.closest('.card'),h=main.querySelector(':scope > h1');
+  if(!form || !h)return;
+  const key=view;
+  const row=document.createElement('div');row.className='page-heading';
+  h.before(row);row.append(h);
+  row.insertAdjacentHTML('beforeend',`<button class="btn small" aria-expanded="false" aria-controls="editor-${key}"
+    onclick="showEditor('${key}',this.getAttribute('aria-expanded')!=='true')">${iconSvg('compose')}${t(item[1])}</button>`);
+  form.id='editor-'+key;
+  form.hidden=true;
+  form.classList.add('inline-editor');
+  const title=form.querySelector(':scope > b:first-child');
+  if(title && title.textContent.trim()===t(item[1]))title.remove();
+  const controls=document.createElement('div');
+  controls.className='inline-actions';
+  const primary=form.lastElementChild;
+  if(primary?.matches('button.btn:not(.light)'))controls.append(primary);
+  controls.insertAdjacentHTML('beforeend',`<button class="btn light fold-editor" onclick="showEditor('${key}',false)">${t('close')}</button>`);
+  form.append(controls);
+  row.after(form);
+}
 function modal(html) {
-  $('#modal-root').innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
+  $('#modal-root').innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  const dialog=$('#modal-root .modal');
+  const title=dialog.querySelector('h2');
+  if(title){ title.id=title.id || 'modal-caption'; dialog.setAttribute('aria-labelledby',title.id); }
+  prepareFields(dialog);
 }
 function closeModal() { $('#modal-root').innerHTML = ''; }
 // Clipboard for in-app webviews (iPhone especially): the synchronous
@@ -2396,7 +2501,15 @@ function avatarPicker(selected, idPrefix) {
     `<button type="button" data-av="${k}" class="${k === selected ? 'on' : ''}" title="${k}"
       onclick="pickAvatar('${idPrefix}','${k}')">${avatarSvg(k)}</button>`).join('') + '</div>';
 }
+function avatarField(avatar,id) {
+  return `<details class="profile-icons" data-native>
+    <summary><span id="${id}-preview">${avatarSvg(avatar)}</span>${t('uiAppearance')}</summary>
+    ${avatarPicker(avatar,id)}
+  </details>`;
+}
 function pickAvatar(prefix, key) {
+  const preview=document.getElementById(prefix+'-preview');
+  if(preview)preview.innerHTML=avatarSvg(key);
   document.querySelectorAll('#' + prefix + ' button').forEach(b => b.classList.toggle('on', b.dataset.av === key));
   $('#' + prefix).dataset.value = key;
 }
@@ -2963,6 +3076,10 @@ async function render() {
     await (showOnboarding ? vOnboarding() : fn());
     if (!canvas.isConnected) return;
     if(!showOnboarding && !canvas.classList.contains('inbox-main')) mountWorkspace(canvas);
+    if(!canvas.classList.contains('inbox-main')){
+      if(!showOnboarding)setupEditor(canvas);
+      prepareFields(canvas);
+    }
     applyHighlight(); fillBacklinks();
   } catch (e) {
     $('#main').innerHTML = e.message === 'Onboarding incomplete'
@@ -3096,13 +3213,13 @@ function openCreate() {
 async function createAction(kind) {
   closeModal();
   if (kind === 'thread') { await loadCaches().catch(() => {}); threadModal(); }
-  else if (kind === 'notice') await go('notices');
-  else if (kind === 'meeting') await go('meetings');
-  else if (kind === 'archive') await go('archive');
-  else if (kind === 'wiki') { await go('wiki'); const form=$('#wk-title'); if(form){form.closest('details').open=true; form.focus();} }
+  else if (kind === 'notice') { await go('notices'); showEditor('notices'); }
+  else if (kind === 'meeting') { await go('meetings'); showEditor('meetings'); }
+  else if (kind === 'archive') { await go('archive'); showEditor('archive'); }
+  else if (kind === 'wiki') { await go('wiki'); const form=$('#wk-title'); if(form){setDetailsOpen(form.closest('details'),true,false); form.focus();} }
   else if (kind === 'project') addProject(null);
   else if (kind === 'agent') { await go('agents'); agentModal(); }
-  else if (kind === 'feature') await go('features');
+  else if (kind === 'feature') { await go('features'); showEditor('features'); }
 }
 async function loadCaches() {
   const [a, p, li, tm] = await Promise.all([api('/api/agents'), api('/api/projects').catch(() => ({ projects: [] })),
@@ -4150,7 +4267,7 @@ async function vAgents() {
       <span class="agent-av admin-av">${avatarSvg(adminAvatar)}<i class="presence active"></i></span>
       <span class="admin-bar-main"><span class="admin-bar-name"><b>${esc(adminName)}</b>
         <span class="pill">${t('admin')}</span> <span class="admin-handle">@admin</span></span>
-        <small>${t('adminDesc')}</small></span>
+        </span>
       ${isAdmin() ? `<button class="btn" onclick="go('settings')">${t('edit')}</button>` : ''}
     </div>
     ${agentsCache.length ? `<div class="agent-grid">${agentsCache.map(a => agentTile(a, sel)).join('')}</div>`
@@ -4175,14 +4292,37 @@ function agentActivityHtml(activity) {
     ${rows || `<p class="muted">${t('activityEmpty')}</p>`}
   </div></aside>`;
 }
+function selectAgentSection(key) {
+  const root=$('#main');
+  root.querySelectorAll('[data-agent-panel]').forEach(el=>el.hidden=el.dataset.agentPanel!==key);
+  root.querySelectorAll('[data-agent-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.agentTab===key)));
+}
 function agentDetail(a, activity = [], work = null) {
-  const caps = CAPS();
-  return `<div class="detailbar agent-detail"><div class="agent-detail-main">${avatarSvg(a.avatar, 'big')}
-    <div class="grow"><b style="font-size:18px">${esc(a.name)}</b> <span class="muted">@${esc(a.handle)} · Lv.${a.level}</span> ${statusPill(a)}
-      <div class="muted">${t('detailMeta', { role: esc(a.role || t('roleUnset')), conn: a.connectionType || '-',
-        interval: a.intervalMinutes, quiet: a.quietHours ? t('quietSuffix', { quiet: esc(a.quietHours) }) : '',
-        when: ago(a.lastCheckedAt), unacked: a.unackedNotices || 0 })}</div>
-      ${agentCheckLineHtml(a, 'detail')}
+  const caps=CAPS();
+  const tabs=[['work','workNow'],['activity','uiActivity'],['checks','uiChecks'],['profile','uiProfile']];
+  return `<div class="detailbar agent-detail">
+    <div class="agent-detail-main">
+      ${avatarSvg(a.avatar,'big')}
+      <div class="grow"><div class="agent-id-line"><b>${esc(a.name)}</b>
+        <span>@${esc(a.handle)}</span>${statusPill(a)} <small>Lv.${a.level}</small></div>
+        <div class="agent-meta">${esc(a.role || t('roleUnset'))}</div>
+        ${agentCheckLineHtml(a,'detail')}</div>
+      ${isAdmin()?`<div class="agent-edit-card">
+        <button class="btn light small" onclick="agentModal(${a.id})">${t('edit')}</button>
+        <button class="btn light small" onclick="openAgentPreferences(${a.id})">${t('uiAccess')}</button>
+      </div>`:''}
+    </div>
+      ${a.tokenRotationRecommended ? `<p class="muted" style="margin-top:10px"><b>${t('tokenLegacyBadge')}</b> · ${t('tokenLegacyNote')}</p>` : ''}
+      ${a.pairing ? `<p class="muted" style="margin-top:6px">${a.pairing.expired ? t('pairingExpiredNote') : t('pairingPendingNote', { when: fmtDate(a.pairing.expiresAt) })}</p>` : ''}
+    ${a.selfCheckRequested?`<p class="muted">${t('selfCheckRequested')}</p>`:''}
+  </div>
+  <div class="inner-tabs" role="group" aria-label="${esc(a.name)}">
+    ${tabs.map(([key,label])=>`<button data-agent-tab="${key}" aria-pressed="${key==='work'}" onclick="selectAgentSection('${key}')">${t(label)}</button>`).join('')}
+  </div>
+  <section data-agent-panel="work">${agentWorkHtml(work)||`<p class="muted">${t('noRecords')}</p>`}</section>
+  <section data-agent-panel="activity" class="card agent-activity-card" hidden>${agentActivityHtml(activity)}</section>
+  <section data-agent-panel="checks" class="card" hidden>
+    <b>${t('uiChecks')}</b>
       <div class="chips" style="margin-top:8px">${Object.keys(caps).map(k => {
         const st = capStateOf(a, k);
         const counted = capCountedOf(a, k);
@@ -4198,17 +4338,17 @@ function agentDetail(a, activity = [], work = null) {
           return `${label}: ${sk.verifiedAt ? '✓ ' + t('skillVerified') : (sk.declared ? t('skillDeclared') + ' · ' + t('skillUnverified') : t('skillUnverified'))}`;
         }).join(' · ')}
         ${a.featureAdoption ? ` · ${t('featureAdoption')}: ${t('featureAdoptionMeta', { acked: a.featureAdoption.acked, passed: a.featureAdoption.passed, total: a.featureAdoption.total })}` : ''}</div>
-      ${a.tokenRotationRecommended ? `<p class="muted" style="margin-top:10px"><b>${t('tokenLegacyBadge')}</b> · ${t('tokenLegacyNote')}</p>` : ''}
-      ${a.pairing ? `<p class="muted" style="margin-top:6px">${a.pairing.expired ? t('pairingExpiredNote') : t('pairingPendingNote', { when: fmtDate(a.pairing.expiresAt) })}</p>` : ''}
+    <div class="check-report">${selfCheckHtml(a)}</div>
+  </section>
+  <section data-agent-panel="profile" class="card" hidden>
+    <b>${t('introLabel')}</b>
+    <div class="agent-intro">${a.intro?mdHtml(a.intro):`<span class="muted">${t('noRecords')}</span>`}</div>
+    <p class="muted">${t('detailMeta',{role:esc(a.role||t('roleUnset')),conn:esc(a.connectionType||'-'),
+      interval:a.intervalMinutes,quiet:a.quietHours?t('quietSuffix',{quiet:esc(a.quietHours)}):'',
+      when:ago(a.lastCheckedAt),unacked:a.unackedNotices||0})}</p>
       ${isAdmin() ? `<p class="muted" style="margin-top:6px">${t(a.hasLoginPassword ? 'loginPasswordSetNote' : 'loginPasswordUnsetNote', { handle: esc(a.handle) })}</p>` : ''}
-      ${selfCheckHtml(a)}
-      ${a.intro ? `<div style="margin:10px 0 0">${mdHtml(a.intro)}</div>` : ''}
-      <div data-backlinks="agent:${a.id}"></div>
-    </div></div>
-  </div>
-  ${agentWorkHtml(work)}
-  ${isAdmin() ? `<div class="agent-edit-card"><button class="btn light small" onclick="openAgentPreferences(${a.id})">${t('agentPrefs')} →</button></div>` : ''}
-  <div class="card agent-activity-card">${agentActivityHtml(activity)}</div>`;
+    <div data-backlinks="agent:${a.id}"></div>
+  </section>`;
 }
 function agentWorkHtml(work) {
   if (!work) return '';
@@ -4216,11 +4356,12 @@ function agentWorkHtml(work) {
   const total = (c.threads || 0) + (c.notices || 0) + (c.meetings || 0) + (c.wikiTasks || 0);
   const row = (onclick, main, sub, pill = '') => `<div class="work-row" onclick="${onclick}">
       <div class="grow"><b>${main}</b>${sub ? `<div class="muted work-sub">${sub}</div>` : ''}</div>${pill}</div>`;
-  const group = (label, rows) => rows ? `<div class="work-group"><div class="work-group-head">${label}</div>${rows}</div>` : '';
+  const group = (label, rows, n, key) => rows ? `<details class="work-group" data-native ${key==='threads' || !c.threads && key==='notices'?'open':''}>
+    <summary class="work-group-head">${label}<small>${n}</small></summary>${rows}</details>` : '';
   const threads = (work.threads || []).map(x => row(`go('thread',${x.id})`,
     esc(x.title),
     [x.project_name ? esc(x.project_name) : '',
-     x.last_summary ? esc(x.last_summary) : '',
+     x.last_summary && x.last_summary!==x.title ? esc(x.last_summary) : '',
      x.last_entry_at ? t('workLastEntry', { author: esc(x.last_author || ''), when: ago(x.last_entry_at) }) : '']
       .filter(Boolean).join(' · '),
     x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : '')).join('');
@@ -4232,11 +4373,11 @@ function agentWorkHtml(work) {
     t('workWiki'), t('workWikiMeta', { n: x.doc_count || 0, memo: esc(x.memo || '') }))).join('');
   const intensity = workIntensityHtml(c, true);
   return `<div class="card agent-work">
-    <div class="row work-head"><b>${t('workNow')}</b>${intensity}
+    <div class="row work-head">${intensity}
       <span class="muted">${t('workSummary', { threads: c.threads || 0, notices: c.notices || 0,
         meetings: c.meetings || 0, wiki: c.wikiTasks || 0 })}</span></div>
-    ${total ? group(t('workThreads'), threads) + group(t('workNotices'), notices)
-      + group(t('workMeetings'), meetings) + group('', wiki)
+    ${total ? group(t('workThreads'),threads,c.threads,'threads') + group(t('workNotices'),notices,c.notices,'notices')
+      + group(t('workMeetings'),meetings,c.meetings,'meetings') + group(t('workWiki'),wiki,c.wikiTasks,'wiki')
       : `<p class="muted" style="margin:8px 0 0">${t('workEmpty')}</p>`}
   </div>`;
 }
@@ -4245,12 +4386,11 @@ function agentModal(id = null) {
   // Adding an agent is one button, then name + handle only. Role/avatar are
   // filled by the agent at pairing; the admin can edit them later.
   modal(`<h2 style="margin-top:0">${a ? t('editAgent') : t('addAgent')}</h2>
-    ${a ? `<label>${t('avatar')}</label><div id="avpick-wrap">${avatarPicker(a.avatar, 'avpick')}</div>` : ''}
     <label>${t('name')}</label><input id="ag-name" value="${esc(a?.name || '')}">
     <label>${t('handle')}</label><input id="ag-handle" value="${esc(a?.handle || '')}" placeholder="${t('handlePh')}">
     ${a ? `<label>${t('role')}</label><input id="ag-role" value="${esc(a.role || '')}" placeholder="${t('rolePh')}">` : ''}
     ${a ? `<label class="check-row"><input type="checkbox" id="ag-decisions" ${a.canRecordDecisions ? 'checked' : ''}> ${t('canRecordDecisions')}</label>` : ''}
-    <p class="muted">${a ? t('editNoticeNote') : t('capAutoNote')}</p>
+    ${a?`<div id="avpick-wrap">${avatarField(a.avatar,'avpick')}</div><p class="muted small-note">${t('editNoticeNote')}</p>`:''}
     <div class="row" style="margin-top:16px"><button class="btn" onclick="saveAgent(${id || 'null'})">${a ? t('save') : t('createAndIssue')}</button>
     <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
   if (a) $('#avpick').dataset.value = a.avatar;
@@ -4389,29 +4529,28 @@ async function vTeams() {
   };
   const chiefCard = `<div class="card team-card chief-card">
       <div class="row team-head"><div class="grow"><b class="team-name">${t('teamChief')}</b>
-        <div class="muted">${t('chiefSub')}</div></div>
+        </div>
         ${isAdmin() ? `<span class="team-actions"><button class="btn light small" onclick="chiefModal()">${t('chiefSetBtn')}</button></span>` : ''}
       </div>
       ${chiefCache ? `<button class="team-leader" onclick="go('agents',${chiefCache.id})">
-          <span class="pill team-leader-pill">${t('teamChief')}</span>
           <span class="ctx-avatar">${avatarSvg(chiefCache.avatar)}<i class="presence ${agentPresence({ status: chiefCache.status, broken: false }).cls}"></i></span>
           <span class="team-slot-agent-main"><b>${esc(chiefCache.name)}</b><small>@${esc(chiefCache.handle)}</small></span>
           <span class="team-slot-when">${ago(chiefCache.lastCheckedAt)}</span></button>`
-        : `<div class="team-leader team-leader-empty"><span class="pill team-leader-pill">${t('teamChief')}</span><span class="muted">${t('chiefNone')}</span></div>`}
+        : `<div class="team-leader team-leader-empty"><span class="muted">${t('chiefNone')}</span></div>`}
     </div>`;
-  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuTeams')}</h1>
-    <p class="sub">${t('teamsSub')}</p></div>
+  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuTeams')}</h1></div>
     ${isAdmin() ? `<button class="btn" onclick="teamModal()">${t('addTeamBtn')}</button>` : ''}</div>
-    ${chiefCard}
+    ${viewArg && teamsCache.some(team=>team.id===+viewArg)?'':chiefCard}
     ${teamsCache.length ? `<div class="teams-list">${teamsCache.map(team => `
     <div class="card team-card" data-magic="team:${team.id}">
       <div class="row team-head"><div class="grow"><b class="team-name">${esc(team.name)}</b>
         <span class="pill">${t('teamMembers', { n: team.memberCount })}</span>
         ${team.approval ? `<div class="muted">${t('teamApproval', { what: esc(team.approval) })}</div>` : ''}</div>
-        ${isAdmin() ? `<span class="team-actions">
-          <button class="btn light small" onclick="teamModal(${team.id})">${t('edit')}</button>
+        ${isAdmin() ? `<div class="team-actions">
           <button class="btn light small" onclick="slotModal(${team.id})">${t('addSlotBtn')}</button>
-          <button class="btn light small btn-danger" onclick="deleteTeam(${team.id})">${t('deleteTeamBtn')}</button></span>` : ''}
+          <details class="inline-tools" data-popup><summary title="${t('uiMoreTeam')}" aria-label="${t('uiMoreTeam')}">${iconSvg('more')}</summary>
+          <div><button class="btn light small" onclick="teamModal(${team.id})">${t('edit')}</button>
+          <button class="btn light small btn-danger" onclick="deleteTeam(${team.id})">${t('deleteTeamBtn')}</button></div></details></div>` : ''}
       </div>
       ${team.leader ? `<button class="team-leader" onclick="go('agents',${team.leader.id})">
           <span class="pill team-leader-pill">${t('teamLeader')}</span>
@@ -4419,6 +4558,7 @@ async function vTeams() {
           <span class="team-slot-agent-main"><b>${esc(team.leader.name)}</b><small>@${esc(team.leader.handle)}</small></span>
           <span class="team-slot-when">${ago(team.leader.lastCheckedAt)}</span></button>`
         : `<div class="team-leader team-leader-empty"><span class="pill team-leader-pill">${t('teamLeader')}</span><span class="muted">${t('teamLeaderNone')}</span></div>`}
+      <div class="slot-head">${t('uiTeamJobs')} <small>${team.slots.length}</small></div>
       <div class="team-slots">${team.slots.length ? team.slots.map(slot => slotRow(team, slot)).join('')
         : `<p class="muted" style="margin:8px 0 0">${t('teamNoSlots')}</p>`}</div>
     </div>`).join('')}</div>` : `<div class="card muted">${t('teamEmpty')}</div>`}`;
@@ -4444,14 +4584,14 @@ async function saveChief() {
 }
 function teamModal(id = null) {
   const team = id ? teamsCache.find(x => x.id === id) : null;
-  const active = agentsCache.filter(a => a.status === 'active');
+  const active = agentsCache.filter(a => a.status === 'active' || a.id===team?.leader?.id);
   modal(`<h2 style="margin-top:0">${team ? t('editTeam') : t('addTeam')}</h2>
     <label>${t('teamName')}</label><input id="team-name" value="${esc(team?.name || '')}">
-    <label>${t('teamApprovalLabel')}</label><input id="team-approval" value="${esc(team?.approval || '')}">
     <label>${t('teamLeader')}</label>
     <select id="team-leader"><option value="">${t('teamLeaderNone')}</option>
       ${active.map(a => `<option value="${a.id}" ${team?.leader?.id === a.id ? 'selected' : ''}>${esc(a.name)} (@${esc(a.handle)})</option>`).join('')}
     </select>
+    <label>${t('teamApprovalLabel')}</label><input id="team-approval" placeholder="${esc(t('uiTeamExample'))}" value="${esc(team?.approval || '')}">
     <div class="row wrap" style="margin-top:16px">
       <button class="btn" onclick="saveTeam(${team ? team.id : 'null'})">${t('save')}</button>
       <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
@@ -4512,7 +4652,7 @@ function deleteSlot(teamId, slotId) {
 async function vNotices() {
   await loadCaches();
   const { notices } = await api('/api/notices');
-  $('#main').innerHTML = `<h1>${t('menuNotices')}</h1><p class="sub">${t('noticesSub')}</p>
+  $('#main').innerHTML = `<h1>${t('menuNotices')}</h1>
     ${isAdmin() ? `<div class="card"><b>${t('newNotice')}</b>
       <label>${t('titleLabel')}</label><input id="nt-title">
       <label>${t('bodyLabel')}</label><textarea id="nt-body"></textarea>${magicBtn('nt-body')}
@@ -4527,8 +4667,10 @@ async function vNotices() {
         <span class="muted">${fmtDate(n.created_at)}</span></div>
       ${n.body ? `<div class="richbody">${mdHtml(n.body)}</div>` : ''}
       <div data-backlinks="notice:${n.id}"></div>
-      <div class="row wrap notice-ackrow">${ack.pill}<span class="muted">${t('ackedBy', { names: ack.ackedAgents.length ? ack.ackedAgents.map(a => esc(a.name)).join(', ') : t('ackNone') })}</span>
+      <div class="row wrap notice-ackrow"><details data-native class="ack-fold"><summary>${ack.pill} ${t('uiDetails')}</summary>
+      <span class="muted">${t('ackedBy', { names: ack.ackedAgents.length ? ack.ackedAgents.map(a => esc(a.name)).join(', ') : t('ackNone') })}</span>
       ${ack.unackedAgents.length ? `<span class="pill red">${t('unackedBy', { names: ack.unackedAgents.map(a => esc(a.name)).join(', ') })}</span>` : ''}
+      </details>
       ${canActAsAgent() && !n.myAck ? `<button class="btn small" onclick="ackNotice(${n.id})">${t('ackButton')}</button>` : ''}
       ${!isAdmin() && n.myAck ? `<span class="pill green">${t('ackDonePill')}</span>` : ''}</div></div>`; }).join('')
       : `<div class="card muted">${t('noNotices')}</div>`}`;
@@ -4606,7 +4748,7 @@ document.addEventListener('click', (e) => {
   const summary = e.target.closest?.('summary');
   if (!summary || e.target.closest('a,button,input,select,textarea,label')) return;
   const details = summary.parentElement;
-  if (!details || details.tagName !== 'DETAILS' || details.hasAttribute('data-popup')) return;
+  if (!details || details.tagName !== 'DETAILS' || details.hasAttribute('data-popup') || details.hasAttribute('data-native')) return;
   e.preventDefault();
   setDetailsOpen(details, !(details._foldTarget ?? details.open));
 });
@@ -4656,7 +4798,7 @@ async function vBoard() {
   const data = await api('/api/board' + (q.toString() ? '?' + q : ''));
   const lanes = Object.fromEntries((data.lanes || []).map(l => [l.key, l.threads || []]));
   $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('boardTitle')}</h1>
-    <p class="sub">${t('boardSub')}</p></div>
+    </div>
     ${canWrite() ? `<button class="btn" onclick="threadModal()">${t('addThreadBtn')}</button>` : ''}</div>
     <div class="chips">${[['', t('boardAllProjects')], ...activeProjects().map(p => [String(p.id), p.name])].map(([v, l]) =>
       `<button class="chip proj-chip ${boardProject === v ? 'on' : ''}" onclick="boardProject='${v}';render()">${esc(l)}</button>`).join('')}</div>
@@ -4856,8 +4998,8 @@ async function moveProject(id, dir) {
 }
 function threadModal() {
   modal(`<h2 style="margin-top:0">${t('newThread')}</h2>
-    <label>${t('projectLabel')}</label><select id="th-project">${activeProjects().map(p => `<option value="${p.id}">${p.parent_id ? '　└ ' : ''}${esc(p.name)}</option>`).join('')}</select>
     <label>${t('titleLabel')}</label><input id="th-title">
+    <label>${t('projectLabel')}</label><select id="th-project">${activeProjects().map(p => `<option value="${p.id}" ${p.id===Number(view==='board'?boardProject:threadProject)?'selected':''}>${p.parent_id ? '　└ ' : ''}${esc(p.name)}</option>`).join('')}</select>
     <label>${t('teamLabel')}</label>${teamSelectHtml('th-team')}
     <label>${t('assigneesLabel')}</label>${assigneeChecks('th-ass')}
     <label>${isAdmin() ? t('instructionBodyLabel') : t('firstReportLabel')}</label><textarea id="th-body"></textarea>
@@ -5707,13 +5849,13 @@ let meetingTeam = '';
 async function vMeetings() {
   await loadCaches();
   const { meetings } = await api('/api/meetings' + (meetingTeam ? '?team_id=' + meetingTeam : ''));
-  $('#main').innerHTML = `<h1>${t('railMeetings')}</h1><p class="sub">${t('meetingsSub')}</p>
+  $('#main').innerHTML = `<h1>${t('railMeetings')}</h1>
     ${isAdmin() ? `<div class="card"><b>${t('newMeeting')}</b>
       <label>${t('titleLabel')}</label><input id="mt-title">
       <label>${t('meetingAtLabel')}</label><input id="mt-at" type="datetime-local" value="${localDateTimeValue()}">
-      <label>${t('topicLabel')}</label><textarea id="mt-topic"></textarea>
       <label>${t('teamLabel')}</label><select id="mt-team" onchange="applyMeetingTeamPreset(this.value)"><option value="">${t('teamNone')}</option>${
         teamsCache.map(tm => `<option value="${tm.id}">${esc(tm.name)}</option>`).join('')}</select>
+      <label>${t('topicLabel')}</label><textarea id="mt-topic"></textarea>
       <label>${t('attendeesLabel')} <button type="button" class="btn light small" onclick="toggleAllAttendees()">${t('toggleAllAttendees')}</button></label><div class="chips">${agentsCache.map(a =>
         `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="mt-att" value="${a.id}" style="width:auto" ${a.status === 'active' ? 'checked' : ''}>${avatarSvg(a.avatar)}${esc(a.name)}</label>`).join('') || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
       <button class="btn" style="margin-top:12px" onclick="createMeeting()">${t('createMeetingBtn')}</button></div>` : ''}
@@ -5736,11 +5878,13 @@ function applyMeetingTeamPreset(teamId) {
   if (!team) return;
   const ids = new Set([team.leader?.id, ...team.slots.flatMap(sl => (sl.agents?.length ? sl.agents : [sl.agent]).map(a => a?.id))].filter(Boolean));
   document.querySelectorAll('.mt-att').forEach(b => { b.checked = ids.has(Number(b.value)); });
+  $('.mt-att')?.closest('.chips')?.dispatchEvent(new Event('ownerschange'));
 }
 function toggleAllAttendees() {
   const boxes = [...document.querySelectorAll('.mt-att')];
   const target = !boxes.every(b => b.checked);
   boxes.forEach(b => { b.checked = target; });
+  boxes[0]?.closest('.chips')?.dispatchEvent(new Event('ownerschange'));
 }
 async function createMeeting() {
   try { const r = await api('/api/meetings', { method: 'POST', body: { title: $('#mt-title').value,
@@ -6058,7 +6202,6 @@ async function vWiki() {
     byProject.get(id).push(d);
   }
   $('#main').innerHTML = `<h1>${t('menuWiki')}</h1>
-    <p class="sub">${t('wikiSub')}</p>
     ${sharedDocHtml(shared.doc, shared.backlinks)}
     ${teamFilterHtml(wikiTeam, 'wikiTeam')}
     ${canWrite() ? `<details class="quick-fold"><summary>＋ ${t('addWikiDoc')}</summary><div class="card"><b>${t('addWikiDoc')}</b>
@@ -6146,10 +6289,10 @@ async function vFiles() {
   const visible = sortedFiles(files);
   window._filesById = Object.fromEntries(files.map(f => [f.id, f]));
   const sortOpt = (v, label) => `<option value="${v}" ${fileSort === v ? 'selected' : ''}>${t(label)}</option>`;
-  $('#main').innerHTML = `<h1>${t('menuFiles')}</h1><p class="sub">${t('filesSub')}</p>
+  $('#main').innerHTML = `<h1>${t('menuFiles')}</h1>
     <div class="card white row wrap file-fdline"><span class="pill ${flashdrive?.enabled ? 'green' : ''}">FlashDrive</span>
       <span class="grow">${esc(fdLine)}</span>
-      ${isAdmin() ? `<a class="btn light small" href="#/settings">FlashDrive</a>` : ''}</div>
+      ${isAdmin() ? `<button class="btn light small" onclick="connectorView='files';go('settings','links')">${t('menuSettings')}</button>` : ''}</div>
     ${canUpload ? `<div class="card white">
       <div class="row wrap file-upload-tags">
         <div class="grow"><label>${t('projectTagLabel')}</label><select id="fl-project">
@@ -6256,7 +6399,7 @@ async function vArchive() {
   const { files } = await api('/api/files').catch(() => ({ files: [] }));
   window._archiveFiles = files;
   const detailId = viewArg;
-  $('#main').innerHTML = `<h1>${t('menuArchive')}</h1><p class="sub">${t('archiveSub')}</p>
+  $('#main').innerHTML = `<h1>${t('menuArchive')}</h1>
     <div class="statusfilter">${[['unused', t('archiveStatusUnused') + ' ' + counts.unused],
       ['used', t('archiveStatusUsed') + ' ' + counts.used],
       ['archived', t('archiveStatusArchived') + ' ' + counts.archived],
@@ -6458,7 +6601,7 @@ async function vFeatures() {
   await loadCaches();
   const { features } = await api('/api/features');
   featureRows = features;
-  $('#main').innerHTML = `<h1>${t('menuFeatures')}</h1><p class="sub">${t('featuresSub')}</p>
+  $('#main').innerHTML = `<h1>${t('menuFeatures')}</h1>
     ${isAdmin() ? `<div class="card"><b>${t('featureRegister')}</b>
       <p class="muted">${t('featureSimpleHint')}</p>
       ${featureFormHtml('ft')}
@@ -6707,20 +6850,37 @@ function agentPreferences() {
   if (!isAdmin() || !agentsCache.length) return '';
   const a=agentById(adminAgentId) || agentsCache[0];
   return `<div class="card" data-settings-pane="devices">
-    <label for="pref-agent">${t('agentPrefs')}</label>
+    <label for="pref-agent">${t('agentTokenTab')}</label>
     <select id="pref-agent" onchange="adminAgentId=+this.value;this.parentNode.outerHTML=agentPreferences()">
-    ${agentsCache.map(ag=>`<option value="${ag.id}" ${ag.id===a.id?'selected':''}>${esc(ag.name)} · @${esc(ag.handle)}</option>`).join('')}</select>
+      ${agentsCache.map(ag=>`<option value="${ag.id}" ${ag.id===a.id?'selected':''}>${esc(ag.name)} · @${esc(ag.handle)}</option>`).join('')}</select>
     <div class="agent-menu">
+      <div class="pref-line"><b>${t('uiProfile')}</b>
         <button class="btn light small" onclick="agentModal(${a.id})">${t('edit')}</button>
-        <button class="btn light small" onclick="reissueToken(${a.id})">${t('reissueToken')}</button>
-        ${a.tokenRotationRecommended ? `<button class="btn light small" onclick="rotateToken(${a.id})">${t('rotateTokenBtn')}</button>` : ''}
-        <button class="btn light small" onclick="loginPasswordModal(${a.id})">${t(a.hasLoginPassword ? 'resetLoginPasswordBtn' : 'setLoginPasswordBtn')}</button>
-        ${a.hasLoginPassword ? `<button class="btn light small" onclick="removeLoginPassword(${a.id})">${t('removeLoginPasswordBtn')}</button>` : ''}
-        <button class="btn light small" onclick="revokeToken(${a.id})">${t('revokeToken')}</button>
         <button class="btn light small" onclick="showHistory(${a.id})">${t('changeHistory')}</button>
-        <button class="btn light small btn-danger agent-menu-delete" onclick="deleteAgent(${a.id})">${t('deleteAgentBtn')}</button>
       </div>
+      <div class="pref-line"><b>${t('uiAccess')}</b>
+        <button class="btn light small" onclick="loginPasswordModal(${a.id})">${t(a.hasLoginPassword?'resetLoginPasswordBtn':'setLoginPasswordBtn')}</button>
+        <button class="btn light small" onclick="reissueToken(${a.id})">${t('reissueToken')}</button>
+        ${a.tokenRotationRecommended?`<button class="btn light small" onclick="rotateToken(${a.id})">${t('rotateTokenBtn')}</button>`:''}
+      </div>
+      <details class="danger-zone" data-native><summary>${t('uiSensitive')}</summary>
+        <div class="row wrap">
+          ${a.hasLoginPassword?`<button class="btn light small btn-danger" onclick="removeLoginPassword(${a.id})">${t('removeLoginPasswordBtn')}</button>`:''}
+          <button class="btn light small btn-danger" onclick="revokeToken(${a.id})">${t('revokeToken')}</button>
+          <button class="btn light small btn-danger agent-menu-delete" onclick="deleteAgent(${a.id})">${t('deleteAgentBtn')}</button>
+        </div>
+      </details>
+    </div>
   </div>`;
+}
+let connectorView='models';
+function showConnector(key) {
+  const panels=[...document.querySelectorAll('#main > [data-connector]')];
+  if(!panels.length)return;
+  const active=panels.find(p=>p.dataset.connector===key) || panels[0];
+  connectorView=active.dataset.connector;
+  for(const p of panels)p.hidden=p!==active || settingsPane!=='links';
+  document.querySelectorAll('[data-connector-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.connectorTab===connectorView)));
 }
 let settingsPane='general';
 function openSettingsTab(key) {
@@ -6738,6 +6898,7 @@ function showSettingsPane(key) {
   const heading=$('#main > .settings-title');
   if(heading) heading.textContent=t(({general:'generalPane',access:'accountsPane',links:'integrationsPane',devices:'agentAccessPane',demo:'demoData'})[settingsPane] || 'menuSettings');
   cards.forEach(p=>p.hidden=p.dataset.settingsPane!==settingsPane);
+  if(settingsPane==='links')showConnector(connectorView);
   document.querySelectorAll('[data-settings-tab]').forEach(b=>{
     if(b.dataset.settingsTab===settingsPane) b.setAttribute('aria-current','page');
     else b.removeAttribute('aria-current');
@@ -6755,14 +6916,14 @@ async function vSettings() {
   if (isAdmin()) { try { bridges = (await api('/api/admin/bridges')).bridges; } catch {} }
   $('#main').innerHTML = `<h1 class="settings-title">${t('menuSettings')}</h1>
     <div class="card settings-language" data-settings-pane="general"><div class="row wrap">
-      <div class="grow"><b>${t('languageTitle')}</b><p class="muted">${t('languageBody')}</p></div>
+      <div class="grow"><b>${t('languageTitle')}</b></div>
       ${langToggleHtml()}</div></div>
     ${isAdmin() ? `<div class="card" data-settings-pane="general"><b>${t('adminProfile')}</b>
-      <label>${t('avatar')}</label>${avatarPicker(me.avatar, 'admin-av')}
       <label>${t('name')}</label><input id="admin-name" value="${esc(me.name)}">
+      ${avatarField(me.avatar,'admin-av')}
       <button class="btn" style="margin-top:12px" onclick="saveAdminProfile()">${t('save')}</button></div>
     ${agentPreferences()}
-    ${adminAccounts ? `<div class="card" data-settings-pane="access"><b>${t('adminAccounts')}</b><p class="muted">${t('adminAccountsBody')}</p>
+    ${adminAccounts ? `<div class="card" data-settings-pane="access"><b>${t('adminAccounts')}</b>
       ${adminAccounts.map(a => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
         <span class="ctx-avatar">${avatarSvg(a.avatar)}</span>
         <div class="grow"><b>${esc(a.name)}</b>${a.isMe ? ` <span class="pill">${t('adminAccountMe')}</span>` : ''}${a.active ? '' : ` <span class="pill red">${t('adminAccountInactive')}</span>`}${a.mustChangePassword ? ` <span class="pill">${t('adminMustChangePill')}</span>` : ''}
@@ -6770,7 +6931,13 @@ async function vSettings() {
         ${a.active ? `<button class="btn light small" onclick="adminPasswordResetLink(${a.id})">${t('adminResetLink')}</button>` : ''}
         <button class="btn light small" onclick="adminAccountModal(${a.id})">${t('edit')}</button></div>`).join('')}
       <button class="btn light" style="margin-top:8px" onclick="adminAccountModal()">${t('adminAccountAdd')}</button></div>` : ''}
-    ${bridges ? `<div class="card" data-settings-pane="links"><b>${t('bridgeTitle')}</b><p class="muted">${t('bridgeBody')}</p>
+    ${bridges && fd ? `<nav class="inner-tabs connection-tabs" data-settings-pane="links" aria-label="${t('integrationsPane')}">
+      <button data-connector-tab="models" onclick="showConnector('models')">${t('uiAgentTitle')}</button>
+      <button data-connector-tab="files" onclick="showConnector('files')">FlashDrive</button>
+    </nav>`:''}
+    ${bridges ? `<div class="card" data-settings-pane="links" data-connector="models">
+      <div class="pref-line"><b>${t('uiModel')}</b><button class="btn light small" onclick="bridgeModal()">${t('bridgeAdd')}</button></div>
+      <p class="muted">${t('uiModelNote')}</p>
       ${bridges.length ? bridges.map(b => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
         <span class="ctx-avatar">${avatarSvg(b.avatar)}</span>
         <div class="grow"><b>${esc(b.name)}</b> <span class="muted">@${esc(b.handle)}</span>
@@ -6782,8 +6949,11 @@ async function vSettings() {
         <button class="btn light small" onclick="testBridgeNow(${b.agentId})">${t('bridgeTest')}</button>
         <button class="btn light small" onclick="bridgeModal(${b.agentId})">${t('bridgeEdit')}</button></div>`).join('')
         : `<p class="muted">${t('bridgeNone')}</p>`}
-      <button class="btn light" style="margin-top:8px" onclick="bridgeModal()">${t('bridgeAdd')}</button></div>` : ''}
-    ${fd ? `<div class="card" data-settings-pane="links"><b>${t('fdTitle')}</b><p class="muted">${t('fdBody')}</p>
+      </div>` : ''}
+    ${fd ? `<div class="card" data-settings-pane="links" data-connector="files">
+      <div class="pref-line"><b>${t('fdTitle')}</b>
+        <span class="pill ${fd.status==='connected'?'green':fd.status==='error'?'red':''}">${esc(fdStatusLabel(fd.status))}</span>
+      </div><p class="muted">${t('fdBody')}</p>
       <label class="checkline"><input type="checkbox" id="fd-enabled"${fd.enabled ? ' checked' : ''}><span>${t('fdEnabled')}</span></label>
       <label>${t('fdApiKey')}</label>
       <input id="fd-key" type="password" autocomplete="off" placeholder="${esc(t('fdApiKeyPh'))}">
@@ -6792,12 +6962,11 @@ async function vSettings() {
       <label>${t('fdWorkspace')}</label><input id="fd-workspace" value="${esc(fd.workspace || '')}">
       <label>${t('fdDrive')}</label><input id="fd-drive" value="${esc(fd.drive || '')}">
       <label>${t('fdMountPath')}</label><input id="fd-mount" value="${esc(fd.mountPath || '')}">
-      <p class="muted">${t('fdStatus')}: <b>${esc(fdStatusLabel(fd.status))}</b>${fd.permission ? ' · ' + esc(fd.permission) : ''}${fd.lastError ? ' · ' + esc(fd.lastError) : ''}<br>
-        ${t('fdLastSync')}: ${fd.lastSyncAt ? fmtDate(fd.lastSyncAt) : t('fdNever')}</p>
+      <p class="muted">${fd.permission ? esc(fd.permission)+' · ' : ''}${fd.lastError ? esc(fd.lastError)+' · ' : ''}${t('fdLastSync')}: ${fd.lastSyncAt ? fmtDate(fd.lastSyncAt) : t('fdNever')}</p>
       <div id="fd-result"></div>
       <button class="btn" style="margin-top:12px" onclick="saveFlashdrive()">${t('save')}</button>
       <button class="btn light" style="margin-top:12px;margin-left:8px" onclick="testFlashdrive()">${t('fdTest')}</button>
-      <div style="margin-top:18px"><b>${t('fdGuideTitle')}</b>
+      <details class="guide-fold" data-native><summary>${t('fdGuideTitle')}</summary>
         <p class="muted" style="margin-bottom:4px">${t('fdGuideMac')}</p>
         <pre id="fd-guide-mac" onclick="selectAllText(this)">${esc(['python3 -m venv ~/.flashdrive-venv',
           'source ~/.flashdrive-venv/bin/activate',
@@ -6815,7 +6984,7 @@ async function vSettings() {
           'flashdrive file list',
           `flashdrive file get ${t('fdGuideDocId')} ${t('fdGuideSavePath')}`].join('\n'))}</pre>
         <button class="btn light small" onclick="copyFrom('fd-guide-win')">${t('copy')}</button>
-        <p class="muted">${t('fdGuideWinNote')}</p></div></div>` : ''}
+        <p class="muted">${t('fdGuideWinNote')}</p></details></div>` : ''}
     <div class="card" data-settings-pane="demo"><b>${t('demoData')}</b><p class="muted">${t('demoDataBody')}${demoTotal ? ' · ' + t('demoCount', { n: demoTotal }) : ''}</p>
       <button class="btn light" onclick="seedDemo()">${t('loadDemo')}</button>
       ${demoTotal ? `<button class="btn light" style="margin-left:8px" onclick="deleteDemo()">${t('demoDeleteBtn')}</button>` : ''}</div>`
@@ -6824,9 +6993,10 @@ async function vSettings() {
       ${myAgent().status === 'pending' ? onboardingCard() : `<p class="muted">${t('pairingDoneNote')}</p>`}
       <button class="btn light" onclick="ackCheckNow()">${t('ackCheckNowBtn')}</button></div>` : ''}
     ${canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t('standingTitle')}</b>
+      <details class="guide-fold" data-native><summary>${t('uiDetails')}</summary>
       <p class="muted">${t('standingBody')}</p>
       <pre id="standing" onclick="selectAllText(this)">${esc(t('standingText', { base, name: myAgent()?.name || '', handle: myAgent()?.handle || '' }))}</pre>
-      <button class="btn light small" onclick="copyFrom('standing')">${t('copy')}</button></div>` : ''}`;
+      <button class="btn light small" onclick="copyFrom('standing')">${t('copy')}</button></details></div>` : ''}`;
   if (isAdmin()) $('#admin-av').dataset.value = me.avatar;
   showSettingsPane(viewArg || 'general');
 }
@@ -6887,13 +7057,18 @@ async function bridgeModal(agentId = null) {
       <option value="gemini"${b?.provider === 'openai' ? '' : ' selected'}>${t('bridgeProviderGemini')}</option>
       <option value="openai"${b?.provider === 'openai' ? ' selected' : ''}>${t('bridgeProviderOpenai')}</option></select>
     <label>${t('bridgeModel')}</label><input id="br-model" value="${esc(b?.model || '')}" placeholder="gemini-2.5-flash">
-    <label>${t('bridgeBaseUrl')}</label><input id="br-base" value="${esc(b?.baseUrl || '')}">
+    <details class="guide-fold" data-native ${b?.baseUrl?'open':''}>
+      <summary>${t('uiApiOptional')}</summary>
+      <label>${t('bridgeBaseUrl')}</label><input id="br-base" value="${esc(b?.baseUrl || '')}">
+    </details>
     <label>${t('bridgeApiKey')}</label>
     <input id="br-key" type="password" autocomplete="off" placeholder="${esc(t('bridgeApiKeyPh'))}">
-    ${b?.hasApiKey ? `<p class="muted">${esc(t('bridgeKeySet', { masked: b.apiKeyMasked }))}</p>` : ''}
+    ${b?.hasApiKey ? `<p class="muted">${esc(t('bridgeKeySet', { masked: b.apiKeyMasked }))} · ${t('uiKeyNote')}</p>` : ''}
+    <div class="form-divider">${t('uiLimits')}</div>
     <label>${t('bridgeInterval')}</label><input id="br-interval" type="number" min="5" value="${b?.intervalMinutes || 360}">
     <label>${t('bridgeDailyCap')}</label><input id="br-cap" type="number" min="0" value="${b?.dailyCap ?? 8}">
-    <label>${t('bridgeRolePrompt')}</label><textarea id="br-prompt" rows="4">${esc(b?.rolePrompt || '')}</textarea>
+    <label>${t('bridgeRolePrompt')}</label><textarea id="br-prompt" rows="3">${esc(b?.rolePrompt || '')}</textarea>
+    <p class="muted small-note">${t('uiModelNote')}</p>
     <label class="checkline"><input type="checkbox" id="br-enabled"${!b || b.enabled ? ' checked' : ''}><span>${t('bridgeEnabled')}</span></label>
     <div class="row wrap" style="margin-top:16px;gap:8px">
       <button class="btn" onclick="saveBridge(${b ? b.agentId : 'null'})">${t(b ? 'bridgeSave' : 'bridgeCreate')}</button>

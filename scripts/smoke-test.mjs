@@ -2925,8 +2925,8 @@ try {
     r.text.includes('vFeatures') && r.text.includes('submitSkillTest') &&
     r.text.includes('skillBadges') && r.text.includes('featureAdoption'));
   check('feature form is simple by default with collapsed advanced settings',
-    r.text.includes('에이전트 작업 규칙을 알리고, 확인·실습 여부를 추적합니다.') &&
-    r.text.includes('Announce working rules to your agents') &&
+    r.text.includes('등록하면 모든 에이전트에게 공지가 전송됩니다.') &&
+    r.text.includes('Publishing notifies all agents.') && r.text.includes("t('featureSimpleHint')") &&
     r.text.includes('featureFormHtml') && r.text.includes('advanced-settings') &&
     r.text.includes('editFeature') &&
     r.text.indexOf('-name"') < r.text.indexOf('advanced-settings') &&
@@ -3086,6 +3086,18 @@ try {
     appJs.includes('회의실 채팅방에 접속해') && appJs.includes('join its chat room') &&
     appJs.includes('종료 선언까지 접속을 유지') && appJs.includes('stay connected until the admin declares') &&
     !appJs.includes('채팅방은 없습니다') && !appJs.includes('No chat room'));
+  check('agent detail separates work, activity, checks and profile without losing controls',
+    ['work','activity','checks','profile'].every(k => appJs.includes('data-agent-panel="'+k+'"')) &&
+    appJs.includes('selectAgentSection(key)') && appJs.includes('class="danger-zone"') &&
+    appJs.includes('openAgentPreferences(') && appJs.includes('showHistory('));
+  check('inline editors are opt-in and can be opened directly from Create',
+    appJs.includes('setupEditor(canvas)') && appJs.includes('prepareFields(dialog)') &&
+    ['notices','meetings','features','archive'].every(k=>appJs.includes("showEditor('"+k+"')")) &&
+    appJs.includes('ownerschange') && appJs.includes('class="ack-fold"'));
+  check('connection switch preserves forms, labels the save operation and folds the guide',
+    appJs.includes('showConnector(key)') && appJs.includes('data-connector="models"') &&
+    appJs.includes('data-connector="files"') && appJs.includes('class="guide-fold"') &&
+    appJs.includes('저장 후 연결 테스트') && appJs.includes('Save & test connection'));
   check('agent detail: aligned menu, small cap chips, activity log column (KO/EN)',
     appJs.includes('agentActivityHtml') && appJs.includes('agent-menu-delete') &&
     appJs.includes('접속·활동 기록') && appJs.includes('Access & activity log') &&
