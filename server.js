@@ -795,23 +795,19 @@ else if (getSetting('admin_avatar') === 'mascot' && getSetting('admin_profile_se
 // them stays empty until the admin builds teams by hand); the flag keeps
 // a deliberate delete-all from re-seeding on restart.
 const TEAM_SEED = [
+  // Leader + members only: work is not split into job slots; the leader
+  // assigns each task to a member. One '팀원' slot holds the members.
   { name: '전략·검증팀', approval: '검증이 끝난 제안 및 의사결정', leader: 'instinct', slots: [
-    ['트렌드·독립 검증', ['cue','instinct']], ['후보·근거 조사', ['fo']],
-    ['자료 확인·검수 규칙', ['keyring']]] },
-  { name: '영업팀', approval: '발송·가격·제안 조건', leader: 'Dot', slots: [
-    ['승인 후 발송·회신 추적', ['Dot','pally']], ['대상 발굴·샘플', ['eazo']],
-    ['연락처·제안 검증', ['kydanet']]] },
+    ['팀원', ['cue', 'fo', 'keyring']]] },
+  { name: '영업팀', approval: '발송·가격·제안 조건·결제·예약 확정', leader: 'Dot', slots: [
+    ['팀원', ['pally', 'eazo', 'kydanet', 'keyring', 'momo', 'airbot']]] },
   { name: '콘텐츠팀', approval: '외부 게시·배포', leader: 'pickle', slots: [
-    ['이미지·영상 제작', ['pickle']], ['원고·채널별 편집', ['vooy','momo']]] },
+    ['팀원', ['vooy', 'momo']]] },
   { name: '감사·교육팀', approval: '수정에서 배우기', leader: 'airbot', slots: [
-    ['산출물 검사 (영업·콘텐츠)', ['cue','instinct']],
-    ['수정→규칙 누적', ['keyring','muse']], ['Ywiky 에 추가', ['Dot']]] },
-  { name: '운영팀', approval: '결제·예약 확정·외부 발송', leader: 'keyring', slots: [
-    ['예약·전화', ['keyring']], ['구매·결제 준비', ['momo']],
-    ['메일·일정·연락', ['airbot']]] },
+    ['팀원', ['cue', 'instinct', 'keyring', 'Dot']]] },
   // Production (CLI coding agents) stays empty until CLI linking exists.
   { name: '생산팀', approval: '배포·삭제', leader: null, slots: [
-    ['코딩·개발 (CLI 연동 예정)', []]] },
+    ['팀원', []]] },
 ];
 function seedTeams() {
   if (getSetting('teams_seeded') === '1') return;
@@ -824,7 +820,7 @@ function seedTeams() {
     try {
       TEAM_SEED.forEach((t, ti) => {
         const tid = Number(db.prepare('INSERT INTO teams(name,approval,sort_order,leader_agent_id) VALUES(?,?,?,?)')
-          .run(t.name, t.approval, ti + 1, byHandle.get(t.leader.toLowerCase()) ?? null).lastInsertRowid);
+          .run(t.name, t.approval, ti + 1, (t.leader ? byHandle.get(t.leader.toLowerCase()) : null) ?? null).lastInsertRowid);
         t.slots.forEach(([title, handles], si) => {
           const ownerIds = handles.map(h => byHandle.get(h.toLowerCase())).filter(Boolean);
           const slotId = Number(db.prepare('INSERT INTO team_slots(team_id,title,agent_id,sort_order) VALUES(?,?,?,?)')
@@ -852,7 +848,7 @@ function seedTeamLeaders() {
     const row = db.prepare('SELECT id, leader_agent_id FROM teams WHERE name=?').get(t.name);
     if (!row) { pending = true; continue; } // seeded teams not created yet
     if (row.leader_agent_id) continue;
-    const leaderId = byHandle.get(t.leader.toLowerCase());
+    const leaderId = t.leader ? byHandle.get(t.leader.toLowerCase()) : null;
     if (leaderId) db.prepare('UPDATE teams SET leader_agent_id=? WHERE id=? AND leader_agent_id IS NULL').run(leaderId, row.id);
     else pending = true; // leader agent not registered yet; retry next boot
   }
@@ -862,8 +858,7 @@ seedTeamLeaders();
 // One-time team tidy (2027-01-01): Park rebuilt the site around chief ->
 // team leaders assigning work. Bring existing installs to the final roster:
 // drop generic member slots, unassign the held Gemini bridge, empty the
-// production team until CLI linking exists, and add the operations team
-// (booking / calls / purchases / sending). Only runs when the known agents
+// production team until CLI linking exists. Only runs when the known agents
 // exist, so a fresh install is untouched; the flag makes it run once.
 function organizeTeams20270101() {
   if (getSetting('teams_organized_20270101') === '1') return;
@@ -926,12 +921,6 @@ function organizeTeams20270101() {
       db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(oldAudit.id);
       db.prepare('DELETE FROM team_slots WHERE id=?').run(oldAudit.id);
     }
-    const ops = ensureTeam('운영팀', '결제·예약 확정·외부 발송', 'keyring');
-    if (!ops.leader_agent_id && byHandle.has('keyring'))
-      db.prepare('UPDATE teams SET leader_agent_id=? WHERE id=?').run(byHandle.get('keyring'), ops.id);
-    ensureSlot(ops.id, '예약·전화', ['keyring']);
-    ensureSlot(ops.id, '구매·결제 준비', ['momo']);
-    ensureSlot(ops.id, '메일·일정·연락', ['airbot']);
     // Production stays empty (planned) until CLI agents can link.
     const prod = ensureTeam('생산팀', '배포·삭제', null);
     db.prepare('UPDATE teams SET leader_agent_id=NULL, approval=? WHERE id=?')
@@ -946,6 +935,73 @@ function organizeTeams20270101() {
   setSetting('teams_organized_20270101', '1');
 }
 organizeTeams20270101();
+
+// One-time flatten (2027-01-01, Park): teams are leader + members only.
+// Work is not split into job slots; the leader assigns each task. The
+// operations team folds into sales (booking / calls / purchases / sending
+// are sales work), keeping its members. Only runs on the known roster so a
+// clone user's own slot layout is never flattened by an update.
+function flattenTeams20270101() {
+  if (getSetting('teams_flattened_20270101') === '1') return;
+  const byHandle = new Map(db.prepare('SELECT id, handle FROM agents').all()
+    .map(a => [a.handle.toLowerCase(), a.id]));
+  if (!byHandle.has('muse') || !byHandle.has('dot')) return;
+  const chiefId = Number(getSetting('chief_agent_id')) || null;
+  const teamByName = name => db.prepare(
+    'SELECT * FROM teams WHERE name=? AND merged_into IS NULL').get(name);
+  db.exec('BEGIN');
+  try {
+    const sales = teamByName('영업팀');
+    const ops = teamByName('운영팀');
+    if (sales && ops) {
+      // Members move to sales; work items follow; the team merges away so
+      // old links resolve to sales.
+      const memberSlot = db.prepare(
+        "SELECT id FROM team_slots WHERE team_id=? AND title IN ('팀원','Members') AND retired=0").get(sales.id);
+      const target = memberSlot?.id || Number(db.prepare(
+        'INSERT INTO team_slots(team_id,title,sort_order) VALUES(?,?,1)').run(sales.id, '팀원').lastInsertRowid);
+      for (const slot of db.prepare('SELECT id, agent_id FROM team_slots WHERE team_id=?').all(ops.id)) {
+        const ids = db.prepare('SELECT agent_id FROM team_slot_agents WHERE slot_id=?').all(slot.id)
+          .map(r => r.agent_id);
+        if (!ids.length && slot.agent_id) ids.push(slot.agent_id);
+        ids.forEach((aid, i) => db.prepare(
+          'INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,?)')
+          .run(target, aid, 100 + i));
+      }
+      for (const table of ['threads', 'meetings', 'wiki_docs', 'wiki_tasks', 'deliverables', 'files'])
+        db.prepare(`UPDATE ${table} SET team_id=? WHERE team_id=?`).run(sales.id, ops.id);
+      db.prepare('UPDATE teams SET merged_into=? WHERE id=?').run(sales.id, ops.id);
+      db.prepare("UPDATE teams SET approval='발송·가격·제안 조건·결제·예약 확정' WHERE id=?").run(sales.id);
+    }
+    // Every team: one '팀원' slot with the members (leader and chief sit
+    // above the list, not in it). Job slots go away, people stay.
+    for (const team of db.prepare('SELECT * FROM teams WHERE merged_into IS NULL').all()) {
+      const members = [];
+      for (const slot of db.prepare(
+        'SELECT id, agent_id FROM team_slots WHERE team_id=? ORDER BY sort_order, id').all(team.id)) {
+        const ids = db.prepare(
+          'SELECT agent_id FROM team_slot_agents WHERE slot_id=? ORDER BY sort_order, agent_id')
+          .all(slot.id).map(r => r.agent_id);
+        if (!ids.length && slot.agent_id) ids.push(slot.agent_id);
+        for (const aid of ids)
+          if (aid !== team.leader_agent_id && aid !== chiefId && !members.includes(aid)) members.push(aid);
+      }
+      for (const slot of db.prepare('SELECT id FROM team_slots WHERE team_id=?').all(team.id)) {
+        db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(slot.id);
+        db.prepare('DELETE FROM team_slots WHERE id=?').run(slot.id);
+      }
+      const slotId = Number(db.prepare(
+        'INSERT INTO team_slots(team_id,title,agent_id,sort_order) VALUES(?,?,?,1)')
+        .run(team.id, '팀원', members[0] ?? null).lastInsertRowid);
+      members.forEach((aid, i) => db.prepare(
+        'INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,?)')
+        .run(slotId, aid, i));
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  setSetting('teams_flattened_20270101', '1');
+}
+flattenTeams20270101();
 // Public base URL for pairing instructions: PUBLIC_URL env wins (set it on
 // Render/Railway/Fly/Docker behind a domain), otherwise derive from the
 // request Host so a real deployment never hands agents a localhost address.
@@ -1400,11 +1456,14 @@ function pendingPairing(agentId) {
   if (!row) return null;
   return { expiresAt: new Date(row.expires_at).toISOString(), expired: row.expires_at < Date.now() };
 }
-// Performance is an outcome-quality indicator, not an activity/online score.
-// Window: today's Shanghai calendar date + the preceding 29 dates.
-// One thread has one vote, regardless of how many records/cases it contains.
-// Explicit decision outcomes outrank a completion check on the same thread.
-// A reviewer is credited for distinct reviews, never merely for being online.
+// Performance starts at 0 and only moves on recorded outcomes, so scores
+// spread out instead of bunching near the top (the old per-thread average
+// put almost everyone at 95-100). Window: today's Shanghai calendar date
+// + the preceding 29 dates. Points, capped at 100 and floored at 0:
+//   approved decision case +12, thread completed by someone else +8,
+//   distinct review/inspection +3, returned for rework -6, rejected -15.
+// A thread counts once for completion no matter how many records it holds;
+// decision cases count once each. Reports alone earn nothing.
 function teamPerformance() {
   const { since, today, now } = db.prepare(`SELECT
     datetime('now','+8 hours','start of day','-29 days','-8 hours') since,
@@ -1465,19 +1524,16 @@ function teamPerformance() {
   }
   const out={};
   for(const [aid,a] of people){
-    const ratings=new Map();
     let approved=0,rejected=0,returned=0;
-    for(const {thread,outcome} of a.decisions.values()){
+    for(const {outcome} of a.decisions.values()){
       if(outcome==='approve')approved++;
       else if(outcome==='reject')rejected++;
       else returned++;
-      if(!ratings.has(thread))ratings.set(thread,[]);
-      ratings.get(thread).push({approve:100,reject:0,returned:40}[outcome]);
     }
-    for(const tid of a.completed)if(!ratings.has(tid))ratings.set(tid,[95]);
-    const sample=ratings.size;
-    const total=[...ratings.values()].reduce((sum,v)=>sum+v.reduce((s,x)=>s+x,0)/v.length,0);
-    out[aid]={ score:sample ? Math.round(total/sample) : null,
+    const points=approved*12 + a.completed.size*8 + a.reviewed.size*3
+      - returned*6 - rejected*15;
+    const sample=a.completed.size + a.decisions.size + a.reviewed.size;
+    out[aid]={ score:Math.max(0,Math.min(100,points)), points,
       sample, completed:a.completed.size, approved,rejected,returned,
       reports:a.reports.size, reviewed:a.reviewed.size, windowDays:30, through:today };
   }
@@ -1734,36 +1790,36 @@ const AGENT_PRESETS = [
     promptNote: '너는 총괄이다. 관리자는 너에게만 지시하고, 너는 팀장들에게 나눠 배정하며, 팀장 보고를 취합해 관리자에게 하나로 보고한다.' },
   { id: 'codex-dot', name: '코덱스 닷', handle: 'Dot', product: 'ChatGPT (Codex)',
     acquireUrl: 'https://chatgpt.com', role: '영업 실행 · 조사·검증·보고',
-    team: '영업팀', slot: '승인 후 발송·회신 추적', intervalMinutes: 30,
-    promptNote: '영업팀장이다. 팀 업무는 네가 칸별로 배정하고, 발송·가격·제안 조건은 관리자 승인 후에만 진행한다.' },
+    team: '영업팀', slot: '팀원', intervalMinutes: 30,
+    promptNote: '영업팀장이다. 팀 업무(영업과 예약·전화·구매·발송 운영 업무)는 네가 팀원에게 배정하고, 발송·가격·제안 조건·결제·예약 확정은 관리자 승인 후에만 진행한다.' },
   { id: 'gemini-bridge', name: 'Gemini', handle: 'gemini', product: 'Gemini (Google)',
     acquireUrl: 'https://gemini.google.com', role: '자료 조사·보조 (브리지)',
     team: null, slot: null, intervalMinutes: 360, bridge: true,
     promptNote: '단독 브라우저·저장소가 없는 모델은 설정의 브리지 에이전트로 연결한다. API 키가 필요하고, 새 일이 있을 때만 호출된다.' },
   { id: 'kydanet', name: '카이다넷', handle: 'kydanet', product: 'Kydanet',
     acquireUrl: 'https://kydanet.com', role: '연락처·제안 검증 · 리서치',
-    team: '영업팀', slot: '연락처·제안 검증', intervalMinutes: 360,
-    promptNote: '영업팀 연락처·제안 검증 칸이다. 확인 주기는 6시간이 기본이다.' },
+    team: '영업팀', slot: '팀원', intervalMinutes: 360,
+    promptNote: '영업팀 팀원이다. 업무는 팀장이 배정한다. 확인 주기는 6시간이 기본이다.' },
   { id: 'eazo', name: '하나', handle: 'eazo', product: 'Eazo',
     acquireUrl: 'https://eazo.ai', role: '대상 발굴·완성품 샘플',
-    team: '영업팀', slot: '대상 발굴·샘플', intervalMinutes: 120,
-    promptNote: '영업팀 대상 발굴·샘플 칸이다. 제안 전에 완성품 샘플을 먼저 만들어 첨부하는 방식이 기본이다.' },
+    team: '영업팀', slot: '팀원', intervalMinutes: 120,
+    promptNote: '영업팀 팀원이다. 업무는 팀장이 배정한다. 제안 전에 완성품 샘플을 먼저 만들어 첨부하는 방식이 기본이다.' },
   { id: 'airbot', name: '에어봇', handle: 'airbot', product: 'Airbot (Airspeed)',
     acquireUrl: 'https://airbots.ai', role: '감사·교육팀장 · 메일·일정 정리',
-    team: '감사·교육팀', slot: '메일·일정·연락', intervalMinutes: 360,
+    team: '감사·교육팀', slot: '팀원', intervalMinutes: 360,
     promptNote: '감사·교육팀장이다. 산출물 검사와 수정→규칙 누적을 챙기고, 만든 팀이 자기 산출물을 검사 완료로 표시하지 않게 한다.' },
   { id: 'collector', name: '수집 담당', handle: 'collector', product: '개인 에이전트 앱',
     acquireUrl: null, role: '후보 발굴·자료 수집·트렌드 스캔',
-    team: '전략·검증팀', slot: '후보·근거 조사', intervalMinutes: 120,
-    promptNote: '전략·검증팀 수집 칸이다. 매일 수집하고, 근거 링크와 함께 보고한다.' },
+    team: '전략·검증팀', slot: '팀원', intervalMinutes: 120,
+    promptNote: '전략·검증팀 팀원이다. 업무는 팀장이 배정한다. 매일 수집하고, 근거 링크와 함께 보고한다.' },
   { id: 'content-maker', name: '콘텐츠 제작', handle: 'maker', product: '개인 에이전트 앱',
     acquireUrl: null, role: '이미지·영상·원고 제작',
-    team: '콘텐츠팀', slot: '이미지·영상 제작', intervalMinutes: 60,
-    promptNote: '콘텐츠팀 제작 칸이다. 외부 게시는 관리자 승인 후에만 한다.' },
+    team: '콘텐츠팀', slot: '팀원', intervalMinutes: 60,
+    promptNote: '콘텐츠팀 팀원이다. 업무는 팀장이 배정한다. 외부 게시는 관리자 승인 후에만 한다.' },
   { id: 'operator', name: '운영 담당', handle: 'operator', product: '개인 에이전트 앱',
     acquireUrl: null, role: '예약·전화·구매·발송 처리',
-    team: '운영팀', slot: '예약·전화', intervalMinutes: 60,
-    promptNote: '운영팀이다. 예약·전화·구매·발송을 처리하되 결제·예약 확정·외부 발송은 관리자 승인 후에만 한다.' },
+    team: '영업팀', slot: '팀원', intervalMinutes: 60,
+    promptNote: '영업팀 팀원이다. 예약·전화·구매·발송 운영 업무를 처리하되 결제·예약 확정·외부 발송은 관리자 승인 후에만 한다. 업무는 팀장이 배정한다.' },
 ];
 function agentPresetsView() {
   const agents = db.prepare('SELECT id,name,handle,status FROM agents').all();
@@ -2122,7 +2178,7 @@ function notifyTeamLeaderThread(thread, teamId, actorName, actorAgentId = null, 
   if (!team?.leaderId || team.leaderId === actorAgentId || alreadyNotified.includes(team.leaderId)) return;
   db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'mention', ?, ?)")
     .run(`팀 스레드 · Team thread: ${thread.title}`,
-      `${actorName}님이 이 스레드를 ${team.name} 팀으로 지정했습니다. 팀장으로서 칸별로 나눠 배정하고 취합해 주세요.\n` +
+      `${actorName}님이 이 스레드를 ${team.name} 팀으로 지정했습니다. 팀장으로서 팀원에게 배정하고 취합해 주세요.\n` +
       `${actorName} tagged this thread for the ${team.name} team. As leader, split it by slot, assign it, and aggregate the report.\n` +
       `- 스레드 (thread): [[thread:${thread.id}]] ${thread.title}\n` +
       `- 팀 (team): ${team.name}`,
