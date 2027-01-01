@@ -385,6 +385,8 @@ try {
     r.status === 403 && r.json.error === 'Onboarding incomplete', JSON.stringify(r.json));
   r = await req('GET', '/api/threads', { token: tok1 });
   check('pending agent work endpoint -> 403', r.status === 403);
+  check('live stream requires a signed-in viewer', (await req('GET','/api/live/stream')).status===401);
+  check('pending agents cannot subscribe', (await req('GET','/api/live/stream',{token:tok1})).status===403);
   r = await req('POST', '/api/agent/intro', { token: tok1, body: { connectionType: 'api', intervalMinutes: 30,
     quietHours: '23:00-08:00', intro: '수집 담당', name: 'Hacked', handle: 'hacked',
     role: '수집·리서치', avatar: 'pickle',
@@ -1609,7 +1611,7 @@ try {
     r.json.items.every(i => typeof i.url === 'string' && i.url.startsWith(BASE + '/#/')));
   const appSrcLinks = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   check('frontend record route + direct-link highlight wired',
-    appSrcLinks.includes('focusEntryId') && appSrcLinks.includes("highlightKey = 'notice:'") &&
+    appSrcLinks.includes('focusEntryId') && appSrcLinks.includes("notices:'notice'") && appSrcLinks.includes("highlightKey=prefix[view]+':'+viewArg") &&
     appSrcLinks.includes('API 응답 객체의 url') && appSrcLinks.includes('API object url') &&
     appSrcLinks.includes('deleteThread(') && appSrcLinks.includes('deleteEntry(') &&
     appSrcLinks.includes('threadGoneTitle') && appSrcLinks.includes('canDeleteThread'));
@@ -3026,7 +3028,7 @@ try {
     appJs.includes('statusbar') && appJs.includes('statusNoticeUnacked') &&
     appJs.includes('statusParadeHtml') && appJs.includes('parade-agent') &&
     appJs.includes("go('agents',${a.id})") &&
-    appJs.includes('stroke="#111" stroke-width="2.3"'));
+    appJs.includes('brand-avatar') && appJs.includes('avatarSvg(who.avatar)'));
   check('no capability checkboxes anywhere; create is name+handle only',
     !appJs.includes('cap-check') && !appJs.includes('capChecks') && !appJs.includes('readCaps') &&
     appJs.includes("body = id") && appJs.includes('capAutoNote') &&
@@ -3101,7 +3103,7 @@ try {
   check('agent detail: aligned menu, small cap chips, activity log column (KO/EN)',
     appJs.includes('agentActivityHtml') && appJs.includes('agent-menu-delete') &&
     appJs.includes('접속·활동 기록') && appJs.includes('Access & activity log') &&
-    appJs.includes("api('/api/agents/' + sel.id)"));
+    appJs.includes("get('/api/agents/' + sel.id)"));
   r = await req('GET', '/style.css');
   check('agent detail stacked: work, edit, log below; intensity eq; mobile stacks',
     r.text.includes('.detailbar.agent-detail{display:block}') &&
@@ -3168,12 +3170,35 @@ try {
     r.text.includes('.lv-badge{flex:0 0 auto;border-radius:99px;padding:3px 10px;font-size:12px') &&
     r.text.includes('.agent-tile{display:flex;flex-direction:column;background:#f4f4f4;border:2px solid transparent;border-radius:20px;padding:14px 16px') &&
     r.text.includes('.agent-av{position:relative;width:40px;height:40px'));
-  check('stale tab self-refreshes when asset version changes',
+  check('new bundle does not automatically discard drafts',
     appJs.includes('checkAssetVersion') && appJs.includes("fetch('/api/version'") &&
-    appJs.includes('agentyr-reloaded-for'));
-  check('preview-style avatars and agent tiles',
-    ['person','muse','pickle','codex','instinct','pally','fo','cue','airbot','keyring','bird','pending']
-      .every(k => appJs.includes(k + ': `')) &&
+    appJs.includes("button.id='asset-update'") && !appJs.includes('agentyr-reloaded-for'));
+  check('workspace streams changes, patches stable records and sleeps when hidden',
+    appJs.includes("new EventSource('/api/live/stream?mode='") &&
+    appJs.includes('patchWorkspace(frame,reset)') && appJs.includes('preserveReadingPosition(root)') &&
+    appJs.includes('document.hidden') && appJs.includes("stream.addEventListener('changed'"));
+  {
+    const controller = new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),5000);
+    try{
+      const res=await fetch(BASE+'/api/live/stream?mode=admin',{headers:{Cookie:admin},signal:controller.signal});
+      const reader=res.body.getReader();
+      const read=async()=>new TextDecoder().decode((await reader.read()).value);
+      const ready=await read();
+      check('authenticated stream is unbuffered and private',res.status===200 && res.headers.get('cache-control').includes('no-store') &&
+        res.headers.get('x-accel-buffering')==='no' && ready.includes('event: ready'));
+      await req('POST','/api/ackCheck',{token:tok2});
+      let signal='';
+      while(!signal.includes('event: changed'))signal+=await read();
+      check('cross-session update sends only an empty invalidation',signal.includes('event: changed\ndata: {}\n\n') &&
+        signal.split('\n').filter(x=>x.startsWith('data:')).every(x=>x==='data: {}'));
+    }catch { check('workspace stream deadline',false); }
+    finally {clearTimeout(timeout);controller.abort();}
+  }
+  const marks=['admin','muse','pickle','codex','instinct','pally','fo','cue','airbot','keyring','kydanet','vooy','momo','eazo','gemini'];
+  check('local branded avatar files, aliases and overrides',marks.every(key=>
+    fs.readFileSync(path.join(root,'public','brands',key+'.png')).subarray(1,4).toString()==='PNG') &&
+    appJs.includes("handle==='dot'?'codex'") && !appJs.includes('AVATARS.mascot') &&
     appJs.includes('agent-tile') && appJs.includes('lv-badge') && appJs.includes('admin-bar') &&
     appJs.includes("capShortAuto: '무재승인'") && appJs.includes("capsMissing: '{n}개 측정 중: {list}'"));
   // server-generated notices are bilingual (canary + directory broadcast)

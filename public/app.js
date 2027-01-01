@@ -2248,56 +2248,33 @@ const SKILL_CAPS = () => ({
   archive: [t('capArchive'), t('capArchiveDesc')],
   magic: [t('capMagic'), t('capMagicDesc')],
 });
-// Black line-illustration avatars in the confirmed preview style: white
-// bodies, oval eyes + small smile, drawn large inside a round chip.
-// Original simple drawings; some inspired by familiar AI-service logo
-// shapes, not copied logo files. No solid-black blobs.
-const S = 'fill="none" stroke="#111" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"';
-const AVATARS = {
-  person: `<circle cx="24" cy="17" r="9" fill="#fff"/><path d="M15.5 15.5c.8-5.4 4.2-8 8.5-8s7.7 2.6 8.5 8c-2.4-3-5.2-4.4-8.5-4.4s-6.1 1.4-8.5 4.4Z" fill="#fff"/><circle cx="20.8" cy="17" r="1.4" fill="#111"/><circle cx="27.2" cy="17" r="1.4" fill="#111"/><path d="M21.4 20.6c1.6 1.3 3.6 1.3 5.2 0"/><path d="M8 43c1.6-8.4 7.6-12.5 16-12.5S38.4 34.6 40 43" fill="#fff"/>`,
-  mascot: `<path d="M24 5v5"/><circle cx="24" cy="4" r="2" fill="#111"/><path d="M24 10c-2.2 0-3.6 1.6-5 4.4L9.6 34c-1.1 2.3.4 4.6 3 4.6h5.2l6.2-6.4 6.2 6.4h5.2c2.6 0 4.1-2.3 3-4.6L29 14.4C27.6 11.6 26.2 10 24 10Z" fill="#fff"/><path d="M13.4 28.6C9.8 27.2 7 24.2 5.8 20.4M34.6 28.6c3.6-1.4 6.4-4.4 7.6-8.2"/><ellipse cx="20" cy="23" rx="1.9" ry="2.7" fill="#111"/><ellipse cx="28" cy="23" rx="1.9" ry="2.7" fill="#111"/><path d="M21 28.2c1.8 1.5 4.2 1.5 6 0"/><path d="M10.5 43h6M31.5 43h6"/>`,
-  muse: `<path d="M24 13V7"/><circle cx="24" cy="5" r="2.2" fill="#111"/><rect x="10" y="13" width="28" height="25" rx="8" fill="#fff"/><path d="M10 24H6.5M41.5 24H38"/><ellipse cx="19" cy="24" rx="1.9" ry="2.8" fill="#111"/><ellipse cx="29" cy="24" rx="1.9" ry="2.8" fill="#111"/><path d="M20.8 30c2 1.7 4.4 1.7 6.4 0"/><path d="M17 42.5h5M26 42.5h5"/>`,
-  pickle: `<path d="M27 5c6.5 1.5 10 8 9.6 17-.4 10-5.4 18.4-12.6 19.6C16.6 43 11.8 36.8 12 26 12.2 14.8 18.6 3.2 27 5Z" fill="#fff"/><circle cx="18" cy="13" r="1.6"/><circle cx="31" cy="17" r="1.3"/><circle cx="17" cy="33" r="1.4"/><ellipse cx="21.5" cy="22" rx="1.7" ry="2.5" fill="#111"/><ellipse cx="29.5" cy="22.5" rx="1.7" ry="2.5" fill="#111"/><path d="M22.4 28.4c1.7 1.4 3.9 1.4 5.6 0"/>`,
-  codex: `<path d="M15 34a8 8 0 0 1-1-15.9A11 11 0 0 1 35 15a8.5 8.5 0 0 1-1 19Z" fill="#fff"/><ellipse cx="20" cy="24" rx="1.7" ry="2.5" fill="#111"/><ellipse cx="28" cy="24" rx="1.7" ry="2.5" fill="#111"/><path d="M21 29c1.8 1.5 4.2 1.5 6 0"/><path d="M7 38h34"/><path d="M18 38l-2 5h16l-2-5"/>`,
-  instinct: `<circle cx="24" cy="10" r="5.5" fill="#fff"/><circle cx="22.2" cy="10" r="1.1" fill="#111"/><circle cx="25.8" cy="10" r="1.1" fill="#111"/><path d="M24 16v13M24 20l-8-5M24 20l8-6M24 29l-7 13M24 29l7 13"/>`,
-  pally: `<rect x="9" y="9" width="30" height="30" rx="10" fill="#fff"/><circle cx="16" cy="16" r="1.5"/><circle cx="24" cy="14.5" r="1.5"/><circle cx="32" cy="16" r="1.5"/><circle cx="14.5" cy="24" r="1.5"/><circle cx="33.5" cy="24" r="1.5"/><ellipse cx="20" cy="24" rx="1.8" ry="2.6" fill="#111"/><ellipse cx="28" cy="24" rx="1.8" ry="2.6" fill="#111"/><path d="M21 30c1.8 1.5 4.2 1.5 6 0"/><circle cx="17" cy="34" r="1.4"/><circle cx="24" cy="35.5" r="1.4"/><circle cx="31" cy="34" r="1.4"/>`,
-  fo: `<path d="M15 12V7h6v5M27 12V7h6v5"/><rect x="10" y="12" width="28" height="24" rx="5" fill="#fff"/><rect x="16.5" y="20" width="4.6" height="6" rx="1" fill="#111"/><rect x="26.9" y="20" width="4.6" height="6" rx="1" fill="#111"/><path d="M20.8 31c2 1.6 4.4 1.6 6.4 0"/><path d="M16 40v4M24 40v4M32 40v4"/>`,
-  cue: `<path d="M24 6l3 5 6-2 1 6 6 2-3 5 3 5-6 2-1 6-6-2-3 5-3-5-6 2-1-6-6-2 3-5-3-5 6-2 1-6 6 2Z" fill="#fff"/><circle cx="24" cy="24" r="8" fill="#fff"/><circle cx="24" cy="24" r="3" fill="#111"/><path d="M31 31l6 6"/>`,
-  airbot: `<path d="M24 5c6 8.5 13 15.5 13 23a13 13 0 1 1-26 0c0-7.5 7-14.5 13-23Z" fill="#fff"/><ellipse cx="19.5" cy="28" rx="1.8" ry="2.6" fill="#111"/><ellipse cx="28.5" cy="28" rx="1.8" ry="2.6" fill="#111"/><path d="M21 33.4c1.8 1.5 4.2 1.5 6 0"/><path d="M16 44h16"/>`,
-  keyring: `<path d="M11 15c-2-4 1-8 5-7M37 15c2-4-1-8-5-7"/><circle cx="17.5" cy="21" r="6.5" fill="#fff"/><circle cx="30.5" cy="21" r="6.5" fill="#fff"/><circle cx="17.5" cy="21" r="2" fill="#111"/><circle cx="30.5" cy="21" r="2" fill="#111"/><path d="M21.5 29l2.5 3 2.5-3"/><path d="M10 38c4.5-2 9.5-2 14 0 4.5-2 9.5-2 14 0v5c-4.5-2-9.5-2-14 0-4.5-2-9.5-2-14 0Z" fill="#fff"/>`,
-  bird: `<path d="M38 14c-3-4.5-8.5-7-14.5-6C14 9.5 8 17 8.5 25.5c.4 8 6.5 13.5 14.5 13.5 9 0 15-7 15-16.5V14Z" fill="#fff"/><path d="M38 14l7 3.5-7 3.5"/><circle cx="29" cy="19" r="2" fill="#111"/><path d="M14 27c4-3.5 9.5-3.5 13.5 0-2.5 4-6.5 6-10.5 5.5"/><path d="M20 39v4M27 39v4M16.5 43h7M23.5 43h7"/>`,
-  pending: `<rect x="10" y="10" width="28" height="28" rx="9" fill="#fff" stroke-dasharray="4.5 4"/><path d="M19.5 19.5a4.8 4.8 0 1 1 6.8 4.4c-1.5.7-2.3 1.7-2.3 3.6"/><circle cx="24" cy="32.5" r="1.7" fill="#111"/>`,
-  cat: `<path d="M12 17 10 6l10 6M36 17l2-11-10 6" fill="#fff"/><circle cx="24" cy="28" r="14.5" fill="#fff"/><ellipse cx="19" cy="27" rx="1.7" ry="2.5" fill="#111"/><ellipse cx="29" cy="27" rx="1.7" ry="2.5" fill="#111"/><path d="M22 32.5c1.2 1 2.8 1 4 0M5 29h6M37 29h6"/>`,
-  robot: `<path d="M24 13V7"/><circle cx="24" cy="5" r="2.2" fill="#111"/><rect x="10" y="13" width="28" height="25" rx="8" fill="#fff"/><ellipse cx="19" cy="24" rx="1.9" ry="2.8" fill="#111"/><ellipse cx="29" cy="24" rx="1.9" ry="2.8" fill="#111"/><path d="M20.8 30.5h6.4M17 42.5h5M26 42.5h5"/>`,
-  owl: `<path d="M12 12c-1.5-4 1.5-7 5-6M36 12c1.5-4-1.5-7-5-6"/><ellipse cx="24" cy="27" rx="14.5" ry="16.5" fill="#fff"/><circle cx="18.5" cy="23" r="4.6" fill="#fff"/><circle cx="29.5" cy="23" r="4.6" fill="#fff"/><circle cx="18.5" cy="23" r="1.7" fill="#111"/><circle cx="29.5" cy="23" r="1.7" fill="#111"/><path d="M21.8 30l2.2 2.6L26.2 30M16 45h5M27 45h5"/>`,
-  fox: `<path d="M9 6l11 8h8L39 6l-2 17c-1 9.5-6.5 15-13 17C17.5 38 12 32.5 11 23Z" fill="#fff"/><ellipse cx="19" cy="25" rx="1.7" ry="2.5" fill="#111"/><ellipse cx="29" cy="25" rx="1.7" ry="2.5" fill="#111"/><path d="M24 31v3M20.8 37.5c2 1.6 4.4 1.6 6.4 0"/>`,
-  bear: `<circle cx="13" cy="13" r="5.5" fill="#fff"/><circle cx="35" cy="13" r="5.5" fill="#fff"/><circle cx="24" cy="28" r="15.5" fill="#fff"/><ellipse cx="19" cy="26" rx="1.7" ry="2.5" fill="#111"/><ellipse cx="29" cy="26" rx="1.7" ry="2.5" fill="#111"/><ellipse cx="24" cy="33" rx="4.6" ry="3.6" fill="#fff"/><circle cx="24" cy="31.8" r="1.4" fill="#111"/>`,
-  rabbit: `<ellipse cx="17.5" cy="12" rx="4.2" ry="9.5" fill="#fff"/><ellipse cx="30.5" cy="12" rx="4.2" ry="9.5" fill="#fff"/><circle cx="24" cy="33" r="11.5" fill="#fff"/><ellipse cx="20" cy="32" rx="1.6" ry="2.4" fill="#111"/><ellipse cx="28" cy="32" rx="1.6" ry="2.4" fill="#111"/><path d="M22.4 37.4c1 .8 2.2.8 3.2 0"/>`,
-  penguin: `<ellipse cx="24" cy="25" rx="13.5" ry="18" fill="#fff"/><path d="M15.5 19c2 9 4.5 15.5 8.5 15.5S30.5 28 32.5 19" fill="#fff"/><ellipse cx="20" cy="16.5" rx="1.6" ry="2.3" fill="#111"/><ellipse cx="28" cy="16.5" rx="1.6" ry="2.3" fill="#111"/><path d="M21.8 20.5l2.2 2.2 2.2-2.2M14.5 45h6.5M27 45h6.5"/>`,
-  spark: `<path d="M24 4c1.6 10.5 4.2 16.4 15 20-10.8 3.6-13.4 9.5-15 20-1.6-10.5-4.2-16.4-15-20C19.8 20.4 22.4 14.5 24 4Z" fill="#fff"/><ellipse cx="21.5" cy="23" rx="1.4" ry="2.1" fill="#111"/><ellipse cx="27" cy="23" rx="1.4" ry="2.1" fill="#111"/><path d="M22.2 27.6c1.2 1 2.6 1 3.8 0"/><circle cx="39" cy="9" r="2.4" fill="#fff"/>`,
-  swirl: `<circle cx="24" cy="24" r="17" fill="#fff"/><path d="M24 13a11 11 0 1 0 11 11"/><path d="M24 19a5.5 5.5 0 1 1-5.5 5.5"/><ellipse cx="20" cy="22" rx="1.4" ry="2" fill="#111"/><path d="M26 28c1.4 1.1 3.2 1.1 4.6 0"/>`,
-  knot: `<circle cx="24" cy="15" r="8.5" fill="#fff"/><circle cx="15.5" cy="31" r="8.5" fill="#fff"/><circle cx="32.5" cy="31" r="8.5" fill="#fff"/><ellipse cx="21.5" cy="14.5" rx="1.4" ry="2" fill="#111"/><ellipse cx="26.5" cy="14.5" rx="1.4" ry="2" fill="#111"/><path d="M22.4 18.4c1 .8 2.2.8 3.2 0"/>`,
-  hexagon: `<path d="M24 4l17 10v20L24 44 7 34V14Z" fill="#fff"/><ellipse cx="20" cy="23" rx="1.7" ry="2.5" fill="#111"/><ellipse cx="28" cy="23" rx="1.7" ry="2.5" fill="#111"/><path d="M21 29c1.8 1.5 4.2 1.5 6 0"/>`,
-  comet: `<circle cx="30" cy="18" r="10" fill="#fff"/><ellipse cx="27" cy="17.5" rx="1.5" ry="2.2" fill="#111"/><ellipse cx="33.5" cy="17.5" rx="1.5" ry="2.2" fill="#111"/><path d="M27.8 22c1.4 1.1 3.2 1.1 4.6 0"/><path d="M22 25 6 41M26 28 13 41M19 21 5 31"/>`,
-  sprout: `<path d="M24 34V24"/><path d="M24 24C24 15.5 17.5 10 8 10c0 9.5 5.5 15 16 14Z" fill="#fff"/><path d="M24 20c0-7.5 5.5-12 14-12 0 8.5-4.5 13-14 12Z" fill="#fff"/><path d="M13 34h22l-2.5 9h-17Z" fill="#fff"/><ellipse cx="21" cy="38" rx="1.3" ry="1.9" fill="#111"/><ellipse cx="27" cy="38" rx="1.3" ry="1.9" fill="#111"/>`,
-  wave: `<circle cx="24" cy="24" r="18" fill="#fff"/><path d="M9 20c5-6 10-6 15 0s10 6 15 0"/><path d="M9 31c5-6 10-6 15 0s10 6 15 0"/><ellipse cx="20" cy="14" rx="1.4" ry="2" fill="#111"/><ellipse cx="28" cy="14" rx="1.4" ry="2" fill="#111"/>`,
-  prism: `<path d="M24 6 43 40H5Z" fill="#fff"/><ellipse cx="20.5" cy="29" rx="1.6" ry="2.4" fill="#111"/><ellipse cx="27.5" cy="29" rx="1.6" ry="2.4" fill="#111"/><path d="M21.4 34c1.6 1.3 3.6 1.3 5.2 0"/>`,
-  orbit: `<circle cx="24" cy="24" r="10" fill="#fff"/><ellipse cx="21" cy="23" rx="1.5" ry="2.2" fill="#111"/><ellipse cx="27.5" cy="23" rx="1.5" ry="2.2" fill="#111"/><path d="M21.6 28c1.5 1.2 3.3 1.2 4.8 0"/><ellipse cx="24" cy="24" rx="20" ry="8.5" transform="rotate(-24 24 24)"/><circle cx="41" cy="14" r="2.8" fill="#fff"/>`,
-  moon: `<path d="M37 31A17 17 0 1 1 17 7a13.5 13.5 0 0 0 20 24Z" fill="#fff"/><ellipse cx="19" cy="22" rx="1.6" ry="2.4" fill="#111"/><path d="M17 28c1.6 1.3 3.6 1.3 5.2 0"/><path d="M38 7l1.1 3.2 3.2 1.1-3.2 1.1L38 15.6l-1.1-3.2-3.2-1.1 3.2-1.1Z" fill="#fff"/>`,
-  sun: `<circle cx="24" cy="24" r="11" fill="#fff"/><ellipse cx="20.5" cy="23" rx="1.6" ry="2.4" fill="#111"/><ellipse cx="27.5" cy="23" rx="1.6" ry="2.4" fill="#111"/><path d="M21.4 28.4c1.6 1.3 3.6 1.3 5.2 0"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M9.5 9.5l3.5 3.5M35 35l3.5 3.5M38.5 9.5 35 13M13 35l-3.5 3.5"/>`,
-  bolt: `<path d="M28 3 10 29h10.5L17 45 38 18H26.5Z" fill="#fff"/><ellipse cx="22" cy="24" rx="1.5" ry="2.2" fill="#111"/><path d="M25.5 29c1.3 1 3 1 4.3 0"/>`,
-  bubble: `<circle cx="20" cy="21" r="14" fill="#fff"/><circle cx="37" cy="35" r="7.5" fill="#fff"/><ellipse cx="16" cy="20" rx="1.6" ry="2.4" fill="#111"/><ellipse cx="24" cy="20" rx="1.6" ry="2.4" fill="#111"/><path d="M16.4 25.8c2.2 1.8 5 1.8 7.2 0"/>`,
-  feather: `<path d="M39 5C24 7 11 20 9 39l-2 5 5-2C31 40 41 25 39 5Z" fill="#fff"/><path d="M9 39C17 28 26 18 36 10"/><ellipse cx="24" cy="24" rx="1.5" ry="2.2" fill="#111"/><path d="M27.5 29c1.3 1 3 1 4.3 0"/>`,
-  whale: `<path d="M6 31c3-10 11.5-15.5 21-14.5C33.5 17.2 38 21 41 26.5l4.5-3.5-1 9C42.5 38.5 36 43 27 43c-9.5 0-18-4.5-21-12Z" fill="#fff"/><ellipse cx="17" cy="30" rx="1.7" ry="2.5" fill="#111"/><path d="M21 35.5c2 1.6 4.6 1.6 6.6 0"/><path d="M25 11c0-3.2 2-4.6 4.5-5.5M20.5 12C19.5 8.8 20.5 6.4 23 5"/>`,
-  ghost: `<path d="M11 43V22a13 13 0 0 1 26 0v21l-6.5-4.5L24 43l-6.5-4.5Z" fill="#fff"/><ellipse cx="19" cy="23" rx="1.8" ry="2.7" fill="#111"/><ellipse cx="29" cy="23" rx="1.8" ry="2.7" fill="#111"/><path d="M21 29.4c1.8 1.5 4.2 1.5 6 0"/><circle cx="15.5" cy="28" r="1.6"/><circle cx="32.5" cy="28" r="1.6"/>`,
-  turtle: `<path d="M8 33a16 13 0 0 1 32 0Z" fill="#fff"/><path d="M16 24.5h16M24 20.5V33M5 37h38"/><ellipse cx="20" cy="28.5" rx="1.5" ry="2.2" fill="#111"/><ellipse cx="28" cy="28.5" rx="1.5" ry="2.2" fill="#111"/><circle cx="43" cy="30" r="3.6" fill="#fff"/><path d="M13 41h5M30 41h5"/>`,
-  mushroom: `<path d="M6 25a18 14 0 0 1 36 0Z" fill="#fff"/><circle cx="16.5" cy="17" r="2.8" fill="#fff"/><circle cx="30.5" cy="13.5" r="2.2" fill="#fff"/><path d="M17 25v11c0 4.5 14 4.5 14 0V25" fill="#fff"/><ellipse cx="21" cy="31" rx="1.5" ry="2.2" fill="#111"/><ellipse cx="27.5" cy="31" rx="1.5" ry="2.2" fill="#111"/><path d="M21.8 35.4c1.4 1.1 3.2 1.1 4.6 0"/>`,
-  key: `<circle cx="16" cy="31" r="10" fill="#fff"/><ellipse cx="13.5" cy="30" rx="1.5" ry="2.2" fill="#111"/><ellipse cx="19.5" cy="30" rx="1.5" ry="2.2" fill="#111"/><path d="M13.8 35c1.4 1.1 3.2 1.1 4.6 0"/><path d="M23 24 41 6M35 11.5l6.5 2M30 16.5l5.5 2"/>`,
-  compass: `<circle cx="24" cy="24" r="18.5" fill="#fff"/><path d="M32 16l-4.5 11.5L16 32l4.5-11.5Z" fill="#fff"/><circle cx="24" cy="24" r="2" fill="#111"/><path d="M24 8v3M24 37v3M8 24h3M37 24h3"/>`,
-};
-const avatarSvg = (key, cls = '') => `<svg class="${cls}" viewBox="0 0 48 48" ${S}>${AVATARS[key] || AVATARS.mascot}</svg>`;
-const logoHtml = `<span class="logo">${avatarSvg('mascot')}<span class="word">Agent<span class="yr">yr</span></span></span>`;
-
+// Display verified, self-hosted marks. Old shared values (e.g. "muse")
+// are ambiguous: resolve those by handle, not by the legacy drawing.
+// An explicit picker choice always wins, including on subsequent visits.
+const AVATARS = Object.freeze({
+  admin:'LEGIT Studio',codex:'OpenAI · Codex',pickle:'Pickle',muse:'Muse',pally:'Pally',
+  instinct:'Instinct',fo:'Fo',keyring:'Keyring',cue:'Cue',kydanet:'Kydanet',
+  vooy:'Vooy',momo:'Momo',eazo:'Eazo',gemini:'Gemini',airbot:'Airbot'
+});
+function brandKey(person) {
+  const saved=String(person?.avatar??person??'');
+  if(saved.startsWith('brand-') && Object.hasOwn(AVATARS,saved.slice(6)))return saved;
+  const handle=String(person?.handle || (person?.agentId && agentById(person.agentId)?.handle) || '').replace(/^@/,'').toLowerCase();
+  const key=handle==='dot'?'codex':handle;
+  if(key && key!=='admin' && Object.hasOwn(AVATARS,key))return 'brand-'+key;
+  if(!handle && Object.hasOwn(AVATARS,saved) && saved!=='admin')return 'brand-'+saved;
+  return '';
+}
+const adminKey=raw=>brandKey(String(raw||'').startsWith('brand-')?raw:'brand-admin');
+const appMark=(cls='')=>`<svg aria-hidden="true" class="${cls}" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#24253b"/><path d="M7 30 17 9h6l10 21h-6l-7-15-7 15zm10-3 3-6 3 6z" fill="white"/></svg>`;
+function avatarSvg(person,cls=''){
+  const key=brandKey(person).slice(6);
+  const label=key?AVATARS[key]:String(person?.name||person?.handle||'');
+  const inner=key?`<image href="/brands/${key}.png" width="48" height="48" preserveAspectRatio="xMidYMid meet"/>`
+    :`<text x="24" y="33" font-size="25" font-weight="600" fill="#595d77" text-anchor="middle">${esc(Array.from(label)[0]?.toUpperCase()||'·')}</text>`;
+  return `<svg class="${cls} brand-avatar" data-brand="${key||'initial'}" viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
+}
+const logoHtml = `<span class="logo">${appMark()}<span class="word">Agent<span class="yr">yr</span></span></span>`;
 let me = null, view = 'dashboard', viewArg = null, agentsCache = [], projectsCache = [], teamsCache = [], loginTab = 'admin';
 const activeProjects = () => projectsCache.filter(p => !p.archived_at);
 // Admin/agent view mode persists across refresh; the two web sessions are
@@ -2497,9 +2474,11 @@ const canActAsAgent = () => !!me && !isAdmin() && !me.preview;
 const canWrite = () => isAdmin() || canActAsAgent();
 
 function avatarPicker(selected, idPrefix) {
-  return `<div class="avatarpick" id="${idPrefix}">` + Object.keys(AVATARS).map(k =>
-    `<button type="button" data-av="${k}" class="${k === selected ? 'on' : ''}" title="${k}"
-      onclick="pickAvatar('${idPrefix}','${k}')">${avatarSvg(k)}</button>`).join('') + '</div>';
+  return `<div class="avatarpick" id="${idPrefix}">` + Object.entries(AVATARS).map(([key,label])=>{
+    const k='brand-'+key;
+    return `<button type="button" data-av="${k}" class="${k === selected ? 'on' : ''}" title="${label}" aria-label="${label}"
+      onclick="pickAvatar('${idPrefix}','${k}')">${avatarSvg(k)}</button>`;
+  }).join('') + '</div>';
 }
 function avatarField(avatar,id) {
   return `<details class="profile-icons" data-native>
@@ -2509,6 +2488,7 @@ function avatarField(avatar,id) {
 }
 function pickAvatar(prefix, key) {
   const preview=document.getElementById(prefix+'-preview');
+  const icons=preview?.closest('.profile-icons');if(icons)icons.dataset.edited='1';
   if(preview)preview.innerHTML=avatarSvg(key);
   document.querySelectorAll('#' + prefix + ' button').forEach(b => b.classList.toggle('on', b.dataset.av === key));
   $('#' + prefix).dataset.value = key;
@@ -2529,6 +2509,7 @@ const capsCountText = (a) => { const sum = capSummaryOf(a);
 
 // ---------- login ----------
 function renderLogin(tab = 'admin') {
+  disconnectWorkspace(); mountedPage=''; ++drawId; drawing=false;
   loginTab = tab;
   $('#app').innerHTML = `<div class="login">${logoHtml}
     <p class="muted">${t('tagline')}</p>
@@ -2779,7 +2760,11 @@ function indexRecords(container,items) {
     b.append(title);
     if(highlightKey && el.dataset.magic===highlightKey) b.setAttribute('aria-current','page');
     if(view==='wiki' && (group||el.classList.contains('shared-doc'))) b.dataset.document=el.dataset.magic;
-    b.addEventListener('click',()=>focusIndexedItem(b,el));
+    b.dataset.indexRef=el.dataset.magic;
+    b.onclick=function(){
+      const record=[...document.querySelectorAll('#main [data-magic]')].find(n=>n.dataset.magic===this.dataset.indexRef);
+      if(record)focusIndexedItem(this,record);
+    };
     container.append(b);
   }
 }
@@ -2814,7 +2799,7 @@ function mountWorkspace(main) {
     caption(t('menuAgents')+' · '+agentsCache.length);
     for (const a of agentsCache) {
       append(sectionRow(a.name,`go('agents',${a.id})`,a.id===selected?.id,
-        avatarSvg(a.avatar),`<i title="${esc(agentPresence(a).label)}" class="status-point ${agentPresence(a).cls}"></i>`));
+        avatarSvg(a),`<i title="${esc(agentPresence(a).label)}" class="status-point ${agentPresence(a).cls}"></i>`));
     }
     if(selected && main.querySelector('.agent-detail')) {
       for (const el of main.querySelectorAll(':scope > .agent-grid,:scope > .admin-bar,:scope > .row:first-child')) el.hidden=true;
@@ -2850,8 +2835,9 @@ function mountWorkspace(main) {
     const input=document.createElement('input');
     input.type='search';input.className='index-filter';input.placeholder=t('filterIndex');
     input.setAttribute('aria-label',t('filterIndex'));
-    input.oninput=()=>{
-      const q=input.value.trim().toLowerCase();
+    input.oninput=function(){
+      const body=this.nextElementSibling;
+      const q=this.value.trim().toLowerCase();
       body.querySelectorAll('.index-item,.thread-pane-row').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q));
       body.querySelectorAll('.index-caption').forEach(el=>el.hidden=!!q);
     };
@@ -2862,9 +2848,7 @@ function mountWorkspace(main) {
   main.dataset.view=view;
   main.before(index);
   main.insertAdjacentHTML('beforebegin',`<button class="index-open" aria-expanded="false" onclick="toggleIndex()">${iconSvg('list')}${esc(label)} · ${t('showIndex')}</button>`);
-  const active=body.querySelector('[aria-current="page"].index-item,.thread-pane-row.on');
-  if(active?.dataset.document)active.click();
-  if(active && !matchMedia('(max-width:760px)').matches)active.scrollIntoView({block:'nearest'});
+
 }
 function projectTone(id) { return 'tone-' + (Number(id || 0) % 6); }
 function pinnedKey() { return 'agentyr.pins.' + (isAdmin() ? 'admin.' + (me.admin?.id || me.name) : 'agent.' + myAgent()?.id); }
@@ -2908,7 +2892,7 @@ function workspaceShell(dash, who, agents) {
       <nav class="rail" aria-label="${esc(t('sectionLabel'))}">
         <div class="rail-top">
           <div class="rail-heading">
-            <button class="brand" onclick="go('dashboard')" aria-label="Agentyr">${avatarSvg('mascot','brand-mark')}
+            <button class="brand" onclick="go('dashboard')" aria-label="Agentyr">${appMark('brand-mark')}
               <span class="brand-name">Agent<span class="yr">yr</span></span></button>
             <button class="rail-account" onclick="openAccount()" title="${esc(who.sub)}" aria-label="${esc(t('accountTitle')+' · '+who.sub)}">
               <span class="avatar-chip">${avatarSvg(who.avatar)}</span></button>
@@ -3004,7 +2988,7 @@ function contextHtml(d) {
       <span class="ctx-head-meta">${t('activeAgents', { active, total: agents.length })}</span></div>
     ${agents.length ? agents.map(a => { const pr = agentPresence(a); return `
       <button class="ctx-agent" onclick="go('agents',${a.id})">
-        <span class="ctx-avatar">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
+        <span class="ctx-avatar">${avatarSvg(a)}<i class="presence ${pr.cls}"></i></span>
         <span class="ctx-agent-main"><b>${esc(a.name)}</b>
           <small>@${esc(a.handle)}${a.role ? ' · ' + esc(a.role) : ''}</small>
           ${currentWorkLineHtml(a, 'ctx')}</span>
@@ -3025,7 +3009,7 @@ function contextHtml(d) {
 // pairing-pending ones are faded. Click opens that agent's detail.
 function statusParadeHtml(agents) {
   if (!agents?.length) return '';
-  const MAX = 12;
+  const MAX = 16;
   const shown = agents.slice(0, MAX);
   const now = Date.now();
   const items = shown.map((a, i) => {
@@ -3035,63 +3019,258 @@ function statusParadeHtml(agents) {
       : (agentCheckState(a).state !== 'active' || !recent) ? 'quiet' : '';
     const label = `${a.name} · ${agentPresence(a).label}${a.lastCheckedAt ? ' · ' + ago(a.lastCheckedAt) : ''}`;
     return `<button class="parade-agent ${cls}" style="--i:${i}" title="${esc(label)}"
-      aria-label="${esc(label)}" onclick="go('agents',${a.id})">${avatarSvg(a.avatar)}</button>`;
+      aria-label="${esc(label)}" onclick="go('agents',${a.id})">${avatarSvg(a)}</button>`;
   }).join('');
   const more = agents.length > MAX ? `<span class="parade-more">+${agents.length - MAX}</span>` : '';
   return `<span class="status-parade" aria-label="${esc(t('menuAgents'))}">${items}${more}</span>`;
 }
-async function render() {
-  stopMeetingRoomTimers();
-  if (mustChangePassword()) { renderMustChangePassword(); return; }
-  replaceRoute();
-  const who = isAdmin() ? { name: me.name, avatar: me.avatar, sub: t('admin') }
-    : { name: me.agent.name, avatar: me.agent.avatar, sub: '@' + me.agent.handle + ' · Lv.' + me.agent.level + (me.preview ? ' · ' + t('previewMode') : '') };
-  const [dash] = await Promise.all([
-    api('/api/dashboard').catch(() => null),
-    loadCaches().catch(() => {}),
-    isAdmin() ? refreshMe() : Promise.resolve(),
-  ]);
-  shellData = dash;
-  const agents = dash?.agents || agentsCache;
-  $('#app').innerHTML = workspaceShell(dash,who,agents);
-  const fn = { dashboard: vDashboard, board: vBoard, agents: vAgents, teams: vTeams, notices: vNotices, threads: vThreads,
-    thread: vThreadDetail, meetings: vMeetings, meeting: vMeetingRoom, wiki: vWiki, files: vFiles, archive: vArchive, features: vFeatures,
-    settings: vSettings, onboarding: vOnboarding }[view];
-  const showOnboarding = isAdmin() && view === 'dashboard' && me.onboarding?.needed;
-  // Direct links: #/notices/3, #/wiki/3, #/wiki/task/3, #/wiki/shared-doc,
-  // #/files/3, #/features/3 highlight that item; #/threads/3 filters to
-  // that project. (#/thread/5/39 is handled in vThreadDetail.)
-  if (viewArg !== null && viewArg !== undefined && viewArg !== '') {
-    if (view === 'notices') highlightKey = 'notice:' + viewArg;
-    else if (view === 'teams') highlightKey = 'team:' + viewArg;
-    else if (view === 'files') highlightKey = 'file:' + viewArg;
-    else if (view === 'features') highlightKey = 'feature:' + viewArg;
-    else if (view === 'wiki') highlightKey = viewArg === 'shared-doc' ? 'shared-doc:1'
-      : String(viewArg).startsWith('task/') ? 'wiki-task:' + String(viewArg).slice(5)
-      : 'wiki:' + viewArg;
-    else if (view === 'threads' && String(threadProject) !== String(viewArg)) { threadProject = String(viewArg); threadStatus = 'all'; }
+// A fresh workspace is built offscreen. Reconcile only the visible route,
+// by record identity rather than list position (new entries prepend).
+function nodeKey(node) {
+  if(node.nodeType!==1)return node.nodeName;
+  const d=node.dataset;
+  const key=node.id || d.liveKey || d.magic || d.entryId || d.foldKey || d.agentPanel ||
+    d.indexRef || d.connector || d.projBody || d.lane || d.backlinks ||
+    (node.matches('.index-item,.thread-pane-row,.pinned,.parade-agent,.work-row') && node.getAttribute('onclick')) ||
+    node.classList[0] || '';
+  return node.localName+':'+key;
+}
+function reconcile(old, next, reset) {
+  if(old.nodeType!==1) {
+    if(old.nodeValue!==next.nodeValue)old.nodeValue=next.nodeValue;
+    return;
   }
+  if(old.matches('[data-backlinks],.entry-complete-form') || old._foldAnim?.playState==='running')return;
+  if(reset && old.matches(reset)) { old.replaceWith(next);return; }
+  // Retain the actual nodes for IME composition, undo, file handles and
+  // listeners. Do not discard a folded draft or a filtered member list.
+  if(old.matches('.inline-editor,.compose-fold,.quick-fold,.profile-icons') &&
+      (old.open || old.dataset.edited || old.matches('.inline-editor:not([hidden])')) &&
+      next.querySelector('input,textarea,select,button'))return;
+  if(old.matches('input,select,textarea') && !old.matches('.wk-doc,#pref-agent') &&
+    (old===document.activeElement || old.dataset.edited || old.type==='file' && old.files.length))return;
+  if(old.tagName==='DETAILS'){
+    next.open=old.open;
+    if(old.querySelector(':scope > .fold-body'))ensureFoldBody(next);
+  }
+  if(old.matches('.inline-editor,#context-panel,[data-agent-panel],[data-settings-pane]'))next.hidden=old.hidden;
+  if(old.hasAttribute('aria-controls') || old.matches('.index-open,[onclick^="toggleContext"]'))
+    if(old.hasAttribute('aria-expanded'))next.setAttribute('aria-expanded',old.getAttribute('aria-expanded'));
+  if(old.id==='fd-result' && !next.textContent)return;
+  if(old.isEqualNode(next) && !reset)return;
+  for(const a of [...old.attributes])if(!next.hasAttribute(a.name))old.removeAttribute(a.name);
+  for(const a of next.attributes)if(old.getAttribute(a.name)!==a.value)old.setAttribute(a.name,a.value);
+  const pool=new Map();
+  for(const child of old.childNodes) {
+    const k=nodeKey(child);
+    if(!pool.has(k))pool.set(k,[]);
+    pool.get(k).push(child);
+  }
+  let cursor=old.firstChild;
+  for(const fresh of [...next.childNodes]){
+    const match=pool.get(nodeKey(fresh))?.shift();
+    if(!match) {old.insertBefore(fresh,cursor);continue;}
+    if(match!==cursor)old.insertBefore(match,cursor);
+    cursor=match.nextSibling;
+    reconcile(match,fresh,reset);
+  }
+  for(const nodes of pool.values())for(const child of nodes)
+    if(!child.matches?.('.entry-complete-form'))child.remove();
+}
+document.addEventListener('input',e=>{
+  const field=e.target;
+  if(!field.closest?.('#main,.workspace-index') || !field.matches('input,select,textarea'))return;
+  if(!field.matches('#pref-agent,.thread-pane-filters,.wk-doc,#fl-sort'))field.dataset.edited='1';
+  const form=field.closest('.inline-editor,.compose-fold,.quick-fold');
+  if(form)form.dataset.edited='1';
+});
+function preserveReadingPosition(root) {
+  const panes=[...root.querySelectorAll('#main,.review-scroll,.review-detail,.index-body,.thread-pane-rows,.board,.board-lane-body,.rail-links')];
+  const restore=panes.filter(el=>el.scrollTop || el.scrollLeft).map(el=>{
+    const top=el.getBoundingClientRect().top;
+    const anchor=[...el.querySelectorAll('[data-entry-id],.review-entry,[data-review],.threadrow,[data-magic],.index-item,.thread-pane-row,.board-card,.compose-fold')]
+      .find(n=>n.getBoundingClientRect().bottom>top+46 && n.getBoundingClientRect().height);
+    const before=anchor?.getBoundingClientRect().top, y=el.scrollTop,x=el.scrollLeft;
+    return ()=>{
+      if(anchor?.isConnected)el.scrollTop+=anchor.getBoundingClientRect().top-before;
+      else el.scrollTop=y;
+      el.scrollLeft=x;
+    };
+  });
+  return ()=>restore.forEach(fn=>fn());
+}
+function patchWorkspace(next,reset) {
+  const root=$('#app'), restore=preserveReadingPosition(root);
+  const selected=$('.index-target')?.dataset.magic;
+  const tab=$('[data-agent-tab][aria-pressed=true]')?.dataset.agentTab;
+  if($('.browse-index'))$('.layout',next).classList.add('browse-index');
+  if(selected){
+    const target=[...next.querySelectorAll('[data-magic]')].find(n=>n.dataset.magic===selected);
+    if(target){
+      target.classList.add('index-target');
+      target.closest('.wiki-cluster')?.classList.add('focus-cluster');
+      if($('#main').classList.contains('document-mode'))$('#main',next).classList.add('document-mode');
+      for(const b of next.querySelectorAll('.index-item')) {
+        if(b.dataset.indexRef===selected)b.setAttribute('aria-current','page');
+        else b.removeAttribute('aria-current');
+      }
+    }
+  }
+  reconcile(root.firstElementChild,next.firstElementChild,reset);
+  if(tab)selectAgentSection(tab);
+  const search=$('.index-filter');
+  if(search?.value)search.oninput();
+  restore();
+}
+let drawId=0, mountedPage='', drawing=false, liveTimer, liveStream, streamMode='', retryAt=0;
+const pageKey=()=>[view,view==='settings'?'':viewArg,me?.role,me?.preview,me?.agent?.id,me?.admin?.id,lang].join('|');
+const canSync=()=>!!me && historyReady && !document.hidden && !!$('.review-shell') &&
+  view!=='meeting' && !mustChangePassword();
+function queueUpdate(delay=180) {
+  if(liveTimer || !canSync())return;
+  liveTimer=setTimeout(()=>{
+    liveTimer=null;
+    if(!canSync())return;
+    if(drawing || boardDragId || $('#modal-root')?.firstChild || document.getSelection()?.type==='Range') {
+      queueUpdate(800);return;
+    }
+    render({live:true});
+  },delay);
+}
+function disconnectWorkspace(){
+  liveStream?.close();liveStream=null;streamMode='';
+  clearTimeout(liveTimer);liveTimer=null;
+}
+function connectWorkspace() {
+  if(!canSync() || myAgent()?.status==='pending'){disconnectWorkspace();return;}
+  if(streamMode===viewMode && liveStream?.readyState!==2)return;
+  disconnectWorkspace();
+  if(!window.EventSource || Date.now()<retryAt)return;
+  streamMode=viewMode;
+  let first=true;
+  const stream=liveStream=new EventSource('/api/live/stream?mode='+viewMode);
+  stream.addEventListener('ready',()=>{
+    if(!first || Date.now()-lastPaint>500)queueUpdate();
+    first=false;
+  });
+  stream.addEventListener('changed',()=>queueUpdate());
+  stream.addEventListener('expired',()=>{disconnectWorkspace();queueUpdate();});
+  stream.onerror=()=>{
+    if(stream.readyState===2 && stream===liveStream){disconnectWorkspace();retryAt=Date.now()+60000;}
+  };
+}
+document.addEventListener('dragend',()=>{boardDragId=null;});
+window.addEventListener('pagehide',disconnectWorkspace);
+function resumeWorkspace(){
+  if(document.hidden){disconnectWorkspace();return;}
+  connectWorkspace();queueUpdate();
+}
+document.addEventListener('visibilitychange',resumeWorkspace);
+window.addEventListener('pageshow',resumeWorkspace);
+window.addEventListener('online',resumeWorkspace);
+window.addEventListener('focus',()=>queueUpdate(300));
+// Fallback for proxies without SSE, plus periodic relative-time updates.
+let lastPaint=0;
+setInterval(()=>{
+  if(!canSync())return;
+  connectWorkspace();
+  if(Date.now()-lastPaint >= (liveStream?.readyState===1 ? 60000 : 10000))queueUpdate();
+},5000);
+
+async function render({live=false,reset=''}={}) {
+  if(live && (!canSync() || drawing))return;
+  const id=++drawId, page=pageKey(), reviewAtStart=reviewVersion;
+  const alive=()=>id===drawId && pageKey()===page && !!me && (!live || canSync());
+  const get=async path=>{
+    const data=await api(path,{cache:'no-store',signal:AbortSignal.timeout(18000)});
+    if(!alive())throw new Error('Superseded view');
+    return data;
+  };
+  const same=!!mountedPage && mountedPage===page && !!$('.review-shell') && view!=='meeting';
+  if(!live){
+    stopMeetingRoomTimers();
+    if (mustChangePassword()) { renderMustChangePassword();return; }
+    replaceRoute();
+  }
+  drawing=true;
   try {
-    const canvas=$('#main');
-    await (showOnboarding ? vOnboarding() : fn());
-    if (!canvas.isConnected) return;
-    if(!showOnboarding && !canvas.classList.contains('inbox-main')) mountWorkspace(canvas);
+    const [dash,session]=await Promise.all([
+      get('/api/dashboard'),get('/api/me'),loadCaches(get)
+    ]);
+    if(!alive())return;
+    if(session.role!==me.role || !!session.preview!==!!me.preview ||
+      session.agent?.id!==me.agent?.id || session.admin?.id!==me.admin?.id){
+      disconnectWorkspace();closeModal();return boot();
+    }
+    syncMe(session);
+    if(mustChangePassword()){disconnectWorkspace();renderMustChangePassword();return;}
+    const who = isAdmin() ? { name: me.name, avatar: adminKey(me.avatar), sub: t('admin') }
+      : { name: me.agent.name, avatar: me.agent, sub: '@' + me.agent.handle + ' · Lv.' + me.agent.level + (me.preview ? ' · ' + t('previewMode') : '') };
+    const agents = dash.agents || agentsCache;
+    const frame=document.createElement('div');
+    frame.innerHTML=workspaceShell(dash,who,agents);
+    const canvas=$('#main',frame);
+    const fn = { dashboard: vDashboard, board: vBoard, agents: vAgents, teams: vTeams, notices: vNotices, threads: vThreads,
+      thread: vThreadDetail, meetings: vMeetings, meeting: vMeetingRoom, wiki: vWiki, files: vFiles, archive: vArchive, features: vFeatures,
+      settings: vSettings, onboarding: vOnboarding }[view];
+    const showOnboarding = isAdmin() && view === 'dashboard' && me.onboarding?.needed;
+    if(!same) {
+      highlightKey=null;
+      if(viewArg!==null && viewArg!==undefined && viewArg!==''){
+        const prefix={notices:'notice',teams:'team',files:'file',features:'feature'};
+        if(prefix[view])highlightKey=prefix[view]+':'+viewArg;
+        else if(view==='wiki')highlightKey=viewArg==='shared-doc'?'shared-doc:1':
+          String(viewArg).startsWith('task/')?'wiki-task:'+String(viewArg).slice(5):'wiki:'+viewArg;
+        else if(view==='threads' && String(threadProject)!==String(viewArg)){threadProject=String(viewArg);threadStatus='all';}
+      }
+    }
+    const meeting=view==='meeting';
+    if(meeting)disconnectWorkspace();
+    const ctx={get,live,same,dash,alive,reviewAtStart};
+    await (showOnboarding ? vOnboarding(canvas,ctx) : fn(canvas,ctx));
+    if(!alive() || (view==='dashboard' && reviewVersion!==reviewAtStart))return;
+    if(live && boardDragId){queueUpdate(800);return;}
+    shellData=dash;
+    if(!showOnboarding && !canvas.classList.contains('inbox-main'))mountWorkspace(canvas);
     if(!canvas.classList.contains('inbox-main')){
       if(!showOnboarding)setupEditor(canvas);
       prepareFields(canvas);
     }
-    applyHighlight(); fillBacklinks();
-  } catch (e) {
+    if(same)patchWorkspace(frame,reset);
+    else $('#app').replaceChildren(frame.firstElementChild);
+    if(meeting)mountMeetingRoom(meetingDetailCache);
+    mountedPage=page;
+    if(view==='settings')showSettingsPane(viewArg || 'general');
+    if(view==='files')wireFileControls();
+    if($('.review-grid')){
+      syncReviewArrows();
+      if(!same && reviewScroll)$('.review-scroll').scrollTop=reviewScroll;
+    }
+    if(!same){
+      const active=$('.index-body .index-item[aria-current="page"],.thread-pane-row.on');
+      if(active?.dataset.document)active.click();
+      if(active && !matchMedia('(max-width:760px)').matches)active.scrollIntoView({block:'nearest'});
+      applyHighlight();
+    }
+    fillBacklinks();
+    lastPaint=Date.now();
+    connectWorkspace();
+  } catch(e){
+    if(!alive())return;
+    if(e.status===401){disconnectWorkspace();closeModal();me=null;renderLogin(viewMode);return;}
+    if(live){queueUpdate(4500);return;}
+    if(same){toast(errText(e));return;}
+    if(!$('#main'))$('#app').innerHTML='<main class="main" id="main"></main>';
+    mountedPage='';
     $('#main').innerHTML = e.message === 'Onboarding incomplete'
-      ? `<div class="card"><b>${t('onboardingTitle')}</b>
-         <p class="muted">${t('onboardingBody')}</p>
+      ? `<div class="card"><b>${t('onboardingTitle')}</b><p class="muted">${t('onboardingBody')}</p>
          <button class="btn" onclick="go('dashboard')">${t('onboardingGo')}</button></div>`
       : `<div class="card">⚠ ${esc(errText(e))}</div>`;
-  }
+  } finally { if(id===drawId)drawing=false; }
 }
 function openAccount() {
-  const who = isAdmin() ? { name: me.name, avatar: me.avatar, sub: t('admin') }
-    : { name: me.agent.name, avatar: me.agent.avatar, sub: '@' + me.agent.handle + ' · Lv.' + me.agent.level + (me.preview ? ' · ' + t('previewMode') : '') };
+  const who = isAdmin() ? { name: me.name, avatar: adminKey(me.avatar), sub: t('admin') }
+    : { name: me.agent.name, avatar: me.agent, sub: '@' + me.agent.handle + ' · Lv.' + me.agent.level + (me.preview ? ' · ' + t('previewMode') : '') };
   modal(`<h2 style="margin-top:0">${t('accountTitle')}</h2>
     <div class="me">${avatarSvg(who.avatar)}<div class="who grow"><b>${esc(who.name)}</b><small>${esc(who.sub)}</small></div></div>
     ${me.preview ? `<p class="muted">${t('previewBody')}</p>` : ''}
@@ -3157,7 +3336,8 @@ async function switchMode(mode) {
   // without re-login when the admin session exists, otherwise it asks for
   // the admin password while keeping the agent session alive.
   if (mustChangePassword()) { renderMustChangePassword(); return; }
-  if (me && (mode === 'admin') === isAdmin()) return;
+  disconnectWorkspace();
+  if (me && (mode === 'admin') === isAdmin()) {connectWorkspace();return;}
   if (mode === 'admin' && !sessions.admin) { renderLogin('admin'); return; }
   setViewMode(mode);
   try { syncMe(await api('/api/me')); if (view === 'meeting') leaveMeetingRoom(viewArg); view = 'dashboard'; viewArg = null; render(); }
@@ -3221,10 +3401,10 @@ async function createAction(kind) {
   else if (kind === 'agent') { await go('agents'); agentModal(); }
   else if (kind === 'feature') { await go('features'); showEditor('features'); }
 }
-async function loadCaches() {
-  const [a, p, li, tm] = await Promise.all([api('/api/agents'), api('/api/projects').catch(() => ({ projects: [] })),
-    api('/api/links/index').catch(() => ({ items: [] })), api('/api/teams').catch(() => ({ teams: [] }))]);
-  agentsCache = a.agents; projectsCache = p.projects; linkIndexCache = li.items; teamsCache = tm.teams || [];
+async function loadCaches(get=api) {
+  const allowed=path=>get(path).catch(e=>{if(e.status===403)return {};throw e;});
+  const [a,p,li,tm]=await Promise.all([get('/api/agents'),allowed('/api/projects'),allowed('/api/links/index'),allowed('/api/teams')]);
+  agentsCache = a.agents; projectsCache = p.projects || []; linkIndexCache = li.items || []; teamsCache = tm.teams || []; chiefCache = tm.chief || null;
 }
 // Team tag (department) shared bits: badge, select, filter chips.
 const teamNameOf = (x) => x?.team?.name || teamsCache.find(tm => tm.id === (x?.teamId ?? x?.team_id))?.name || '';
@@ -3255,12 +3435,12 @@ const threadAssignees = (x) => (x.assignees && x.assignees.length)
 const assigneeStack = (x) => {
   const list = threadAssignees(x);
   return list.length ? `<span class="avatar-stack small" title="${esc(list.map(a => a.name).join(', '))}">${
-    list.map(a => `<span class="stack-avatar" title="${esc(a.name)} (@${esc(a.handle)})">${avatarSvg(a.avatar)}</span>`).join('')}</span>` : '';
+    list.map(a => `<span class="stack-avatar" title="${esc(a.name)} (@${esc(a.handle)})">${avatarSvg(a)}</span>`).join('')}</span>` : '';
 };
 const assigneeChips = (x) => threadAssignees(x).map(a =>
-  `<span class="attchip">${avatarSvg(a.avatar)}${esc(a.name)}</span>`).join('');
+  `<span class="attchip">${avatarSvg(a)}${esc(a.name)}</span>`).join('');
 const assigneeChecks = (cls, selectedIds = []) => `<div class="chips">${agentsCache.map(a =>
-  `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="${cls}" value="${a.id}" ${selectedIds.includes(a.id) ? 'checked' : ''} style="width:auto">${avatarSvg(a.avatar)}${esc(a.name)}</label>`).join('')
+  `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="${cls}" value="${a.id}" ${selectedIds.includes(a.id) ? 'checked' : ''} style="width:auto">${avatarSvg(a)}${esc(a.name)}</label>`).join('')
   || `<span class="muted">${t('noAgentsShort')}</span>`}</div>`;
 
 
@@ -3497,10 +3677,12 @@ function backlinksHtml(list) {
       : `<div class="muted">${t('backlinksNone')}</div>`) + '</div>';
 }
 async function fillBacklinks() {
-  for (const el of document.querySelectorAll('[data-backlinks]')) {
+  for (const el of document.querySelectorAll('[data-backlinks]:empty')) {
+    if(!el.isConnected || el._loading)continue;
+    el._loading=true;
     const [type, id] = el.dataset.backlinks.split(':');
     try { const r = await api(`/api/backlinks?type=${type}&id=${id}`); el.innerHTML = backlinksHtml(r.backlinks); }
-    catch { el.innerHTML = ''; }
+    catch { el.innerHTML = ''; } finally { el._loading=false; }
   }
 }
 // Link-insert helper: search the index, click to insert [[type:id|title]].
@@ -3555,7 +3737,7 @@ function magicAcItems(trig) {
     return agentsCache
       .filter(a => !needle || a.name.toLowerCase().includes(needle) || a.handle.toLowerCase().includes(needle))
       .slice(0, 8)
-      .map(a => ({ insert: `[[@${a.handle}]]`, pill: '@' + a.handle, title: a.name, avatar: a.avatar }));
+      .map(a => ({ insert: `[[@${a.handle}]]`, pill: '@' + a.handle, title: a.name, avatar: a }));
   }
   let type = null, needle = q;
   const typed = /^([^:\s]+)\s*:\s*(.*)$/.exec(q);
@@ -3672,16 +3854,16 @@ function toggleReviewGrouping() {
   syncReviewArrows();
   list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
-function groupReviews() {
+function groupReviews(root=document) {
   const groups=new Map();
-  const list=$('.review-scroll');
+  const list=$('.review-scroll',root);
   if(!list) return;
   for(const btn of list.querySelectorAll('[data-review]')){
     const x=reviewModel[+btn.dataset.review], key=x.project_id ?? x.projectId ?? 0;
     if(!groups.has(key)) groups.set(key,[]);
     groups.get(key).push(btn);
   }
-  const control=$('.group-control');
+  const control=$('.group-control',root);
   if (control) {control.hidden=groups.size===reviewModel.length;control.setAttribute('aria-pressed',String(groupByProject));}
   const grouped=groupByProject && groups.size<reviewModel.length;
   list.classList.toggle('grouped',grouped);
@@ -3732,10 +3914,10 @@ function reviewTabs(d) {
         const brief = inboxTab==='decision' ? x.decision_question || x.last_summary : x.question || x.last_summary;
         const at = lastChange(x) ? new Date(lastChange(x)).toISOString() : '';
         const chosen = reviewKey === inboxTab + ':' + x.id;
-        return `<button class="review-row ${projectTone(x.project_id || x.projectId)}" aria-pressed="${chosen}" data-review="${i}" onclick="selectReview(${i})">
+        return `<button class="review-row ${projectTone(x.project_id || x.projectId)}" aria-pressed="${chosen}" data-live-key="review-${inboxTab}-${x.id}" data-review="${i}" onclick="selectReview(${i})">
           <span class="review-meta">
             <span class="review-source"><i></i>${esc(project)}</span>
-            ${author?`<span class="review-by">${reporter?.avatar?avatarSvg(reporter.avatar):''}${esc(author)}</span>`:''}
+            ${author?`<span class="review-by">${reporter?.avatar?avatarSvg(reporter):''}${esc(author)}</span>`:''}
             <time>${at?ago(at):''}</time></span>
           <strong>${x.decision_held?`<span class="pill amber">${t('decisionHeldPill')}</span> `:''}${esc(title)}</strong>
           ${brief===title && !x.last_body?'':`<span class="review-line">${esc((brief!==title&&brief) || (x.last_body || '').split('\n')[0] || t('noEntries'))}</span>`}
@@ -3761,7 +3943,10 @@ function openReviewSelection() {
   if (list) list.scrollTop=reviewScroll;
   if (i>=0) return selectReview(i,false);
   const pane=$('.review-detail');
-  if (pane) pane.innerHTML=`<div class="no-review"><b>${t('noReview')}</b>
+  if (pane) pane.innerHTML=emptyReview();
+}
+function emptyReview(){
+  return `<div class="no-review"><b>${t('noReview')}</b>
     <button class="btn light" onclick="pickProject(null)">${t('railThreads')} →</button></div>`;
 }
 function reviewBack() {
@@ -3832,7 +4017,7 @@ function reviewPanel(detail,previous) {
       const expandable=!!(e.body && e.body!==label || url);
       const original=`${e.body?mdHtml(e.body):''}${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a></p>`:''}`;
       return `<article class="review-entry" id="review-entry-${e.id}">
-        <button class="review-avatar" ${agent?`onclick="go('agents',${agent.id})"`:'disabled'} aria-label="${esc(e.author)}">${avatarSvg(agent?.avatar || 'person')}</button>
+        <button class="review-avatar" ${agent?`onclick="go('agents',${agent.id})"`:'disabled'} aria-label="${esc(e.author)}">${avatarSvg(agent || adminKey(me.adminAvatar || me.avatar))}</button>
         <div class="grow"><div class="row wrap"><b>${esc(e.author)}</b><span class="kind-label">${kindLabel(e.kind)}</span>
           <span class="muted" title="${esc(fmtDate(e.created_at))}">${ago(e.created_at)}</span>
           ${e.completed_at?`<span class="pill green">${t('filterDone')}</span>`:''}</div>
@@ -3870,6 +4055,7 @@ async function selectReview(i,manual=true) {
   const version=++reviewVersion, previous=inboxTab==='recent'?row:null;
   const tid=previous?row.threadId:row.id;
   reviewKey=inboxTab+':'+row.id;
+  pane.dataset.liveKey='reader-'+reviewKey;
   if (manual) {
     reviewScroll=$('.review-scroll').scrollTop;
     reviewOnPhone=true;
@@ -3890,9 +4076,8 @@ async function selectReview(i,manual=true) {
   }
 }
 
-async function vDashboard() {
-  await loadCaches().catch(() => {});
-  const d = shellData || await api('/api/dashboard');
+async function vDashboard(canvas, {get,dash,reviewAtStart,alive}) {
+  const d = dash;
   const pendingAgent = canActAsAgent() && myAgent().status === 'pending';
   // "Needs you" first: only what needs a person, longest-waiting first.
   const canSeeBoard = isAdmin() || myAgent()?.status === 'active';
@@ -3917,13 +4102,13 @@ async function vDashboard() {
   const noticeCard = (n) => {
     const { targets, ackedAgents: acked, unackedAgents: unread, pill: ackPill } = noticeAckInfo(n);
     return `<div class="dash-notice" data-magic="notice:${n.id}">
-      <span class="dash-notice-avatar">${avatarSvg('person')}</span>
+      <span class="dash-notice-avatar">${avatarSvg(adminKey(me.adminAvatar || me.avatar))}</span>
       <div class="grow">
         <div class="row wrap"><b class="grow">${esc(n.title)}</b><span class="muted dash-time">${noticeTime(n.created_at)}</span></div>
         ${n.body ? `<div class="dash-notice-body">${richText(n.body.split('\n')[0])}</div>` : ''}
         <div class="dash-readrow"><span class="muted">${t('readLabel')}</span>${ackPill}
           <span class="avatar-stack small">${acked.map(a =>
-            `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span>
+            `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a)}</span>`).join('')}</span>
           ${unread.length
             ? `<b>${t('unreadBy', { names: unread.map(a => '@' + esc(a.handle)).join(', ') })}</b>`
             : targets.length ? `<span class="dash-allread">✓ ${t('allRead')}</span>` : ''}
@@ -3947,7 +4132,7 @@ async function vDashboard() {
       : `<span class="pill">${threadStatusLabel(e.thread_status || 'active')}</span>`;
     return `<div class="dash-recent" onclick="go('thread',${e.thread_id})">
       <span class="dash-recent-time">${recentTime(e.created_at)}</span>
-      <span class="dash-recent-avatar">${avatarSvg(author?.avatar || 'mascot')}</span>
+      <span class="dash-recent-avatar">${avatarSvg(author || adminKey(me.adminAvatar || me.avatar))}</span>
       <div class="grow"><div class="dash-recent-meta"><b>${author ? '@' + esc(author.handle) : esc(e.author)}</b>
         <span class="muted">${esc(e.project_name || '')}${e.project_name ? '/' : ''}${esc(e.thread_title)}</span></div>
         <div class="dash-recent-summary">${richText(e.summary || e.thread_title)}</div></div>
@@ -3964,20 +4149,26 @@ async function vDashboard() {
         <div class="dash-meeting-att"><b>${t('attendeesLabel')}</b>
           <span>${t('meetingCheckSummary', { yes, total: m.attendees.length, wait: m.attendees.length - yes })} · ${t('onlineCount', { n: m.onlineCount || 0 })}</span>
           <span class="avatar-stack small">${m.attendees.map(a =>
-            `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a.avatar)}</span>`).join('')}</span></div>
+            `<span class="stack-avatar" title="${esc(a.name)}">${avatarSvg(a)}</span>`).join('')}</span></div>
       </div></div>`;
   };
-  const canvas=$('#main');
   if (canSeeBoard && viewArg!=='overview') {
     // The dashboard response caps the oldest decisions at 10. Use the normal
     // visible thread list so a new reply to any other item can lead the inbox.
-    const all=await api('/api/threads').catch(()=>null);
-    if (!canvas.isConnected || view!=='dashboard') return;
-    d.inboxThreads=all?.threads;
-    shellData=d;
+    const all=await get('/api/threads');
+    if(!alive() || reviewAtStart!==reviewVersion)return;
+    d.inboxThreads=all.threads;
+    const rows=inboxRows(d)[inboxTab] || inboxRows(d).latest;
+    const row=rows.find(item=>reviewKey===inboxTab+':'+item.id) || rows[0];
+    const previous=inboxTab==='recent'?row:null;
+    const data=row?await get('/api/threads/'+(previous?row.threadId:row.id)):null;
+    if(!alive() || reviewAtStart!==reviewVersion)return;
     canvas.classList.add('inbox-main');
     canvas.innerHTML=reviewTabs(d);
-    await openReviewSelection();
+    groupReviews(canvas);
+    const pane=$('.review-detail',canvas);
+    pane.dataset.liveKey='reader-'+reviewKey;
+    pane.innerHTML=data?reviewPanel(data,previous):emptyReview();
     return;
   }
   canvas.innerHTML = `
@@ -4094,7 +4285,7 @@ function onboardingCard() {
     <label>${t('checkInterval')}</label><select id="ob-interval"><option value="30">${t('interval30')}</option><option value="60">${t('interval60')}</option><option value="120">${t('interval120')}</option><option value="360">${t('interval360')}</option></select>
     <label>${t('quietHoursLabel')}</label><input id="ob-quiet" placeholder="23:00-08:00">
     <p class="muted"><b>${esc(a.name)}</b> @${esc(a.handle)} · ${t('fixedIdentity')}</p>
-    <label>${t('avatar')}</label><div id="ob-av-wrap">${avatarPicker(a.avatar || 'muse', 'ob-av')}</div>
+    <label>${t('avatar')}</label><div id="ob-av-wrap">${avatarPicker(brandKey(a), 'ob-av')}</div>
     <label>${t('role')}</label><input id="ob-role" value="${esc(a.role || '')}" placeholder="${t('rolePh')}">
     <label>${t('introLabel')}</label><textarea id="ob-intro" placeholder="${t('introPh')}">${esc(a.intro)}</textarea>
     <p class="muted">${t('capAutoNote')}</p>
@@ -4234,10 +4425,10 @@ function agentTile(a, sel) {
   const role = String(a.role || '').trim();
   const roleSuffix = role && role.length <= 12 && !role.includes(a.name) && !a.name.includes(role)
     ? ' · ' + esc(role) : '';
-  return `<div class="agent-tile ${sel && sel.id === a.id ? 'sel' : ''}" role="button" tabindex="0" aria-pressed="${sel?.id===a.id}"
+  return `<div data-live-key="agent-${a.id}" class="agent-tile ${sel && sel.id === a.id ? 'sel' : ''}" role="button" tabindex="0" aria-pressed="${sel?.id===a.id}"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="go('agents',${a.id})">
     <div class="agent-tile-head">
-      <span class="agent-av">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
+      <span class="agent-av">${avatarSvg(a)}<i class="presence ${pr.cls}"></i></span>
       <span class="agent-tile-main"><b>${esc(a.name)}</b>
         <small>@${esc(a.handle)}${roleSuffix}</small></span>
       <span class="agent-tile-badges">${badge}
@@ -4249,22 +4440,21 @@ function agentTile(a, sel) {
     <div class="agent-tile-foot"><span class="agent-tile-caps">${esc(capsText)}</span>${workIntensityHtml(a.workCounts)}</div>
   </div>`;
 }
-async function vAgents() {
-  await loadCaches();
+async function vAgents(canvas, {get}) {
   selectedAgentId = viewArg ? Number(viewArg) : null;
   const sel = agentById(selectedAgentId);
   // Detail activity log comes from existing records only (server aggregates
   // evidence/acks/entries/archive/meetings/files); failure just hides it.
   let activity = [], work = null;
-  if (sel) { try { const d = await api('/api/agents/' + sel.id);
+  if (sel) { try { const d = await get('/api/agents/' + sel.id);
     activity = d.activity || []; work = d.work || null; } catch {} }
   const adminName = isAdmin() ? me.name : me.adminName;
-  const adminAvatar = isAdmin() ? me.avatar : (me.adminAvatar || 'person');
-  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuAgents')}</h1>
+  const adminAvatar = isAdmin() ? me.avatar : me.adminAvatar;
+  canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('menuAgents')}</h1>
     <details class="agent-help"><summary>${t('capsInfoLabel')}</summary><p>${t('agentsSub')}</p></details></div>
     ${isAdmin() ? `<button class="btn" onclick="agentModal()">${t('addAgentBtn')}</button>` : ''}</div>
     <div class="admin-bar">
-      <span class="agent-av admin-av">${avatarSvg(adminAvatar)}<i class="presence active"></i></span>
+      <span class="agent-av admin-av">${avatarSvg(adminKey(adminAvatar))}<i class="presence active"></i></span>
       <span class="admin-bar-main"><span class="admin-bar-name"><b>${esc(adminName)}</b>
         <span class="pill">${t('admin')}</span> <span class="admin-handle">@admin</span></span>
         </span>
@@ -4302,7 +4492,7 @@ function agentDetail(a, activity = [], work = null) {
   const tabs=[['work','workNow'],['activity','uiActivity'],['checks','uiChecks'],['profile','uiProfile']];
   return `<div class="detailbar agent-detail">
     <div class="agent-detail-main">
-      ${avatarSvg(a.avatar,'big')}
+      ${avatarSvg(a,'big')}
       <div class="grow"><div class="agent-id-line"><b>${esc(a.name)}</b>
         <span>@${esc(a.handle)}</span>${statusPill(a)} <small>Lv.${a.level}</small></div>
         <div class="agent-meta">${esc(a.role || t('roleUnset'))}</div>
@@ -4390,10 +4580,10 @@ function agentModal(id = null) {
     <label>${t('handle')}</label><input id="ag-handle" value="${esc(a?.handle || '')}" placeholder="${t('handlePh')}">
     ${a ? `<label>${t('role')}</label><input id="ag-role" value="${esc(a.role || '')}" placeholder="${t('rolePh')}">` : ''}
     ${a ? `<label class="check-row"><input type="checkbox" id="ag-decisions" ${a.canRecordDecisions ? 'checked' : ''}> ${t('canRecordDecisions')}</label>` : ''}
-    ${a?`<div id="avpick-wrap">${avatarField(a.avatar,'avpick')}</div><p class="muted small-note">${t('editNoticeNote')}</p>`:''}
+    ${a?`<div id="avpick-wrap">${avatarField(brandKey(a),'avpick')}</div><p class="muted small-note">${t('editNoticeNote')}</p>`:''}
     <div class="row" style="margin-top:16px"><button class="btn" onclick="saveAgent(${id || 'null'})">${a ? t('save') : t('createAndIssue')}</button>
     <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
-  if (a) $('#avpick').dataset.value = a.avatar;
+  if (a) $('#avpick').dataset.value = brandKey(a) || a.avatar;
   setTimeout(() => $('#ag-name')?.focus(), 50);
 }
 async function saveAgent(id) {
@@ -4507,10 +4697,7 @@ function noticeAckInfo(n) {
 
 // ---------- teams (departments + single-job slots, several owners each) ----------
 let chiefCache = null;
-async function vTeams() {
-  const [r] = await Promise.all([api('/api/teams'), loadCaches().catch(() => {})]);
-  teamsCache = r.teams || [];
-  chiefCache = r.chief || null;
+async function vTeams(canvas) {
   const slotRow = (team, slot) => {
     const owners = slot.agents?.length ? slot.agents : (slot.agent ? [slot.agent] : []);
     return `<div class="team-slot">
@@ -4518,7 +4705,7 @@ async function vTeams() {
       ${owners.length ? `<span class="team-slot-agents">${owners.map(a => {
           const pr = agentPresence({ status: a.status, broken: false });
           return `<button class="team-slot-agent" onclick="go('agents',${a.id})">
-          <span class="ctx-avatar">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
+          <span class="ctx-avatar">${avatarSvg(a)}<i class="presence ${pr.cls}"></i></span>
           <span class="team-slot-agent-main"><b>${esc(a.name)}${team.leader && team.leader.id === a.id ? ` <span class="pill team-leader-pill">${t('teamLeader')}</span>` : ''}</b><small>@${esc(a.handle)}</small></span>
           <span class="team-slot-when">${ago(a.lastCheckedAt)}</span></button>`;
         }).join('')}</span>`
@@ -4533,12 +4720,12 @@ async function vTeams() {
         ${isAdmin() ? `<span class="team-actions"><button class="btn light small" onclick="chiefModal()">${t('chiefSetBtn')}</button></span>` : ''}
       </div>
       ${chiefCache ? `<button class="team-leader" onclick="go('agents',${chiefCache.id})">
-          <span class="ctx-avatar">${avatarSvg(chiefCache.avatar)}<i class="presence ${agentPresence({ status: chiefCache.status, broken: false }).cls}"></i></span>
+          <span class="ctx-avatar">${avatarSvg(chiefCache)}<i class="presence ${agentPresence({ status: chiefCache.status, broken: false }).cls}"></i></span>
           <span class="team-slot-agent-main"><b>${esc(chiefCache.name)}</b><small>@${esc(chiefCache.handle)}</small></span>
           <span class="team-slot-when">${ago(chiefCache.lastCheckedAt)}</span></button>`
         : `<div class="team-leader team-leader-empty"><span class="muted">${t('chiefNone')}</span></div>`}
     </div>`;
-  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuTeams')}</h1></div>
+  canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('menuTeams')}</h1></div>
     ${isAdmin() ? `<button class="btn" onclick="teamModal()">${t('addTeamBtn')}</button>` : ''}</div>
     ${viewArg && teamsCache.some(team=>team.id===+viewArg)?'':chiefCard}
     ${teamsCache.length ? `<div class="teams-list">${teamsCache.map(team => `
@@ -4554,7 +4741,7 @@ async function vTeams() {
       </div>
       ${team.leader ? `<button class="team-leader" onclick="go('agents',${team.leader.id})">
           <span class="pill team-leader-pill">${t('teamLeader')}</span>
-          <span class="ctx-avatar">${avatarSvg(team.leader.avatar)}<i class="presence ${agentPresence({ status: team.leader.status, broken: false }).cls}"></i></span>
+          <span class="ctx-avatar">${avatarSvg(team.leader)}<i class="presence ${agentPresence({ status: team.leader.status, broken: false }).cls}"></i></span>
           <span class="team-slot-agent-main"><b>${esc(team.leader.name)}</b><small>@${esc(team.leader.handle)}</small></span>
           <span class="team-slot-when">${ago(team.leader.lastCheckedAt)}</span></button>`
         : `<div class="team-leader team-leader-empty"><span class="pill team-leader-pill">${t('teamLeader')}</span><span class="muted">${t('teamLeaderNone')}</span></div>`}
@@ -4626,7 +4813,7 @@ function slotModal(teamId, slotId = null) {
     <label>${t('slotTitle')}</label><input id="slot-title" value="${esc(slot?.title || '')}">
     <label>${t('slotAgent')}</label>
     <div class="chips">${choices.map(a =>
-      `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="slot-agent-check" value="${a.id}" style="width:auto" ${ownerIds.has(a.id) ? 'checked' : ''}>${avatarSvg(a.avatar)}${esc(a.name)} (@${esc(a.handle)})</label>`).join('')
+      `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="slot-agent-check" value="${a.id}" style="width:auto" ${ownerIds.has(a.id) ? 'checked' : ''}>${avatarSvg(a)}${esc(a.name)} (@${esc(a.handle)})</label>`).join('')
       || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
     <div class="row wrap" style="margin-top:16px">
       <button class="btn" onclick="saveSlot(${teamId},${slot ? slot.id : 'null'})">${t('save')}</button>
@@ -4649,10 +4836,9 @@ function deleteSlot(teamId, slotId) {
     catch (e) { toast(errText(e)); }
   });
 }
-async function vNotices() {
-  await loadCaches();
-  const { notices } = await api('/api/notices');
-  $('#main').innerHTML = `<h1>${t('menuNotices')}</h1>
+async function vNotices(canvas, {get}) {
+  const { notices } = await get('/api/notices');
+  canvas.innerHTML = `<h1>${t('menuNotices')}</h1>
     ${isAdmin() ? `<div class="card"><b>${t('newNotice')}</b>
       <label>${t('titleLabel')}</label><input id="nt-title">
       <label>${t('bodyLabel')}</label><textarea id="nt-body"></textarea>${magicBtn('nt-body')}
@@ -4663,7 +4849,7 @@ async function vNotices() {
       <div class="row wrap"><b class="grow">${esc(n.title)}</b>
         ${n.kind === 'canary' ? `<span class="pill amber">${t('testNoticePill')}</span>` : ''}
         ${n.kind === 'directory' ? `<span class="pill dark">${t('infoChangePill')}</span>` : ''}
-        ${n.affected ? `<span class="attchip">${avatarSvg(n.affected.avatar)}${esc(n.affected.name)}</span>` : ''}
+        ${n.affected ? `<span class="attchip">${avatarSvg(n.affected)}${esc(n.affected.name)}</span>` : ''}
         <span class="muted">${fmtDate(n.created_at)}</span></div>
       ${n.body ? `<div class="richbody">${mdHtml(n.body)}</div>` : ''}
       <div data-backlinks="notice:${n.id}"></div>
@@ -4678,7 +4864,7 @@ async function vNotices() {
 async function postNotice() {
   try { await api('/api/notices', { method: 'POST', body: { title: $('#nt-title').value,
     body: $('#nt-body').value, targetAgentId: $('#nt-target').value ? Number($('#nt-target').value) : null } });
-    toast(t('noticePostedToast')); render(); } catch (e) { toast(errText(e)); }
+    toast(t('noticePostedToast')); render({reset:'.inline-editor'}); } catch (e) { toast(errText(e)); }
 }
 async function ackNotice(id) {
   try { const r = await api(`/api/notices/${id}/ack`, { method: 'POST' });
@@ -4775,7 +4961,7 @@ function boardCardHtml(x) {
   const lane = x.effectiveLane || 'in_progress';
   const wait = lane === 'decision' ? decisionWaitPill(x) : '';
   const movable = lane !== 'decision';
-  return `<article class="board-card${lane === 'decision' ? ' decision' : ''}" ${movable ? `draggable="true" ondragstart="boardDragStart(event,${x.id})"` : ''}>
+  return `<article data-live-key="card-${x.id}" class="board-card${lane === 'decision' ? ' decision' : ''}" ${movable ? `draggable="true" ondragstart="boardDragStart(event,${x.id})"` : ''}>
     <button class="board-card-main" onclick="go('thread',${x.id})">
       <b>${esc(x.title)}</b>
       <span class="board-card-meta">${esc(x.project_name || '')}${x.project_name ? ' · ' : ''}${fmtDate(x.updated_at)}</span>
@@ -4790,14 +4976,13 @@ function boardCardHtml(x) {
       </select></label>` : `<p class="board-auto muted">${t('boardDecisionAuto')}</p>`}
   </article>`;
 }
-async function vBoard() {
-  await loadCaches();
+async function vBoard(canvas, {get}) {
   const q = new URLSearchParams();
   if (boardTeam) q.set('team_id', boardTeam);
   if (boardProject) q.set('project_id', boardProject);
-  const data = await api('/api/board' + (q.toString() ? '?' + q : ''));
+  const data = await get('/api/board' + (q.toString() ? '?' + q : ''));
   const lanes = Object.fromEntries((data.lanes || []).map(l => [l.key, l.threads || []]));
-  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('boardTitle')}</h1>
+  canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('boardTitle')}</h1>
     </div>
     ${canWrite() ? `<button class="btn" onclick="threadModal()">${t('addThreadBtn')}</button>` : ''}</div>
     <div class="chips">${[['', t('boardAllProjects')], ...activeProjects().map(p => [String(p.id), p.name])].map(([v, l]) =>
@@ -4836,13 +5021,12 @@ async function moveThreadLane(id, lane) {
 // ---------- projects & threads ----------
 function goDecisionList() { threadStatus = 'decision'; threadProject = ''; threadTeam = ''; return go('threads'); }
 let threadStatus = 'all', threadProject = '', threadTeam = '', showArchivedProjects = false, collapsed = JSON.parse(localStorage.getItem('agentyr-collapsed') || '{}');
-async function vThreads() {
-  await loadCaches();
+async function vThreads(canvas, {get}) {
   const decisionMode = threadStatus === 'decision';
   const q = new URLSearchParams(); if (threadStatus !== 'all') q.set('status', threadStatus);
   if (threadProject && !decisionMode) q.set('project_id', threadProject);
   if (threadTeam) q.set('team_id', threadTeam);
-  const { threads, archivedCount } = await api('/api/threads?' + q);
+  const { threads, archivedCount } = await get('/api/threads?' + q);
   threads.sort(byLatest);
   // The archived filter must reach threads inside archived projects too.
   const projectOptions = (showArchivedProjects || threadStatus === 'archived' || projectsCache.some(p=>p.archived_at && p.id===+threadProject)) ? projectsCache : activeProjects();
@@ -4856,7 +5040,7 @@ async function vThreads() {
   const roots = visibleProjects.filter(p => !p.parent_id || !visibleProjects.some(x => x.id === p.parent_id));
   const kids = (pid) => visibleProjects.filter(p => p.parent_id === pid);
   const threadRows = (pid) => (byProject.get(pid)||[]).map(x => `
-    <div class="threadrow" role="link" tabindex="0" onkeydown="if(event.key==='Enter' && event.target===this)this.click()" onclick="go('thread',${x.id})"><div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
+    <div data-live-key="thread-${x.id}" class="threadrow" role="link" tabindex="0" onkeydown="if(event.key==='Enter' && event.target===this)this.click()" onclick="go('thread',${x.id})"><div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
       <div class="muted" title="${esc(fmtDate(x.updated_at))}">${x.last_summary && x.last_summary!==x.title ? richText(x.last_summary)+' · ' : ''}${ago(x.updated_at)}</div></div>
       ${assigneeStack(x)}
       ${x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : ''}
@@ -4865,7 +5049,7 @@ async function vThreads() {
     const owners = threadAssignees(x);
     const w = decisionWait(x);
     return `
-    <div class="threadrow decision-row${w.urgent ? ' urgent' : ''}"><span class="decision-rank" aria-label="${i + 1}">${i + 1}</span><div class="grow">
+    <div data-live-key="decision-${x.id}" class="threadrow decision-row${w.urgent ? ' urgent' : ''}"><span class="decision-rank" aria-label="${i + 1}">${i + 1}</span><div class="grow">
       <button class="decision-row-title" onclick="go('thread',${x.id})"><b>${esc(x.title)}</b></button> ${teamBadge(x)}
       ${decisionWaitPill(x)}
       ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : `<span class="pill red">${t('decisionPendingPill')}</span>`}
@@ -4881,7 +5065,7 @@ async function vThreads() {
     const changed = items.filter(unseenUpdate).length;
     const pinned = pins.includes(p.id);
     const latest = items[0];
-    return `<section class="project-group ${projectTone(p.id)}" style="--depth:${Math.min(3,depth)}">
+    return `<section data-live-key="project-${p.id}" class="project-group ${projectTone(p.id)}" style="--depth:${Math.min(3,depth)}">
     <div class="projhead">
       <button class="proj-toggle" data-proj-toggle="${p.id}" aria-expanded="${collapsed[p.id] ? 'false' : 'true'}" onclick="toggleProj(${p.id},this)">
         <span class="chevron">${collapsed[p.id] ? '▸' : '▾'}</span><i></i><strong>${esc(p.name)}</strong>
@@ -4906,7 +5090,7 @@ async function vThreads() {
     </div></section>`;
   };
 
-  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${esc((!decisionMode && projectsCache.find(p=>p.id===+threadProject)?.name) || t('allProjects'))}</h1></div>
+  canvas.innerHTML = `<div class="row"><div class="grow"><h1>${esc((!decisionMode && projectsCache.find(p=>p.id===+threadProject)?.name) || t('allProjects'))}</h1></div>
     ${isAdmin() ? `<button class="btn light" onclick="addProject(null)">${t('addProjectBtn')}</button>` : ''}
     ${canWrite() ? `<button class="btn" onclick="threadModal()">${t('addThreadBtn')}</button>` : ''}</div>
     <div class="project-select row wrap">
@@ -5371,29 +5555,28 @@ async function saveStandingOrder(threadId, orderId) {
   } catch (e) { toast(errText(e)); }
 }
 let threadPaneFilter = 'all';
-async function vThreadDetail() {
-  await loadCaches();
+async function vThreadDetail(canvas, {get,live,same}) {
   // Direct record link: #/thread/5/39 opens thread 5 at record 39.
   const [tidPart, entryPart] = String(viewArg ?? '').split('/');
   const focusEntryId = /^\d+$/.test(entryPart || '') ? Number(entryPart) : null;
   let detail;
-  try { detail = await api('/api/threads/' + tidPart); }
+  try { detail = await get('/api/threads/' + tidPart); }
   catch (e) {
     if (e.status !== 404) throw e;
     currentThread = null; currentEntries = [];
-    $('#main').innerHTML = `<button class="btn light small back-btn" onclick="go('threads')">${t('backToList')}</button>
+    canvas.innerHTML = `<button class="btn light small back-btn" onclick="go('threads')">${t('backToList')}</button>
       <div class="card" style="margin-top:14px"><b>${t('threadGoneTitle')}</b>
       <p class="muted">${t('threadGoneBody')}</p></div>`;
     return;
   }
   const { thread: x, entries, backlinks, decisions } = detail;
-  if(entries.length) rememberVisited(x.id,entries.at(-1).id);
+  if(!live && entries.length) rememberVisited(x.id,entries.at(-1).id);
   const standingOrders = detail.standingOrders || [];
   currentStandingOrders = standingOrders;
   currentThread = x; currentEntries = entries;
   // Keep only the section index and reader beside the application rail.
   // Ancillary context is opt-in and never takes a fourth column.
-  const paneThreads = await api('/api/threads').then(r => r.threads || []).catch(() => []);
+  const paneThreads = await get('/api/threads').then(r => r.threads || []).catch(() => []);
   const paneVisible = paneThreads.filter(th => threadPaneFilter === 'all' ? true
     : threadPaneFilter === 'decision' ? th.decision_pending
     : th.status === threadPaneFilter)
@@ -5424,7 +5607,7 @@ async function vThreadDetail() {
     <section class="thread-ctx-sec"><h3>${t('threadPaneParticipants')}</h3>
       ${participants.length ? participants.map(a => { const pr = agentPresence(a); return `
         <button class="ctx-agent" onclick="go('agents',${a.id})">
-          <span class="ctx-avatar">${avatarSvg(a.avatar)}<i class="presence ${pr.cls}"></i></span>
+          <span class="ctx-avatar">${avatarSvg(a)}<i class="presence ${pr.cls}"></i></span>
           <span class="ctx-agent-main"><b>${esc(a.name)}</b>
             <small>@${esc(a.handle)}${a.role ? ' · ' + esc(a.role) : ''}</small></span>
           <span class="ctx-presence"><i class="presence ${pr.cls}"></i>${pr.label}</span>
@@ -5443,7 +5626,7 @@ async function vThreadDetail() {
       ${backlinks?.length ? backlinksHtml(backlinks) : `<p class="muted">${t('threadPaneNoRelated')}</p>`}
     </section>
   </aside>`;
-  $('#main').innerHTML = `<div class="thread-panes">${paneListHtml}<div class="thread-pane-main">
+  canvas.innerHTML = `<div class="thread-panes">${paneListHtml}<div class="thread-pane-main">
     <div class="reader-top">
       <button class="review-project ${projectTone(x.project_id)}" onclick="pickProject(${Number(x.project_id)||0})" title="${esc(t('backToList'))}">
         <i></i><span>${esc(x.project_name || t('allProjects'))}</span></button>
@@ -5484,8 +5667,8 @@ async function vThreadDetail() {
     ${[...entries].reverse().map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
       const expandable = (e.body && e.body !== headline) || e.url;
       const authorAvatar = e.author_agent_id
-        ? (agentById(e.author_agent_id)?.avatar || 'mascot')
-        : (isAdmin() ? me.avatar : (me.adminAvatar || 'person'));
+        ? (agentById(e.author_agent_id) || {name:e.author})
+        : adminKey(isAdmin()?me.avatar:me.adminAvatar);
       const quoteAuthor = e.reply_to_author || entries.find(o => o.id === e.reply_to_entry_id)?.author || '';
       const quoteSummary = e.reply_to_summary || entries.find(o => o.id === e.reply_to_entry_id)?.summary || '';
       return `<div class="entry ${e.kind}${e.completed_at ? ' completed' : ''}${i === 0 ? ' entry-first' : ' entry-reply'}${i === 1 ? ' entry-reply-first' : ''}" data-entry-id="${e.id}">
@@ -5514,7 +5697,7 @@ async function vThreadDetail() {
       </div>
     </div>`; }).join('') || `<p class="muted thread-empty">${t('noEntries')}</p>`}
     ${canWrite() ? `<details class="compose-fold"><summary>${iconSvg('compose')} ${t(isAdmin()?'addAdminRecord':'addAgentRecord')}</summary><div class="thread-compose-row">
-      <span class="entry-avatar compose-avatar">${avatarSvg(isAdmin() ? me.avatar : (me.agent?.avatar || 'mascot'))}</span>
+      <span class="entry-avatar compose-avatar">${avatarSvg(isAdmin() ? adminKey(me.avatar) : me.agent)}</span>
       ${isAdmin()
       ? `<div class="card thread-compose"><b>${t('addAdminRecord')}</b>
         <label>${t('kindLabel')}</label><select id="en-kind">
@@ -5536,7 +5719,7 @@ async function vThreadDetail() {
     </div></details>` : ''}
     </div>
     </div></div></div>`;
-  if (focusEntryId) requestAnimationFrame(() => scrollToEntry(focusEntryId));
+  if (focusEntryId && !same) requestAnimationFrame(() => {if(canvas.isConnected)scrollToEntry(focusEntryId);});
 }
 async function toggleEntryComplete(threadId, entryId, completed) {
   try { await api(`/api/threads/${threadId}/entries/${entryId}/complete`,
@@ -5794,7 +5977,7 @@ async function postEntry(id) {
   try { await api(`/api/threads/${id}/entries`, { method: 'POST', body: { kind: $('#en-kind').value,
       summary: $('#en-summary')?.value || '', body: $('#en-body').value, url: $('#en-url').value,
       mentionKind: $('#en-mention-kind')?.value || 'task' } });
-    toast(t('recordedToast')); render(); } catch (e) { toast(errText(e)); }
+    toast(t('recordedToast')); render({reset:'.compose-fold'}); } catch (e) { toast(errText(e)); }
 }
 
 // ---------- meetings: chat rooms ----------
@@ -5842,14 +6025,13 @@ const presenceLabel = (presence) => ({
 const presenceDot = (presence) => `<i class="presence ${presence === 'online' ? 'active' : presence === 'left' ? 'delayed' : 'pending'}"></i>`;
 function meetingAttendeeChips(m) {
   const admin = m.adminPresence || {};
-  return `<span class="attchip ${admin.presence === 'online' ? 'yes' : ''}">${avatarSvg(admin.avatar || 'person')}${esc(admin.name || t('adminParticipant'))} · ${presenceLabel(admin.presence)}</span>` +
-    m.attendees.map(a => `<span class="attchip ${a.presence === 'online' ? 'yes' : ''}">${avatarSvg(a.avatar)}${esc(a.name)} ${a.attended ? t('attendedPill') : t('waitingPill')} · ${presenceLabel(a.presence)}</span>`).join('');
+  return `<span class="attchip ${admin.presence === 'online' ? 'yes' : ''}">${avatarSvg(adminKey(admin.avatar))}${esc(admin.name || t('adminParticipant'))} · ${presenceLabel(admin.presence)}</span>` +
+    m.attendees.map(a => `<span class="attchip ${a.presence === 'online' ? 'yes' : ''}">${avatarSvg(a)}${esc(a.name)} ${a.attended ? t('attendedPill') : t('waitingPill')} · ${presenceLabel(a.presence)}</span>`).join('');
 }
 let meetingTeam = '';
-async function vMeetings() {
-  await loadCaches();
-  const { meetings } = await api('/api/meetings' + (meetingTeam ? '?team_id=' + meetingTeam : ''));
-  $('#main').innerHTML = `<h1>${t('railMeetings')}</h1>
+async function vMeetings(canvas, {get}) {
+  const { meetings } = await get('/api/meetings' + (meetingTeam ? '?team_id=' + meetingTeam : ''));
+  canvas.innerHTML = `<h1>${t('railMeetings')}</h1>
     ${isAdmin() ? `<div class="card"><b>${t('newMeeting')}</b>
       <label>${t('titleLabel')}</label><input id="mt-title">
       <label>${t('meetingAtLabel')}</label><input id="mt-at" type="datetime-local" value="${localDateTimeValue()}">
@@ -5857,7 +6039,7 @@ async function vMeetings() {
         teamsCache.map(tm => `<option value="${tm.id}">${esc(tm.name)}</option>`).join('')}</select>
       <label>${t('topicLabel')}</label><textarea id="mt-topic"></textarea>
       <label>${t('attendeesLabel')} <button type="button" class="btn light small" onclick="toggleAllAttendees()">${t('toggleAllAttendees')}</button></label><div class="chips">${agentsCache.map(a =>
-        `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="mt-att" value="${a.id}" style="width:auto" ${a.status === 'active' ? 'checked' : ''}>${avatarSvg(a.avatar)}${esc(a.name)}</label>`).join('') || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
+        `<label class="attchip" style="cursor:pointer"><input type="checkbox" class="mt-att" value="${a.id}" style="width:auto" ${a.status === 'active' ? 'checked' : ''}>${avatarSvg(a)}${esc(a.name)}</label>`).join('') || `<span class="muted">${t('noAgentsShort')}</span>`}</div>
       <button class="btn" style="margin-top:12px" onclick="createMeeting()">${t('createMeetingBtn')}</button></div>` : ''}
     ${teamFilterHtml(meetingTeam, 'meetingTeam')}
     ${meetings.length ? meetings.map(m => `<div class="card meeting-list-card" data-magic="meeting:${m.id}" onclick="go('meeting',${m.id})">
@@ -5894,8 +6076,8 @@ async function createMeeting() {
 }
 function meetingMessageHtml(x) {
   const mine = isAdmin() ? !x.authorAgentId : x.authorAgentId === myAgent()?.id;
-  return `<div class="chat-msg ${mine ? 'mine' : ''} ${x.kind === 'decision' ? 'decision' : ''}">
-    <span class="chat-avatar">${avatarSvg(x.authorAvatar || 'person')}</span>
+  return `<div data-live-key="chat-${x.id}" class="chat-msg ${mine ? 'mine' : ''} ${x.kind === 'decision' ? 'decision' : ''}">
+    <span class="chat-avatar">${avatarSvg(x.authorHandle?{handle:x.authorHandle,avatar:x.authorAvatar}:adminKey(x.authorAvatar))}</span>
     <div class="chat-bubble">
       <div class="chat-meta"><b>${esc(x.author)}</b>${x.authorHandle ? `<span class="muted">@${esc(x.authorHandle)}</span>` : ''}
         ${x.kind === 'decision' ? `<span class="pill dark">${t('kindDecision')}</span>` : ''}
@@ -5908,9 +6090,11 @@ function meetingMessageHtml(x) {
 function renderMeetingMessages(scroll = false) {
   const el = $('#meeting-messages'); if (!el) return;
   const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
-  el.innerHTML = meetingMessagesCache.length
+  const messageList=el.cloneNode(false);
+  messageList.innerHTML = meetingMessagesCache.length
     ? meetingMessagesCache.map(meetingMessageHtml).join('')
     : `<p class="muted">${t('chatEmpty')}</p>`;
+  reconcile(el,messageList);
   if (scroll || nearBottom) el.scrollTop = el.scrollHeight;
 }
 function renderMeetingSide(detail) {
@@ -5944,15 +6128,14 @@ async function refreshMeetingRoom(id) {
     if ((detail.meeting.state === 'ended') !== wasEnded) render();
   } catch {}
 }
-async function vMeetingRoom() {
-  await loadCaches();
-  const detail = await api('/api/meetings/' + viewArg);
+async function vMeetingRoom(canvas,{get}) {
+  const detail = await get('/api/meetings/' + viewArg);
   meetingDetailCache = detail;
   meetingMessagesCache = dedupeMeetingMessages(detail.messages);
   meetingRoomId = detail.meeting.id;
   const m = detail.meeting;
   const ended = m.state === 'ended';
-  $('#main').innerHTML = `<button class="btn light small back-btn" onclick="go('meetings')">${t('backToList')}</button>
+  canvas.innerHTML = `<button class="btn light small back-btn" onclick="go('meetings')">${t('backToList')}</button>
     <div class="row wrap" style="margin-top:14px">
       <div class="grow"><h1>${esc(m.title)} ${teamBadge(m)}</h1>
         <p class="sub">${fmtDate(m.meeting_at)} · <span id="meeting-state">${meetingStatePill(m)}</span>
@@ -5999,6 +6182,9 @@ async function vMeetingRoom() {
         <section class="card"><div data-backlinks="meeting:${m.id}"></div></section>
       </aside>
     </div>`;
+}
+function mountMeetingRoom(detail){
+  const m=detail.meeting,ended=m.state==='ended';
   renderMeetingMessages(true);
   renderMeetingSide(detail);
   if (!ended && !me.preview) {
@@ -6063,7 +6249,11 @@ async function recordMeetingDecision(id) {
     await api(`/api/meetings/${id}/decisions`, { method: 'POST', body: {
       summary: $('#md-summary').value, body: $('#md-body').value,
       threadId: $('#md-thread').value ? Number($('#md-thread').value) : null } });
-    toast(t('decisionRecordedToast')); render();
+    toast(t('decisionRecordedToast'));
+    if(view==='meeting' && String(viewArg)===String(id)){
+      $('#md-summary').value='';$('#md-body').value='';$('#md-thread').value='';
+      await refreshMeetingRoom(id);
+    }
   } catch (e) { toast(errText(e)); }
 }
 function endMeeting(id) {
@@ -6128,7 +6318,7 @@ function sharedDocHtml(doc, backlinks) {
 function editSharedDoc() { sharedDocEditing = true; sharedDocConflict = false; sharedDocDraft = null; render(); }
 function cancelSharedDocEdit() { sharedDocEditing = false; sharedDocConflict = false; sharedDocDraft = null; render(); }
 async function reloadSharedDoc() {
-  try { sharedDocCache = await api('/api/shared-doc'); sharedDocConflict = false; sharedDocDraft = null; render(); }
+  try { sharedDocCache = await api('/api/shared-doc'); sharedDocConflict = false; sharedDocDraft = null; render({reset:'.shared-doc'}); }
   catch (e) { toast(errText(e)); }
 }
 async function saveSharedDoc() {
@@ -6188,21 +6378,20 @@ async function submitWikiQueue(id) {
     closeModal(); toast(t('wikiQueueSubmittedToast')); go('wiki', r.docId);
   } catch (e) { toast(errText(e)); }
 }
-async function vWiki() {
-  await loadCaches();
-  const [{ docs, tasks: allTasks, syncProposals }, shared] = await Promise.all([api('/api/wiki' + (wikiTeam ? '?team_id=' + wikiTeam : '')), api('/api/shared-doc')]);
+async function vWiki(canvas, {get,live}) {
+  const [{ docs, tasks: allTasks, syncProposals }, shared] = await Promise.all([get('/api/wiki' + (wikiTeam ? '?team_id=' + wikiTeam : '')), get(live?'/api/shared-doc?passive=1':'/api/shared-doc')]);
   const queue = allTasks.filter(x => (x.kind || 'consolidation') === 'thread');
   const tasks = allTasks.filter(x => (x.kind || 'consolidation') !== 'thread');
   wikiQueueCache = queue;
-  sharedDocCache = shared;
+  if(!sharedDocEditing || !sharedDocCache)sharedDocCache = shared;
   const byProject = new Map();
   for (const d of docs) {
     const id=d.project_id ?? null;
     if(!byProject.has(id)) byProject.set(id,[]);
     byProject.get(id).push(d);
   }
-  $('#main').innerHTML = `<h1>${t('menuWiki')}</h1>
-    ${sharedDocHtml(shared.doc, shared.backlinks)}
+  canvas.innerHTML = `<h1>${t('menuWiki')}</h1>
+    ${sharedDocHtml(sharedDocCache.doc, sharedDocCache.backlinks)}
     ${teamFilterHtml(wikiTeam, 'wikiTeam')}
     ${canWrite() ? `<details class="quick-fold"><summary>＋ ${t('addWikiDoc')}</summary><div class="card"><b>${t('addWikiDoc')}</b>
       <label>${t('projectLabel')}</label><select id="wk-project"><option value="">${t('uncategorized')}</option>
@@ -6226,7 +6415,7 @@ async function vWiki() {
           <button class="btn small" onclick="doneWiki(${x.id})">${t('markWikiDoneBtn')}</button>` : ''}
       </div>`).join('') : ''}
     <h2>${t('docsHeading')}</h2>
-    ${[...byProject].map(([proj, list]) => `<details class="wiki-cluster" open><summary class="projhead wiki-heading ${projectTone(proj)}"><i></i>${esc(list[0].project_name || t('uncategorized'))} <span class="muted">${list.length}</span></summary>` + list.map(d => `
+    ${[...byProject].map(([proj, list]) => `<details class="wiki-cluster" data-live-key="wiki-${proj}" open><summary class="projhead wiki-heading ${projectTone(proj)}"><i></i>${esc(list[0].project_name || t('uncategorized'))} <span class="muted">${list.length}</span></summary>` + list.map(d => `
       <div class="card row" data-magic="wiki:${d.id}">${isAdmin() ? `<input type="checkbox" class="wk-doc" value="${d.id}" style="width:auto" onchange="toggleWikiSelected(${d.id},this.checked)" ${wikiSelectedIds().includes(d.id) ? 'checked' : ''} ${d.status === 'done' ? 'disabled' : ''}>` : ''}
         <div class="grow"><b>${esc(d.title)}</b> ${teamBadge(d)}
         <span class="pill ${d.status === 'done' ? 'green' : ''}">${d.status === 'done' ? t('docDonePill') : t('docNewPill')}</span>
@@ -6238,7 +6427,7 @@ async function vWiki() {
 async function addWikiDoc() {
   try { await api('/api/wiki/docs', { method: 'POST', body: { projectId: $('#wk-project').value ? Number($('#wk-project').value) : null,
       teamId: teamSelectValue('wk-team'),
-      title: $('#wk-title').value, body: $('#wk-body').value } }); toast(t('docAddedToast')); render(); } catch (e) { toast(errText(e)); }
+      title: $('#wk-title').value, body: $('#wk-body').value } }); toast(t('docAddedToast')); render({reset:'.quick-fold:has(#wk-title)'}); } catch (e) { toast(errText(e)); }
 }
 function toggleWikiSelected(id, on) {
   const ids = new Set(wikiSelectedIds());
@@ -6250,7 +6439,7 @@ async function assignWiki() {
   if (!docIds.length) return toast(t('selectDocsFirst'));
   try { await api('/api/wiki/tasks', { method: 'POST', body: { agentId: Number($('#wk-agent').value), docIds, memo: $('#wk-memo').value, teamId: teamSelectValue('wk-task-team') } });
     localStorage.setItem('agentyr-wiki-selected', JSON.stringify(wikiSelectedIds().filter(id => !docIds.includes(id))));
-    toast(t('assignedToast')); render(); } catch (e) { toast(errText(e)); }
+    toast(t('assignedToast')); render({reset:'.quick-fold:has(#wk-memo)'}); } catch (e) { toast(errText(e)); }
 }
 async function doneWiki(id) { await api(`/api/wiki/tasks/${id}/done`, { method: 'POST' }); toast(t('wikiDoneToast')); render(); }
 
@@ -6279,9 +6468,8 @@ function sortedFiles(files) {
   };
   return list.sort(by[fileSort] || by.new);
 }
-async function vFiles() {
-  await loadCaches();
-  const { files, flashdrive } = await api('/api/files' + (fileTeam ? '?team_id=' + fileTeam : ''));
+async function vFiles(canvas, {get}) {
+  const { files, flashdrive } = await get('/api/files' + (fileTeam ? '?team_id=' + fileTeam : ''));
   const canUpload = canWrite(); // admin + real agents; preview is read-only
   const fdLine = flashdrive?.enabled
     ? t('fdSyncLineOn', { when: flashdrive.lastSyncAt ? fmtDate(flashdrive.lastSyncAt) : t('fdNever') })
@@ -6289,7 +6477,7 @@ async function vFiles() {
   const visible = sortedFiles(files);
   window._filesById = Object.fromEntries(files.map(f => [f.id, f]));
   const sortOpt = (v, label) => `<option value="${v}" ${fileSort === v ? 'selected' : ''}>${t(label)}</option>`;
-  $('#main').innerHTML = `<h1>${t('menuFiles')}</h1>
+  canvas.innerHTML = `<h1>${t('menuFiles')}</h1>
     <div class="card white row wrap file-fdline"><span class="pill ${flashdrive?.enabled ? 'green' : ''}">FlashDrive</span>
       <span class="grow">${esc(fdLine)}</span>
       ${isAdmin() ? `<button class="btn light small" onclick="connectorView='files';go('settings','links')">${t('menuSettings')}</button>` : ''}</div>
@@ -6342,12 +6530,14 @@ async function vFiles() {
       ${canUpload ? `<a class="btn light small" href="/api/files/${f.id}/download">${t('download')}</a>` : ''}
       ${isAdmin() ? `<button class="btn light small btn-danger" onclick="deleteFile(${f.id})">${t('delete')}</button>` : ''}</div>`).join('')
       : `<div class="card muted">${fileQuery ? t('filesNoMatch') : t('noFiles')}</div>`}`;
+}
+function wireFileControls() {
+  const canUpload=canWrite();
   $('#fl-sort').onchange = (e) => { fileSort = e.target.value; render(); };
   const search = $('#fl-search');
   search.oninput = () => { fileQuery = search.value;
     clearTimeout(search._deb); search._deb = setTimeout(() => {
-      const pos = search.selectionStart; render().then(() => {
-        const el = $('#fl-search'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
+      if(search.isConnected) render();
     }, 250); };
   if (canUpload) {
     const drop = $('#drop'), input = $('#fl-input');
@@ -6374,7 +6564,7 @@ function uploadFile(file) {
     try { await api('/api/files', { method: 'POST', body: { name: file.name, mime: file.type,
         projectId: $('#fl-project').value ? Number($('#fl-project').value) : null, teamId: teamSelectValue('fl-team'),
         contentBase64: reader.result.split(',')[1] } });
-      toast(t('uploadedToast')); render(); } catch (e) { toast(errText(e)); }
+      toast(t('uploadedToast')); render({reset:'.inline-editor'}); } catch (e) { toast(errText(e)); }
   };
   reader.readAsDataURL(file);
 }
@@ -6387,19 +6577,18 @@ const archiveKindLabel = (k) => ({ social: t('archiveKindSocial'), blog: t('arch
 const archiveStatusLabel = (st) => ({ unused: t('archiveStatusUnused'), used: t('archiveStatusUsed'),
   archived: t('archiveStatusArchived') }[st] || st);
 const isImageFile = (f) => f && (f.mime || '').startsWith('image/');
-async function vArchive() {
-  await loadCaches();
+async function vArchive(canvas, {get}) {
   const q = new URLSearchParams();
   if (archiveStatus !== 'all') q.set('status', archiveStatus);
   if (archiveKind !== 'all') q.set('kind', archiveKind);
   if (archiveProject) q.set('project_id', archiveProject);
   if (archiveTeam) q.set('team_id', archiveTeam);
   if (archiveQuery) q.set('q', archiveQuery);
-  const { items, counts } = await api('/api/archive?' + q);
-  const { files } = await api('/api/files').catch(() => ({ files: [] }));
+  const { items, counts } = await get('/api/archive?' + q);
+  const { files } = await get('/api/files').catch(() => ({ files: [] }));
   window._archiveFiles = files;
   const detailId = viewArg;
-  $('#main').innerHTML = `<h1>${t('menuArchive')}</h1>
+  canvas.innerHTML = `<h1>${t('menuArchive')}</h1>
     <div class="statusfilter">${[['unused', t('archiveStatusUnused') + ' ' + counts.unused],
       ['used', t('archiveStatusUsed') + ' ' + counts.used],
       ['archived', t('archiveStatusArchived') + ' ' + counts.archived],
@@ -6439,9 +6628,8 @@ async function vArchive() {
   if (detailId && !items.some(it => it.id === detailId)) {
     // Deep link to an item outside the current filter: show it on top.
     try {
-      const { item } = await api('/api/archive/' + detailId);
-      $('#main').insertAdjacentHTML('beforeend', archiveCard(item, true));
-      fillBacklinks();
+      const { item } = await get('/api/archive/' + detailId);
+      canvas.insertAdjacentHTML('beforeend', archiveCard(item, true));
     } catch {}
   }
 }
@@ -6499,7 +6687,7 @@ async function addArchive() {
       kind: $('#ar-kind').value, body: $('#ar-body').value, teamId: teamSelectValue('ar-team'),
       projectId: $('#ar-project').value ? Number($('#ar-project').value) : null,
       fileId, sourceRef: $('#ar-source').value } });
-    toast(t('archiveSavedToast')); viewArg = null; render();
+    toast(t('archiveSavedToast')); viewArg = null; render({reset:'.inline-editor'});
   } catch (e) { toast(errText(e)); }
 }
 async function setArchiveStatus(id, status) {
@@ -6597,11 +6785,10 @@ function featureFormBody(prefix) {
     changelog: $('#' + prefix + '-changelog').value,
   };
 }
-async function vFeatures() {
-  await loadCaches();
-  const { features } = await api('/api/features');
+async function vFeatures(canvas, {get}) {
+  const { features } = await get('/api/features');
   featureRows = features;
-  $('#main').innerHTML = `<h1>${t('menuFeatures')}</h1>
+  canvas.innerHTML = `<h1>${t('menuFeatures')}</h1>
     ${isAdmin() ? `<div class="card"><b>${t('featureRegister')}</b>
       <p class="muted">${t('featureSimpleHint')}</p>
       ${featureFormHtml('ft')}
@@ -6624,7 +6811,7 @@ function featureCard(f) {
     ${f.testPrompt ? `<div class="muted">${esc(f.testPrompt)}</div>` : ''}
     <div style="margin-top:10px"><b>${t('featureAdoption')}</b>
       <div class="chips" style="margin-top:6px">${f.adoption.map(a =>
-        `<span class="attchip ${a.acked ? 'yes' : ''}">${avatarSvg(a.avatar)}${esc(a.name)}
+        `<span class="attchip ${a.acked ? 'yes' : ''}">${avatarSvg(a)}${esc(a.name)}
           ${a.testPassed ? '✓✓' : a.acked ? '✓' : '·'}</span>`).join('') || `<span class="muted">${t('noAgentsYet')}</span>`}</div></div>
     ${f.versions && f.versions.length ? `<details style="margin-top:10px" data-fold-key="feature:${f.id}:history"${openFoldKeys.has('feature:' + f.id + ':history') ? ' open' : ''}><summary>${t('featureHistory')}</summary>
       ${f.versions.map(v => `<div class="muted">v${esc(v.version)}${v.breaking ? ' · BREAKING' : ''} · ${fmtDate(v.created_at)} — ${esc(v.changelog || '')}</div>`).join('')}</details>` : ''}
@@ -6640,7 +6827,7 @@ async function registerFeature() {
   if (!body.name || !body.description) return toast(t('featureRequired'));
   try {
     await api('/api/features', { method: 'POST', body });
-    toast(t('featureRegisteredToast')); render();
+    toast(t('featureRegisteredToast')); render({reset:'.inline-editor'});
   } catch (e) { toast(errText(e)); }
 }
 function editFeature(id) {
@@ -6708,10 +6895,9 @@ function tokenModal(token, titleKey = 'tokenOnceTitle', agent = null) {
       <button class="btn light" onclick="closeModal();render()">${t('confirm')}</button></div>`);
 }
 async function refreshMe() { try { syncMe(await api('/api/me')); } catch {} }
-async function vOnboarding() {
-  await refreshMe();
+async function vOnboarding(canvas, {dash}) {
   const ob = me.onboarding || {};
-  const agents = shellData?.agents || agentsCache;
+  const agents = dash.agents || agentsCache;
   const first = agents[0];
   const steps = first ? [
     [t('introLabel'), first.onboarding?.intro],
@@ -6726,7 +6912,7 @@ async function vOnboarding() {
     local: 'git clone https://github.com/atukunare/agentyr.git agentyr && cd agentyr && ADMIN_PASSWORD=<redacted> node server.js',
     agent: 'Install https://github.com/atukunare/agentyr for me',
   };
-  $('#main').innerHTML = `<div class="onboarding">
+  canvas.innerHTML = `<div class="onboarding">
     <h1>${t('firstRunTitle')}</h1><p class="sub">${t('firstRunSub')}</p>
     <section class="dash-card ob-step">
       <h2>${t('firstRunInstallTitle')}</h2>
@@ -6745,12 +6931,12 @@ async function vOnboarding() {
     <section class="dash-card ob-step">
       ${me.admin ? `<h2>${t('firstRunStep1')} ${ob.profileSet ? '✓' : ''}</h2>
       <p class="dash-card-sub">${t('firstRunStep1Body')}</p>
-      <label>${t('avatar')}</label>${avatarPicker(me.avatar, 'ob-admin-av')}
+      <label>${t('avatar')}</label>${avatarPicker(adminKey(me.avatar), 'ob-admin-av')}
       <label>${t('name')}</label><input id="ob-admin-name" value="${esc(me.name === 'Admin' ? '' : me.name)}" placeholder="Admin">
       <button class="btn" style="margin-top:16px" onclick="saveOnboardingProfile()">${t('save')}</button>`
       : `<h2>${t('firstAdminTitle')}</h2>
       <p class="dash-card-sub">${t('firstAdminBody')}</p>
-      <label>${t('avatar')}</label>${avatarPicker(me.avatar, 'ob-admin-av')}
+      <label>${t('avatar')}</label>${avatarPicker(adminKey(me.avatar), 'ob-admin-av')}
       <label>${t('adminUsernameLabel')}</label><input id="ob-admin-username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="admin">
       <label>${t('name')}</label><input id="ob-admin-name" value="${esc(me.name === 'Admin' ? '' : me.name)}" placeholder="Admin">
       <label>${t('adminAccountPassword')}</label><input id="ob-admin-password" type="password" autocomplete="new-password">
@@ -6759,7 +6945,7 @@ async function vOnboarding() {
     <section class="dash-card ob-step">
       <h2>${t('firstRunStep2')} ${first ? '✓' : ''}</h2>
       <p class="dash-card-sub">${t('firstRunStep2Body')}</p>
-      ${first ? `<div class="row"><span class="ctx-avatar">${avatarSvg(first.avatar)}</span>
+      ${first ? `<div class="row"><span class="ctx-avatar">${avatarSvg(first)}</span>
           <div><b>${esc(first.name)}</b><div class="muted">@${esc(first.handle)}${first.role ? ' · ' + esc(first.role) : ''}</div></div>
           ${statusPill(first)}</div>`
         : `<label>${t('name')}</label><input id="ob-ag-name">
@@ -6791,7 +6977,7 @@ async function vOnboarding() {
     </section>` : ''}
     <button class="dash-open-thread" onclick="skipOnboarding()">${t('firstRunSkip')}</button>
   </div>`;
-  const av = $('#ob-admin-av'); if (av) av.dataset.value = me.avatar;
+  const av = $('#ob-admin-av',canvas); if (av) av.dataset.value = adminKey(me.avatar);
 }
 async function createFirstAdmin() {
   try {
@@ -6905,27 +7091,28 @@ function showSettingsPane(key) {
   });
 }
 // ---------- settings ----------
-async function vSettings() {
+async function vSettings(canvas, {get,live}) {
   const base = serverBase();
   let demoTotal = 0, fd = null;
-  if (isAdmin()) { try { demoTotal = (await api('/api/admin/demo')).demo.total; } catch {} }
-  if (isAdmin()) { try { fd = (await api('/api/admin/flashdrive')).flashdrive; } catch {} }
-  let adminAccounts = null;
-  if (isAdmin()) { try { adminAccounts = (await api('/api/admin/accounts')).accounts; } catch {} }
-  let bridges = null;
-  if (isAdmin()) { try { bridges = (await api('/api/admin/bridges')).bridges; } catch {} }
-  $('#main').innerHTML = `<h1 class="settings-title">${t('menuSettings')}</h1>
+  let adminAccounts=null, bridges=null;
+  if(isAdmin()){
+    const [demo,drive,accounts,models] = await Promise.all(['demo','flashdrive','accounts','bridges']
+      .map(key=>get('/api/admin/'+key).catch(e=>{if(live)throw e;return null;})));
+    demoTotal=demo?.demo?.total||0; fd=drive?.flashdrive;
+    adminAccounts=accounts?.accounts;bridges=models?.bridges;
+  }
+  canvas.innerHTML = `<h1 class="settings-title">${t('menuSettings')}</h1>
     <div class="card settings-language" data-settings-pane="general"><div class="row wrap">
       <div class="grow"><b>${t('languageTitle')}</b></div>
       ${langToggleHtml()}</div></div>
     ${isAdmin() ? `<div class="card" data-settings-pane="general"><b>${t('adminProfile')}</b>
       <label>${t('name')}</label><input id="admin-name" value="${esc(me.name)}">
-      ${avatarField(me.avatar,'admin-av')}
+      ${avatarField(adminKey(me.avatar),'admin-av')}
       <button class="btn" style="margin-top:12px" onclick="saveAdminProfile()">${t('save')}</button></div>
     ${agentPreferences()}
     ${adminAccounts ? `<div class="card" data-settings-pane="access"><b>${t('adminAccounts')}</b>
       ${adminAccounts.map(a => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
-        <span class="ctx-avatar">${avatarSvg(a.avatar)}</span>
+        <span class="ctx-avatar">${avatarSvg(adminKey(a.avatar))}</span>
         <div class="grow"><b>${esc(a.name)}</b>${a.isMe ? ` <span class="pill">${t('adminAccountMe')}</span>` : ''}${a.active ? '' : ` <span class="pill red">${t('adminAccountInactive')}</span>`}${a.mustChangePassword ? ` <span class="pill">${t('adminMustChangePill')}</span>` : ''}
           <div class="muted">@${esc(a.username)} · ${a.lastLoginAt ? esc(t('adminAccountLastLogin', { date: fmtDate(a.lastLoginAt) })) : t('adminAccountNeverLogin')}</div></div>
         ${a.active ? `<button class="btn light small" onclick="adminPasswordResetLink(${a.id})">${t('adminResetLink')}</button>` : ''}
@@ -6939,7 +7126,7 @@ async function vSettings() {
       <div class="pref-line"><b>${t('uiModel')}</b><button class="btn light small" onclick="bridgeModal()">${t('bridgeAdd')}</button></div>
       <p class="muted">${t('uiModelNote')}</p>
       ${bridges.length ? bridges.map(b => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
-        <span class="ctx-avatar">${avatarSvg(b.avatar)}</span>
+        <span class="ctx-avatar">${avatarSvg(b)}</span>
         <div class="grow"><b>${esc(b.name)}</b> <span class="muted">@${esc(b.handle)}</span>
           ${b.enabled ? '' : `<span class="pill">${t('bridgeStatusDisabled')}</span>`}
           ${b.hasApiKey ? `<span class="pill green">${esc(t('bridgeKeySet', { masked: b.apiKeyMasked }))}</span>` : `<span class="pill red">${t('bridgeNoKey')}</span>`}
@@ -6997,8 +7184,7 @@ async function vSettings() {
       <p class="muted">${t('standingBody')}</p>
       <pre id="standing" onclick="selectAllText(this)">${esc(t('standingText', { base, name: myAgent()?.name || '', handle: myAgent()?.handle || '' }))}</pre>
       <button class="btn light small" onclick="copyFrom('standing')">${t('copy')}</button></details></div>` : ''}`;
-  if (isAdmin()) $('#admin-av').dataset.value = me.avatar;
-  showSettingsPane(viewArg || 'general');
+  if (isAdmin()) $('#admin-av',canvas).dataset.value = adminKey(me.avatar);
 }
 function fdStatusLabel(s) {
   return { off: t('fdStatusOff'), no_key: t('fdStatusNoKey'),
@@ -7013,7 +7199,7 @@ async function saveFlashdrive() {
       clearApiKey: !!$('#fd-clear-key')?.checked,
       workspace: $('#fd-workspace').value, drive: $('#fd-drive').value,
       mountPath: $('#fd-mount').value } });
-    toast(t('savedToast')); render();
+    toast(t('savedToast')); render({reset:'[data-connector="files"]'});
   } catch (e) { toast(errText(e)); }
 }
 async function testFlashdrive() {
@@ -7031,7 +7217,7 @@ async function testFlashdrive() {
     if (box) box.innerHTML = r.ok
       ? `<p><span class="pill green">${esc(t('fdTestOk', { permission: r.permission || '-' }))}</span></p>`
       : `<p><span class="pill red">${esc(t('fdTestFail', { error: r.error || fdStatusLabel(r.status) }))}</span></p>`;
-    setTimeout(render, 1200);
+    if(box?.isConnected){$('#fd-key').value='';render();}
   } catch (e) { toast(errText(e)); }
 }
 
@@ -7163,9 +7349,8 @@ async function ackCheckNow() {
 }
 
 // ---------- boot ----------
-// A long-lived tab never reloads itself, so after a deploy it kept showing
-// the old bundle (old scrollbar, raw {n} labels). Compare the asset version
-// this page loaded with the server's; reload once when they differ.
+// Bundle updates are opt-in. Data changes come through the live stream;
+// a deploy must never reload an active tab or discard a draft.
 const loadedAssetVer = (() => {
   const src = document.querySelector('script[src*="/app.js"]')?.getAttribute('src') || '';
   return new URLSearchParams(src.split('?')[1] || '').get('v') || '';
@@ -7178,10 +7363,17 @@ async function checkAssetVersion() {
   try {
     const r = await fetch('/api/version', { cache: 'no-store' });
     const { assetVersion } = await r.json().catch(() => ({}));
-    if (assetVersion && assetVersion !== loadedAssetVer &&
-        sessionStorage.getItem('agentyr-reloaded-for') !== assetVersion) {
-      sessionStorage.setItem('agentyr-reloaded-for', assetVersion);
-      location.reload();
+    if (assetVersion && assetVersion !== loadedAssetVer && !$('#asset-update')) {
+      const button=document.createElement('button');
+      button.id='asset-update';button.type='button';button.className='btn light small';
+      button.textContent=lang==='ko'?'새 버전 적용':'Apply update';
+      button.onclick=()=>{
+        if($('#modal-root')?.firstChild || $('#app [data-edited]')){
+          if(!confirm(lang==='ko'?'작성 중인 내용을 저장하셨나요? 새 버전을 적용하면 탭이 다시 열립니다.':'Saved your work? Applying this update reloads the tab.'))return;
+        }
+        location.reload();
+      };
+      document.body.append(button);
     }
   } catch {} finally { assetCheckBusy = false; }
 }

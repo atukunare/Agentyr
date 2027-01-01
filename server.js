@@ -3062,6 +3062,52 @@ const cookie = (name, val, maxAge = 1209600) => `${name}=${val}; Path=/; HttpOnl
 const bridge = initBridge({ db, nowIso, recordCheck, recordEvidence,
   requestDecision, notifyMentions });
 
+// An authenticated, payload-free invalidation stream. A single SQLite probe
+// covers writes from API handlers, the bridge and other database connections.
+// Never push records, identities, row counts or private paths across roles.
+const liveClients = new Set();
+const changeCount = db.prepare('SELECT total_changes() AS n');
+const diskVersion = db.prepare('PRAGMA data_version');
+let lastWrite = '', lastBeat = 0;
+setInterval(() => {
+  if (!liveClients.size) return;
+  const stamp = changeCount.get().n + ':' + diskVersion.get().data_version;
+  const changed = stamp !== lastWrite, beat = Date.now() - lastBeat >= 15000;
+  lastWrite = stamp;
+  if (!changed && !beat) return;
+  if (beat) lastBeat = Date.now();
+  for (const client of liveClients) {
+    const { req, res, identity } = client;
+    try {
+      const viewer = auth(req);
+      if (!viewer || liveIdentity(viewer) !== identity || viewer.admin?.must_change_password ||
+          (viewer.preview && sessionState(req).adminAccount?.must_change_password)) {
+        liveClients.delete(client);
+        res.end('event: expired\ndata: {}\n\n');
+        continue;
+      }
+      if (!res.write(changed ? 'event: changed\ndata: {}\n\n' : ': keepalive\n\n')) {
+        liveClients.delete(client);
+        res.end();
+      }
+    } catch {
+      liveClients.delete(client);
+      res.destroy();
+    }
+  }
+}, 850).unref();
+function liveIdentity(viewer) {
+  return [viewer.role, viewer.admin?.id, viewer.agent?.id, !!viewer.preview, viewer.agent?.status].join(':');
+}
+function streamWorkspace(req, res, viewer) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'private, no-store, no-transform', 'X-Accel-Buffering': 'no' });
+  const client = { req, res, identity: liveIdentity(viewer) };
+  liveClients.add(client);
+  res.on('close', () => liveClients.delete(client));
+  res.write('retry: 3500\nevent: ready\ndata: {}\n\n');
+}
+
 // ---------- API ----------
 async function api(req, res, url) {
   const p = url.pathname, method = req.method;
@@ -3117,6 +3163,11 @@ async function api(req, res, url) {
     await bridge.handleApi({ p, method, body,
       send: (code, obj) => send(res, code, obj), needAdmin });
     return;
+  }
+
+  if (p === '/api/live/stream' && method === 'GET') {
+    if (!needAny()) return;
+    return streamWorkspace(req, res, me);
   }
 
   if (p === '/api/version' && method === 'GET') {
@@ -5219,7 +5270,8 @@ async function api(req, res, url) {
   if (p === '/api/shared-doc' && method === 'GET') {
     if (!needAny()) return;
     const doc = sharedDocView(lang);
-    if (me.role === 'agent' && !me.preview)
+    if (me.role === 'agent' && !me.preview && url.searchParams.get('passive') !== '1' &&
+        me.agent.shared_doc_seen_version !== doc.version)
       db.prepare('UPDATE agents SET shared_doc_seen_version=? WHERE id=?').run(doc.version, me.agent.id);
     return send(res, 200, { doc, backlinks: backlinksFor('shared-doc', 1) });
   }

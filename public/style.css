@@ -1902,3 +1902,15 @@ body .modal h3{margin:14px 0 6px;font-size:13px}
  .modal .form-footer .btn{flex:auto}
  .inline-editor .row>.grow{flex:1 1 180px}
 }
+
+/* Static brand artwork keeps its original colors at every avatar size. */
+svg.brand-avatar{display:block;border-radius:50%;background:#fff;flex:none;overflow:hidden}
+.review-shell .agent-av svg.brand-avatar,.review-shell .avatar-chip svg.brand-avatar,
+.review-shell .ctx-avatar svg.brand-avatar,.review-shell .parade-agent svg.brand-avatar,
+.review-shell .stack-avatar svg.brand-avatar,.review-shell .entry-avatar svg.brand-avatar,
+.review-shell .review-avatar svg.brand-avatar{width:100%;height:100%}
+.review-shell :is(.agent-av,.avatar-chip,.ctx-avatar,.stack-avatar,.entry-avatar,.review-avatar,.parade-agent):has(.brand-avatar){padding:0;background:white;box-shadow:inset 0 0 0 1px #2023410c}
+#main .agent-detail-main svg.big.brand-avatar{background:white;padding:0}
+.review-shell .status-parade .parade-agent{animation:none;filter:none}
+.review-shell .review-by .brand-avatar{width:16px;height:16px}
+#asset-update{position:fixed;z-index:300;bottom:30px;right:16px;box-shadow:0 2px 12px #12142b16}
