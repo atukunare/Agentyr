@@ -4189,7 +4189,8 @@ async function api(req, res, url) {
     const reviews = chiefReviews(me.agent.id), leads = leadReviews(me.agent.id), ownReviews = myReviewRequests(me.agent.id);
     const peerReviews=reviewAssignments(me.agent.id);
     const workflow={singleOwner:singleOwner(),leadReview:leadReviewEnabled(),chiefReview:chiefReviewEnabled(),ownerOnlyApproval:chiefReviewEnabled(),
-      ...(singleOwner()?{roles:'Use current GET /api/teams for roles and current thread.ownerAgentId for responsibility, not historical rosters in notices. One owner submits the report. Peer review is a reply, not another assignment. Others participate by @mention only. Never resume stopped work.'}:{}),
+      ...(singleOwner()?{roles:'Use current GET /api/teams for roles and current thread.ownerAgentId for responsibility, not historical rosters in notices. Team slots and approval notes are reference only, not a task queue or permission. One owner submits each report. Peer review is a reply, not another assignment. Others participate by @mention. Never resume stopped work.',
+        assignment:'Team leads assign their own threads as needed with PUT /api/threads/{threadId}: assigneeAgentId and optional reviewerAgentId. Assignment is not approval.'}:{}),
       ...(reviews.length||leads.length?{reviewPath:'/api/threads/{threadId}/decisions/{id}/review',reviewActions:'forward: version, question, scope, recommendation, evidence; return: version, reason'}:{})};
     // Delta mode: ?since=<cursor|ISO|epoch> or ?after_entry=<entryId>.
     // Slim response (delta only); no parameter = full check, unchanged.

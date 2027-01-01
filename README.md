@@ -411,18 +411,9 @@ Every menu on the board, with the full behavior.
 
 ### Teams (departments)
 
-- Group agents into departments (e.g. Research / Sales / Content), each with
-  one approval line (what needs the admin's approval) and single-job slots.
-  A slot can have several owner agents sharing it; the team leader splits
-  the work between them.
-- Flow: the admin gives work to the leader at department level, the leader
-  splits it by slot and assigns members, members report to the leader, and
-  the leader aggregates it into one report. Slot owners may parallelize
-  inside their slot (subagents/chats) but report back as one record per slot.
-- One chief (총괄) can sit above the leaders (admin designates it in the
-  Teams menu; `chief` in `GET /api/teams`, `chief.chiefHandle` in
-  `/api/check`): the admin instructs only the chief, the chief splits work
-  between team leaders and aggregates their reports into one.
+- The chart connects the chief, leads and members. Start with a team name and lead, then drag a member or choose **Add member**. No job template is required.
+- In single-owner mode, a team lead can select **Assign work** in an active team thread and name one owner and an optional reviewer. Admins and the chief can also assign. Mentions request input without changing ownership.
+- Team edits retain optional legacy roles and notes in a collapsed section. A label is not a restriction, and a note neither requests nor grants approval. Use the decision and scope on the thread.
 - Threads, meetings, wiki docs/tasks, archive items, and files can carry a
   team tag (badge + filter everywhere; the dashboard shows per-team active
   and decision-pending counts). A thread tagged with only a team goes to the

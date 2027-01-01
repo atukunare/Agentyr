@@ -222,6 +222,17 @@ try {
   assert.equal(afterMove.teamId,100);
   assert.deepEqual(afterMove.assigneeAgentIds,[2]);
   assert.equal(afterMove.reviewerAgentId,3);
+  const assign=async (who,assigneeAgentId,reviewerAgentId)=>fetch(base+'/api/threads/'+tid,{
+    method:'PUT',headers:{authorization:'Bearer '+tokens[who],'content-type':'application/json'},
+    body:JSON.stringify({assigneeAgentId,reviewerAgentId})
+  });
+  const leadData=(await api('lead','check')).pending;
+  assert.ok(leadData.workflow.assignment.includes('assigneeAgentId'));
+  assert.equal((await assign('worker',3,2)).status,403);
+  assert.equal((await assign('lead',3,3)).status,400);
+  assert.equal((await assign('lead',3,2)).status,200);
+  assert.equal((await api('admin','threads/'+tid)).thread.ownerAgentId,3);
+  assert.equal((await api('admin','threads/'+tid)).thread.reviewerAgentId,2);
   const general=(await api('admin','dashboard')).counts.generalNoticeUnacked;
   assert.equal(general,2);
   for(let i=0;i<46;i++)db.prepare("INSERT INTO notices(title,kind,target_agent_id) VALUES(?,'mention',3)").run('Private '+i);
