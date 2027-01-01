@@ -93,7 +93,23 @@ try {
   check('empty DB: first-run onboarding needed + host-based public URL',
     r.json.onboarding.needed === true && r.json.onboarding.agentCount === 0 &&
     r.json.onboarding.profileSet === false && r.json.avatar === 'person' && r.json.publicUrl === BASE, JSON.stringify(r.json));
+  const avatarPixels = Buffer.alloc(160*160*4, 127).toString('base64');
+  check('profile upload is admin only', (await req('PUT','/api/admin/profile',{body:{avatarPixels}})).status===401);
+  check('profile rejects unprocessed files', (await req('PUT','/api/admin/profile',
+    {cookie:admin,body:{avatarPixels:'not pixels'}})).status===400);
+  const profileRes=await req('PUT','/api/admin/profile',{cookie:admin,body:{avatarPixels}});
+  const photoPath='/api/admin-avatar/'+profileRes.json.avatar;
+  const storedPhoto=await fetch(BASE+photoPath,{headers:{Cookie:admin}});
+  const png=Buffer.from(await storedPhoto.arrayBuffer());
+  check('stored profile image has a private URL and a fixed PNG size',
+    profileRes.status===200 && storedPhoto.status===200 && storedPhoto.headers.get('content-type')==='image/png' &&
+    png.subarray(1,4).toString()==='PNG' && png.readUInt32BE(16)===160 && png.readUInt32BE(20)===160 &&
+    (await req('GET',photoPath)).status===401);
+  check('sessions return a reference not image data',
+    (await req('GET','/api/me',{cookie:admin})).json.avatar===profileRes.json.avatar &&
+    /^pic-0-[a-f0-9]{20}$/.test(profileRes.json.avatar));
   r = await req('PUT', '/api/admin/profile', { cookie: admin, body: { name: 'Park', avatar: 'mascot' } });
+  check('switching back to a preset retires the upload',(await req('GET',photoPath,{cookie:admin})).status===404);
   check('onboarding step 1: admin profile saved', r.status === 200 && r.json.onboarding.profileSet === true);
   r = await req('GET', '/api/me', { cookie: admin });
   check('onboarding still needed until first agent exists', r.json.onboarding.needed === true);
@@ -1610,6 +1626,14 @@ try {
       `${BASE}/#/thread/${multiThread}` &&
     r.json.items.every(i => typeof i.url === 'string' && i.url.startsWith(BASE + '/#/')));
   const appSrcLinks = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  check('full thread chronological, inbox most recent first',
+    appSrcLinks.includes('entries.map((e, i) => { const headline') &&
+    appSrcLinks.includes('threads.sort(byCreated)') && appSrcLinks.includes('sort(byLatest)'));
+  check('access directory, always visible wiki search, bounded assignees and palette previews',
+    appSrcLinks.includes('data-agent-choice=') && !appSrcLinks.includes('<select id="pref-agent"') &&
+    appSrcLinks.includes("if(view==='wiki' || body.querySelectorAll") &&
+    appSrcLinks.includes('list.slice(0,4)') && appSrcLinks.includes('data-half=') &&
+    appSrcLinks.includes('prefers-color-scheme: dark'));
   check('frontend record route + direct-link highlight wired',
     appSrcLinks.includes('focusEntryId') && appSrcLinks.includes("notices:'notice'") && appSrcLinks.includes("highlightKey=prefix[view]+':'+viewArg") &&
     appSrcLinks.includes('API 응답 객체의 url') && appSrcLinks.includes('API object url') &&
@@ -2963,7 +2987,7 @@ try {
     !r.text.includes('#main{max-width:1320px') &&
     r.text.includes('.brand-mark{width:38px;height:38px') &&
     r.text.includes('.brand-name{font-size:17.5px;font-weight:800') &&
-    r.text.includes('.brand-name .yr{color:#a8a8a8}') &&
+    r.text.includes('.brand-name .yr{color:var(--faint)}') &&
     r.text.includes('.top-search{display:flex;align-items:center;gap:8px;height:38px;flex:0 1 260px;min-width:120px;padding:0 14px') &&
     r.text.includes('overflow-x:hidden') && r.text.includes('white-space:nowrap;letter-spacing:-.4px') &&
     r.text.includes('.btn.top-create{height:38px;min-height:38px;padding:0 16px;font-size:13.5px;font-weight:700') &&
@@ -2971,16 +2995,16 @@ try {
     r.text.includes('border-radius:99px;min-height:38px;padding:0 16px;font-size:13.5px;font-weight:700') &&
     r.text.includes('.chip{min-height:36px') && r.text.includes('padding:0 15px;font-size:13px') &&
     r.text.includes('.chip.proj-chip{min-height:32px;padding:0 11px;border-radius:11px;font-size:13px;font-weight:800}') &&
-    r.text.includes('.statusfilter button{border:1px solid #ddd;background:#fff;border-radius:99px;min-height:30px;padding:0 13px') &&
+    r.text.includes('.statusfilter button{border:1px solid var(--line);background:var(--paper);border-radius:99px;min-height:30px;padding:0 13px') &&
     r.text.includes('.rail-btn{width:100%') && r.text.includes('padding:10px 0 8px;border-radius:16px') &&
     r.text.includes('font-size:10.5px;font-weight:600') && r.text.includes('.rail-btn svg{width:20px;height:20px}') &&
-    r.text.includes('.rail-btn.on{background:#f4f4f4') &&
+    r.text.includes('.rail-btn.on{background:var(--quiet)') &&
     r.text.includes('.ctx-plus{width:24px;height:24px;border-radius:50%') &&
     r.text.includes('.ctx-proj{display:flex;align-items:center;gap:9px;width:100%;min-height:36px') &&
     r.text.includes('border-radius:12px}') &&
     r.text.includes('.ctx-agent{display:flex;align-items:center;gap:10px;width:100%;min-height:50px') &&
     r.text.includes('padding:8px;border-radius:16px}') &&
-    r.text.includes('.avatar-chip{width:34px;height:34px;border-radius:50%;background:#efefef') &&
+    r.text.includes('.avatar-chip{width:34px;height:34px;border-radius:50%;background:var(--quiet)') &&
     r.text.includes('.stack-avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px') &&
     r.text.includes('.tile svg{width:60px;height:60px}') &&
     r.text.includes('.detailbar svg.big{width:92px;height:92px}') &&
@@ -3166,9 +3190,9 @@ try {
   check('agent tile: small font/badges, badges stacked, name once, role keyword only',
     appJs.includes('agent-tile-badges') && appJs.includes('role.length <= 12') &&
     r.text.includes('.agent-tile-main b{font-size:14.5px') &&
-    r.text.includes('.agent-tile-main small{color:#8a8a8a;font-size:12px') &&
+    r.text.includes('.agent-tile-main small{color:var(--muted);font-size:12px') &&
     r.text.includes('.lv-badge{flex:0 0 auto;border-radius:99px;padding:3px 10px;font-size:12px') &&
-    r.text.includes('.agent-tile{display:flex;flex-direction:column;background:#f4f4f4;border:2px solid transparent;border-radius:20px;padding:14px 16px') &&
+    r.text.includes('.agent-tile{display:flex;flex-direction:column;background:var(--quiet);border:2px solid transparent;border-radius:20px;padding:14px 16px') &&
     r.text.includes('.agent-av{position:relative;width:40px;height:40px'));
   check('new bundle does not automatically discard drafts',
     appJs.includes('checkAssetVersion') && appJs.includes("fetch('/api/version'") &&
@@ -3258,7 +3282,7 @@ try {
   check('settings pairing/standing cards are agent-only, admin cards admin-only',
     appJs.includes(': canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t(\'myPairing\')}</b>') &&
     appJs.includes("${canActAsAgent() ? `<div class=\"card\" data-settings-pane=\"links\"><b>${t('standingTitle')}</b>") &&
-    appJs.includes("${isAdmin() ? `<div class=\"card\" data-settings-pane=\"general\"><b>${t('adminProfile')}</b>"));
+    appJs.includes('${isAdmin() ? `${profileSettings()}') && appJs.includes('class="card profile-edit" data-settings-pane="general"'));
   check('no memo in menus; admin-only gates: guideline register, notice/meeting create, wiki assign',
     !appJs.includes('onclick="openMemo()"') && appJs.includes('data-dock=') &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('featureRegister')}</b>") &&

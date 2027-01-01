@@ -8,6 +8,18 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 // ko/en key sets and {placeholder}s match exactly.
 const I18N = {
 ko: {
+  themeTitle: '테마',
+  mode_light: '라이트',
+  mode_dark: '다크',
+  mode_system: '시스템',
+  themePairHelp: '왼쪽은 라이트, 오른쪽은 다크입니다. 시스템 모드에서는 기기 설정에 맞춰 전환됩니다.',
+  photoPick: '이미지 업로드',
+  photoHelp: 'PNG, JPG, WebP · 최대 10MB',
+  photoPending: '저장하면 이 이미지로 변경됩니다.',
+  photoError: '이미지를 열 수 없습니다. 10MB 이하의 PNG, JPG, WebP를 선택해 주세요.',
+  allOwners: '담당 에이전트 {n}명',
+  nothingFound: '검색 결과가 없습니다.',
+  wikiSearch: '문서 제목·본문 검색',
   uiProfile: '프로필',
   uiAccess: '로그인·인증',
   uiChecks: '기능·점검',
@@ -1082,6 +1094,18 @@ ko: {
   teamLeaderLine: '팀장 {name}',
 },
 en: {
+  themeTitle: 'Theme',
+  mode_light: 'Light',
+  mode_dark: 'Dark',
+  mode_system: 'System',
+  themePairHelp: 'Pick a light theme on the left and a dark one on the right. System follows your device.',
+  photoPick: 'Upload image',
+  photoHelp: 'PNG, JPG, WebP · up to 10 MB',
+  photoPending: 'Save to apply this picture.',
+  photoError: 'Choose a valid PNG, JPG or WebP image up to 10 MB.',
+  allOwners: 'All {n} assignees',
+  nothingFound: 'No results found.',
+  wikiSearch: 'Search titles and contents',
   uiProfile: 'Profile',
   uiAccess: 'Sign-in & access',
   uiChecks: 'Capabilities',
@@ -2167,6 +2191,70 @@ function t(key, vars = {}) {
   for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(String(v));
   return s;
 }
+// Theme pairs are local to the device, like the language preference.
+// The two halves on a card can be assigned independently in System mode.
+const palettes={
+  iris:   ['Iris',   '#f7f8fc','#ffffff','#5055c6','#191a25','#222433','#a9a7ff'],
+  bloom:  ['Bloom',  '#fbf1f6','#fffafd','#a53168','#291d29','#342534','#faabd3'],
+  grove:  ['Grove',  '#edf5f1','#fafefc','#126752','#112421','#182f2a','#78d8b2'],
+  carbon: ['Carbon', '#f2f2f3','#ffffff','#34353a','#171719','#222225','#dedee4'],
+  coast:  ['Coast',  '#eef4fc','#fbfdff','#185caf','#101d30','#192b42','#84c2ff'],
+  umber:  ['Umber',  '#f6f1e9','#fffdf7','#93511a','#251f1b','#332c25','#ffbf83']
+};
+const themeStore='agentyr.appearance.v1';
+const darkPref=matchMedia('(prefers-color-scheme: dark)');
+function readTheme(){
+  let pref;
+  try {pref=JSON.parse(localStorage.getItem(themeStore));}catch{}
+  return {mode:['system','light','dark'].includes(pref?.mode)?pref.mode:'light',
+    light:Object.hasOwn(palettes,pref?.light)?pref.light:'iris',
+    dark:Object.hasOwn(palettes,pref?.dark)?pref.dark:'iris'};
+}
+let appearance=readTheme();
+function applyAppearance() {
+  const mode=appearance.mode==='system'?(darkPref.matches?'dark':'light'):appearance.mode;
+  const root=document.documentElement;
+  root.dataset.mode=mode;root.dataset.theme=appearance[mode];
+  const [rail,paper,tint]=palettes[appearance[mode]].slice(mode==='dark'?4:1);
+  root.style.setProperty('--paper',paper);root.style.setProperty('--ground',rail);
+  root.style.setProperty('--tint',tint);root.style.colorScheme=mode;
+  for(const b of document.querySelectorAll('[data-mode-choice]'))
+    b.setAttribute('aria-pressed',String(b.dataset.modeChoice===appearance.mode));
+  for(const b of document.querySelectorAll('[data-palette]'))
+    b.setAttribute('aria-pressed',String(appearance[b.dataset.half]===b.dataset.palette));
+}
+function chooseAppearance(mode,key){
+  if(key){
+    appearance[mode]=key;
+    if(appearance.mode!=='system')appearance.mode=mode;
+  }else appearance.mode=mode;
+  try {localStorage.setItem(themeStore,JSON.stringify(appearance));}catch{}
+  applyAppearance();
+}
+darkPref.addEventListener('change',applyAppearance);
+window.addEventListener('storage',e=>{if(e.key===themeStore){appearance=readTheme();applyAppearance();}});
+applyAppearance();
+function appearancePanel() {
+  const modeNames={light:t('mode_light'),dark:t('mode_dark'),system:t('mode_system')};
+  return `<section class="card appearance-panel" data-settings-pane="general" data-live-key="appearance">
+    <div class="appearance-heading"><b>${t('themeTitle')}</b>
+      <div class="mode-chips" role="group" aria-label="${t('themeTitle')}">${['light','dark','system'].map(mode=>
+        `<button type="button" data-mode-choice="${mode}" aria-pressed="${appearance.mode===mode}" onclick="chooseAppearance('${mode}')">${modeNames[mode]}</button>`).join('')}</div>
+    </div>
+    <div class="palette-grid">${Object.entries(palettes).map(([key,values])=>
+      `<div class="palette-option"><div class="palette-pair">${['light','dark'].map(mode=>{
+        const [rail,paper,accent]=values.slice(mode==='light'?1:4);
+        const label=values[0]+' · '+modeNames[mode];
+        return `<button type="button" data-palette="${key}" data-half="${mode}" title="${label}" aria-label="${label}"
+          aria-pressed="${appearance[mode]===key}" onclick="chooseAppearance('${mode}','${key}')"
+          style="--sample-rail:${rail};--sample-paper:${paper};--sample-color:${accent}">
+          <i></i><i></i><i></i><span>✓</span></button>`;
+      }).join('')}</div><small>${values[0]}</small></div>`).join('')}
+    </div>
+    <p class="muted">${t('themePairHelp')}</p>
+  </section>`;
+}
+
 function applyLang() {
   document.documentElement.lang = lang;
   document.title = t('docTitle');
@@ -2265,9 +2353,11 @@ function brandKey(person) {
   if(!handle && Object.hasOwn(AVATARS,saved) && saved!=='admin')return 'brand-'+saved;
   return '';
 }
-const adminKey=raw=>brandKey(String(raw||'').startsWith('brand-')?raw:'brand-admin');
+const isPhoto=key=>typeof key==='string' && /^pic-\d{1,12}-[a-f0-9]{20}$/.test(key);
+const adminKey=raw=>isPhoto(raw)?raw:brandKey(String(raw||'').startsWith('brand-')?raw:'brand-admin');
 const appMark=(cls='')=>`<svg aria-hidden="true" class="${cls}" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#24253b"/><path d="M7 30 17 9h6l10 21h-6l-7-15-7 15zm10-3 3-6 3 6z" fill="white"/></svg>`;
 function avatarSvg(person,cls=''){
+  if(isPhoto(person))return `<svg class="${cls} brand-avatar" data-brand="custom" viewBox="0 0 48 48" aria-hidden="true"><image href="/api/admin-avatar/${person}" width="48" height="48"/></svg>`;
   const key=brandKey(person).slice(6);
   const label=key?AVATARS[key]:String(person?.name||person?.handle||'');
   const inner=key?`<image href="/brands/${key}.png" width="48" height="48" preserveAspectRatio="xMidYMid meet"/>`
@@ -2490,6 +2580,11 @@ function pickAvatar(prefix, key) {
   const preview=document.getElementById(prefix+'-preview');
   const icons=preview?.closest('.profile-icons');if(icons)icons.dataset.edited='1';
   if(preview)preview.innerHTML=avatarSvg(key);
+  if(prefix==='admin-av'){
+    $('#profile-photo').innerHTML=avatarSvg(key);
+    $('#photo-status').textContent=t('photoPending');
+    $('.profile-edit').dataset.edited='1';
+  }
   document.querySelectorAll('#' + prefix + ' button').forEach(b => b.classList.toggle('on', b.dataset.av === key));
   $('#' + prefix).dataset.value = key;
 }
@@ -2831,15 +2926,41 @@ function mountWorkspace(main) {
       indexRecords(body,rows);
     }
   }
-  if(body.querySelectorAll('.index-item').length>8) {
+  if(view==='wiki' || body.querySelectorAll('.index-item').length>8) {
     const input=document.createElement('input');
-    input.type='search';input.className='index-filter';input.placeholder=t('filterIndex');
-    input.setAttribute('aria-label',t('filterIndex'));
+    input.type='search';input.className='index-filter';
+    input.placeholder=t(view==='wiki'?'wikiSearch':'filterIndex');
+    input.setAttribute('aria-label',input.placeholder);
+    if(view==='wiki'){
+      const empty=document.createElement('p');
+      empty.className='wiki-search-empty muted';empty.hidden=true;
+      empty.setAttribute('role','status');empty.textContent=t('nothingFound');
+      body.append(empty);
+    }
     input.oninput=function(){
       const body=this.nextElementSibling;
-      const q=this.value.trim().toLowerCase();
-      body.querySelectorAll('.index-item,.thread-pane-row').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q));
+      const normalize=x=>x.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,' ').trim();
+      const q=normalize(this.value),wiki=view==='wiki';
+      const texts=new Map();
+      if(wiki && q){
+        for(const el of document.querySelectorAll('#main [data-magic]')){
+          const folder=el.closest('.wiki-cluster')?.querySelector('.wiki-heading')?.textContent||'';
+          texts.set(el.dataset.magic,folder+' '+el.textContent);
+        }
+      }
+      let hits=0;
+      for(const el of body.querySelectorAll('.index-item,.thread-pane-row')){
+        if(wiki && !el.dataset.indexRef)continue;
+        el.hidden=!normalize(el.textContent+' '+(texts.get(el.dataset.indexRef)||'')).includes(q);
+        if(!el.hidden)hits++;
+      }
       body.querySelectorAll('.index-caption').forEach(el=>el.hidden=!!q);
+      if(wiki)body.querySelector('.wiki-search-empty').hidden=hits!==0;
+    };
+    input.onkeydown=function(e){
+      if(e.isComposing)return;
+      if(e.key==='Enter')this.nextElementSibling.querySelector('[data-index-ref]:not([hidden])')?.click();
+      if(e.key==='Escape' && this.value){e.stopPropagation();this.value='';this.oninput();}
     };
     index.insertBefore(input,body);
   }
@@ -3040,8 +3161,8 @@ function reconcile(old, next, reset) {
     if(old.nodeValue!==next.nodeValue)old.nodeValue=next.nodeValue;
     return;
   }
-  if(old.matches('[data-backlinks],.entry-complete-form') || old._foldAnim?.playState==='running')return;
   if(reset && old.matches(reset)) { old.replaceWith(next);return; }
+  if(old.matches('.profile-edit[data-edited], [data-backlinks],.entry-complete-form') || old._foldAnim?.playState==='running')return;
   // Retain the actual nodes for IME composition, undo, file handles and
   // listeners. Do not discard a folded draft or a filtered member list.
   if(old.matches('.inline-editor,.compose-fold,.quick-fold,.profile-icons') &&
@@ -3083,6 +3204,7 @@ document.addEventListener('input',e=>{
   if(!field.matches('#pref-agent,.thread-pane-filters,.wk-doc,#fl-sort'))field.dataset.edited='1';
   const form=field.closest('.inline-editor,.compose-fold,.quick-fold');
   if(form)form.dataset.edited='1';
+  const profile=field.closest('.profile-edit');if(profile)profile.dataset.edited='1';
 });
 function preserveReadingPosition(root) {
   const panes=[...root.querySelectorAll('#main,.review-scroll,.review-detail,.index-body,.thread-pane-rows,.board,.board-lane-body,.rail-links')];
@@ -3240,7 +3362,11 @@ async function render({live=false,reset=''}={}) {
     else $('#app').replaceChildren(frame.firstElementChild);
     if(meeting)mountMeetingRoom(meetingDetailCache);
     mountedPage=page;
-    if(view==='settings')showSettingsPane(viewArg || 'general');
+    if(view==='settings'){
+      showSettingsPane(viewArg || 'general');
+      if($('#agent-find')?.value)filterAccess($('#agent-find'));
+      applyAppearance();
+    }
     if(view==='files')wireFileControls();
     if($('.review-grid')){
       syncReviewArrows();
@@ -3433,10 +3559,21 @@ const threadAssignees = (x) => (x.assignees && x.assignees.length)
   : (x.assigneeAgentIds || (x.assignee_agent_id ? [x.assignee_agent_id] : []))
       .map(id => agentById(id)).filter(Boolean);
 const assigneeStack = (x) => {
-  const list = threadAssignees(x);
-  return list.length ? `<span class="avatar-stack small" title="${esc(list.map(a => a.name).join(', '))}">${
-    list.map(a => `<span class="stack-avatar" title="${esc(a.name)} (@${esc(a.handle)})">${avatarSvg(a)}</span>`).join('')}</span>` : '';
+  const list=threadAssignees(x);
+  if(!list.length)return '';
+  const visible=list.slice(0,4),title=esc(list.map(a=>a.name).join(', '));
+  return `<span class="avatar-stack small bounded" title="${title}">
+    ${visible.map(a=>`<span class="stack-avatar" title="${esc(a.name)} (@${esc(a.handle)})">${avatarSvg(a)}</span>`).join('')}
+    ${list.length>visible.length?`<button type="button" class="stack-more" aria-label="${esc(t('allOwners',{n:list.length}))}" title="${title}"
+       data-owners="${list.map(a=>Number(a.id)).join(',')}" onclick="event.stopPropagation();showOwners(this)">…</button>`:''}</span>`;
 };
+function showOwners(button){
+  const agents=button.dataset.owners.split(',').map(id=>agentById(+id)).filter(Boolean);
+  modal(`<h2>${t('allOwners',{n:agents.length})}</h2><div class="owners-list">
+    ${agents.map(a=>`<button onclick="closeModal();go('agents',${a.id})">${avatarSvg(a)}
+      <b>${esc(a.name)}</b><small>@${esc(a.handle)}</small></button>`).join('')}</div>
+    <button class="btn light" onclick="closeModal()">${t('close')}</button>`);
+}
 const assigneeChips = (x) => threadAssignees(x).map(a =>
   `<span class="attchip">${avatarSvg(a)}${esc(a.name)}</span>`).join('');
 const assigneeChecks = (cls, selectedIds = []) => `<div class="chips">${agentsCache.map(a =>
@@ -3834,6 +3971,7 @@ let inboxTab = '', reviewKey = '', reviewModel = [], reviewVersion = 0;
 // A unified, newest-first feed is the default. Grouping remains an explicit, remembered choice.
 let groupByProject = localStorage.getItem('agentyr-review-group') === 'on';
 const lastChange = x => Math.max(...[x.last_entry_at,x.updated_at,x.decision_requested_at,x.created_at,x.decidedAt,x.cancelledAt].map(v=>parseDbTime(v)||0));
+const byCreated = (a,b)=>(parseDbTime(a.created_at)||0)-(parseDbTime(b.created_at)||0) || a.id-b.id;
 const byLatest = (a,b) => lastChange(b)-lastChange(a) || (b.last_entry_id||0)-(a.last_entry_id||0) || b.id-a.id;
 function inboxRows(d) {
   const available=d.inboxThreads || [...(d.activeThreads||[]),...(d.decisionThreads||[])];
@@ -4981,7 +5119,7 @@ async function vBoard(canvas, {get}) {
   if (boardTeam) q.set('team_id', boardTeam);
   if (boardProject) q.set('project_id', boardProject);
   const data = await get('/api/board' + (q.toString() ? '?' + q : ''));
-  const lanes = Object.fromEntries((data.lanes || []).map(l => [l.key, l.threads || []]));
+  const lanes = Object.fromEntries((data.lanes || []).map(l => [l.key, [...(l.threads || [])].sort(byCreated)]));
   canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('boardTitle')}</h1>
     </div>
     ${canWrite() ? `<button class="btn" onclick="threadModal()">${t('addThreadBtn')}</button>` : ''}</div>
@@ -5027,7 +5165,7 @@ async function vThreads(canvas, {get}) {
   if (threadProject && !decisionMode) q.set('project_id', threadProject);
   if (threadTeam) q.set('team_id', threadTeam);
   const { threads, archivedCount } = await get('/api/threads?' + q);
-  threads.sort(byLatest);
+  threads.sort(byCreated);
   // The archived filter must reach threads inside archived projects too.
   const projectOptions = (showArchivedProjects || threadStatus === 'archived' || projectsCache.some(p=>p.archived_at && p.id===+threadProject)) ? projectsCache : activeProjects();
   const visibleProjects = threadProject && !decisionMode ? projectOptions.filter(p=>p.id===+threadProject) : projectOptions;
@@ -5064,7 +5202,7 @@ async function vThreads(canvas, {get}) {
     const waiting = items.filter(x=>x.decision_pending).length;
     const changed = items.filter(unseenUpdate).length;
     const pinned = pins.includes(p.id);
-    const latest = items[0];
+    const latest = items.reduce((last,item)=>!last || byLatest(item,last)<0 ? item : last,null);
     return `<section data-live-key="project-${p.id}" class="project-group ${projectTone(p.id)}" style="--depth:${Math.min(3,depth)}">
     <div class="projhead">
       <button class="proj-toggle" data-proj-toggle="${p.id}" aria-expanded="${collapsed[p.id] ? 'false' : 'true'}" onclick="toggleProj(${p.id},this)">
@@ -5580,7 +5718,7 @@ async function vThreadDetail(canvas, {get,live,same}) {
   const paneVisible = paneThreads.filter(th => threadPaneFilter === 'all' ? true
     : threadPaneFilter === 'decision' ? th.decision_pending
     : th.status === threadPaneFilter)
-    .sort((a,b)=>Number(b.project_id===x.project_id)-Number(a.project_id===x.project_id)||byLatest(a,b));
+    .sort((a,b)=>Number(b.project_id===x.project_id)-Number(a.project_id===x.project_id)||byCreated(a,b));
   const paneListHtml = `<aside class="thread-pane-list" aria-label="${esc(t('threadPaneList'))}">
     <select class="thread-pane-filters" aria-label="${esc(t('filterByStatus'))}" onchange="threadPaneFilter=this.value;render()">
       ${[['all', t('threadPaneFilterAll')], ['active', t('threadPaneFilterActive')],
@@ -5664,7 +5802,7 @@ async function vThreadDetail(canvas, {get,live,same}) {
       ${canDeleteThread(x) ? `<button class="btn light small btn-danger" onclick="deleteThread(${x.id})">${t('deleteThreadBtn')}</button>` : ''}</div></details>` : ''}
     </div>
     <div class="thread-timeline">
-    ${[...entries].reverse().map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
+    ${entries.map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
       const expandable = (e.body && e.body !== headline) || e.url;
       const authorAvatar = e.author_agent_id
         ? (agentById(e.author_agent_id) || {name:e.author})
@@ -7032,16 +7170,48 @@ function openAgentPreferences(id) {
   adminAgentId=id;
   go('settings','devices');
 }
+function filterAccess(input){
+  const q=input.value.trim().toLocaleLowerCase();
+  const list=input.closest('.access-directory');
+  let count=0;
+  for(const btn of list.querySelectorAll('[data-agent-choice]')){
+    btn.hidden=!btn.textContent.toLocaleLowerCase().includes(q);
+    if(!btn.hidden)count++;
+  }
+  $('.access-empty',list).hidden=count>0;
+}
+function chooseAccess(id){
+  if(!isAdmin() || !agentById(id))return;
+  adminAgentId=id;
+  const card=$('.access-directory');
+  for(const button of card.querySelectorAll('[data-agent-choice]'))
+    button.setAttribute('aria-pressed',String(+button.dataset.agentChoice===id));
+  const panel=$('.access-current',card);
+  panel.outerHTML=accessControls(agentById(id));
+  $('.access-current',card).scrollIntoView({block:'nearest'});
+}
 function agentPreferences() {
-  if (!isAdmin() || !agentsCache.length) return '';
-  const a=agentById(adminAgentId) || agentsCache[0];
-  return `<div class="card" data-settings-pane="devices">
-    <label for="pref-agent">${t('agentTokenTab')}</label>
-    <select id="pref-agent" onchange="adminAgentId=+this.value;this.parentNode.outerHTML=agentPreferences()">
-      ${agentsCache.map(ag=>`<option value="${ag.id}" ${ag.id===a.id?'selected':''}>${esc(ag.name)} · @${esc(ag.handle)}</option>`).join('')}</select>
+  if(!isAdmin() || !agentsCache.length)return '';
+  const a=agentById(adminAgentId)||agentsCache[0];
+  return `<div class="card access-directory" data-settings-pane="devices" data-live-key="access-directory">
+    <div class="access-head"><b>${t('menuAgents')} <small>${agentsCache.length}</small></b>
+      <input type="search" id="agent-find" oninput="filterAccess(this)" placeholder="${t('uiOwnerFilter')}" aria-label="${t('uiOwnerFilter')}">
+    </div>
+    <div id="pref-agent" role="group" aria-label="${t('agentAccessPane')}">
+      ${agentsCache.map(ag=>`<button type="button" data-live-key="access-${ag.id}" data-agent-choice="${ag.id}" aria-pressed="${a.id===ag.id}"
+        title="${esc(ag.name)} · @${esc(ag.handle)}" onclick="chooseAccess(${ag.id})">${avatarSvg(ag)}
+        <span><strong>${esc(ag.name)}</strong><small>@${esc(ag.handle)}</small></span></button>`).join('')}
+      <p class="access-empty muted" hidden>${t('nothingFound')}</p>
+    </div>${accessControls(a)}
+  </div>`;
+}
+function accessControls(a){
+  return `<div class="access-current" data-live-key="controls-${a.id}">
+    <div class="access-selected">${avatarSvg(a)}<b>${esc(a.name)}</b><small>@${esc(a.handle)}</small>
+      <button class="btn light small" onclick="agentModal(${a.id})">${t('edit')}</button>
+    </div>
     <div class="agent-menu">
       <div class="pref-line"><b>${t('uiProfile')}</b>
-        <button class="btn light small" onclick="agentModal(${a.id})">${t('edit')}</button>
         <button class="btn light small" onclick="showHistory(${a.id})">${t('changeHistory')}</button>
       </div>
       <div class="pref-line"><b>${t('uiAccess')}</b>
@@ -7105,10 +7275,8 @@ async function vSettings(canvas, {get,live}) {
     <div class="card settings-language" data-settings-pane="general"><div class="row wrap">
       <div class="grow"><b>${t('languageTitle')}</b></div>
       ${langToggleHtml()}</div></div>
-    ${isAdmin() ? `<div class="card" data-settings-pane="general"><b>${t('adminProfile')}</b>
-      <label>${t('name')}</label><input id="admin-name" value="${esc(me.name)}">
-      ${avatarField(adminKey(me.avatar),'admin-av')}
-      <button class="btn" style="margin-top:12px" onclick="saveAdminProfile()">${t('save')}</button></div>
+    ${appearancePanel()}
+    ${isAdmin() ? `${profileSettings()}
     ${agentPreferences()}
     ${adminAccounts ? `<div class="card" data-settings-pane="access"><b>${t('adminAccounts')}</b>
       ${adminAccounts.map(a => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
@@ -7335,9 +7503,66 @@ async function toggleAdminAccount(id, active) {
   try { await api('/api/admin/accounts/' + id, { method: 'PUT', body: { active } });
     closeModal(); render(); } catch (e) { toast(errText(e)); }
 }
+function profileSettings(){
+  const avatar=adminKey(me.avatar);
+  return `<section class="card profile-edit" data-settings-pane="general" data-live-key="admin-profile">
+    <b>${t('adminProfile')}</b>
+    <div class="photo-line">
+      <span id="profile-photo">${avatarSvg(avatar)}</span>
+      <div><button class="btn light small" type="button" onclick="$('#photo-input').click()">${t('photoPick')}</button>
+        <input hidden id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" onchange="readProfilePhoto(this)">
+        <div id="photo-status" class="muted" role="status">${t('photoHelp')}</div>
+      </div>
+    </div>
+    <label for="admin-name">${t('name')}</label><input id="admin-name" maxlength="60" value="${esc(me.name)}">
+    ${avatarField(avatar,'admin-av')}
+    <button id="save-profile" class="btn" onclick="saveAdminProfile()">${t('save')}</button></section>`;
+}
+async function readProfilePhoto(input) {
+  const file=input.files?.[0];
+  input.value='';
+  if(!file)return;
+  const parent=input.closest('.profile-edit'), button=$('#save-profile',parent);
+  const status=$('#photo-status',parent), preview=$('#profile-photo',parent);
+  let url;
+  parent.dataset.edited='1';button.disabled=true;input.disabled=true;
+  try {
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size>10*1024*1024)throw Error();
+    const img=new Image();
+    img.src=url=URL.createObjectURL(file);
+    await img.decode();
+    if(!input.isConnected || !img.naturalWidth || img.naturalWidth*img.naturalHeight>50000000)throw Error();
+    const side=Math.min(img.naturalWidth,img.naturalHeight);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
+    const ctx=canvas.getContext('2d');
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,160,160);
+    preview.replaceChildren(canvas);
+    $('.profile-icons',parent).open=false;
+    $('#admin-av-preview',parent).innerHTML=avatarSvg('brand-admin');
+    for(const el of parent.querySelectorAll('.avatarpick .on'))el.classList.remove('on');
+    status.textContent=t('photoPending');
+  }catch {status.textContent=t('photoError');}
+  finally{if(url)URL.revokeObjectURL(url);input.disabled=false;button.disabled=false;}
+}
 async function saveAdminProfile() {
-  const r = await api('/api/admin/profile', { method: 'PUT', body: { name: $('#admin-name').value, avatar: $('#admin-av').dataset.value } });
-  me.name = r.name; me.avatar = r.avatar; toast(t('savedToast')); render();
+  const card=$('.profile-edit'), button=$('#save-profile',card);
+  const body={name:$('#admin-name',card).value.trim(),avatar:$('#admin-av',card).dataset.value};
+  const canvas=$('#profile-photo canvas',card);
+  if(canvas){
+    const bytes=canvas.getContext('2d').getImageData(0,0,160,160).data;
+    let raw='';
+    for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096));
+    body.avatarPixels=btoa(raw);
+  }
+  button.disabled=true;
+  try {
+    const r=await api('/api/admin/profile',{method:'PUT',body});
+    if(!isAdmin())return;
+    me.name=r.name;me.avatar=r.avatar;toast(t('savedToast'));
+    if(card.isConnected)await render({reset:'.profile-edit'});
+  }catch(e){toast(errText(e));}
+  finally{button.disabled=false;}
 }
 async function ackCheckNow() {
   try {

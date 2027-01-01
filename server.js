@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -1161,6 +1162,29 @@ const DUMMY_PASSWORD_HASH = hashLoginPassword(crypto.randomBytes(18).toString('h
 // becomes the first admin account (username "admin", profile name/avatar
 // carried over), so the old password keeps working as that account's
 // password until the admin changes it.
+// Accept only a fixed-size, already cropped RGBA thumbnail. No filenames,
+// EXIF, user-provided SVG/HTML or original image bytes reach storage.
+const PHOTO_SIZE = 160;
+const PHOTO_ID = /^pic-(\d{1,12})-[a-f0-9]{20}$/;
+function profilePng(raw) {
+  const stride=PHOTO_SIZE*4;
+  if (typeof raw!=='string' || raw.length!==4*Math.ceil(stride*PHOTO_SIZE/3))return null;
+  const pixels=Buffer.from(raw,'base64');
+  if(pixels.length!==stride*PHOTO_SIZE || pixels.toString('base64')!==raw)return null;
+  function chunk(tag,bytes) {
+    const out=Buffer.alloc(bytes.length+12);
+    out.writeUInt32BE(bytes.length);out.write(tag,4,4,'ascii');bytes.copy(out,8);
+    out.writeUInt32BE(crc32(out.subarray(4,-4)),out.length-4);
+    return out;
+  }
+  const header=Buffer.alloc(13);
+  header.writeUInt32BE(PHOTO_SIZE,0);header.writeUInt32BE(PHOTO_SIZE,4);
+  header[8]=8;header[9]=6; // 8-bit RGBA
+  const scan=Buffer.alloc((stride+1)*PHOTO_SIZE);
+  for(let y=0;y<PHOTO_SIZE;y++)pixels.copy(scan,y*(stride+1)+1,y*stride,(y+1)*stride);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),
+    chunk('IDAT',deflateSync(scan)),chunk('IEND',Buffer.alloc(0))]);
+}
 const adminById = (id) => (id ? db.prepare('SELECT * FROM admins WHERE id=?').get(id) : null);
 const firstAdmin = () => db.prepare('SELECT * FROM admins ORDER BY id LIMIT 1').get() || null;
 const adminCount = () => db.prepare('SELECT COUNT(*) n FROM admins').get().n;
@@ -3414,8 +3438,30 @@ async function api(req, res, url) {
       adminName: primaryAdminName(), adminAvatar: primaryAdminAvatar(),
       publicUrl: publicUrl(req), sessions });
   }
+  if (p.startsWith('/api/admin-avatar/') && method==='GET') {
+    if(!needAny(true))return;
+    const key=p.slice('/api/admin-avatar/'.length),match=PHOTO_ID.exec(key);
+    const data=match && getSetting('profile_photo:'+match[1]);
+    if(!data || !data.startsWith(key+':'))return send(res,404,{error:'avatar not found'});
+    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, max-age=3600, immutable',
+      'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});
+    return res.end(Buffer.from(data.slice(key.length+1),'base64'));
+  }
   if (p === '/api/admin/profile' && method === 'PUT') {
     if (!needAdmin()) return;
+    const owner=me.admin?.id||0;
+    const oldAvatar=adminDisplayAvatar();
+    const photoStore='profile_photo:'+owner;
+    if(body.avatarPixels!==undefined){
+      const png=profilePng(body.avatarPixels);
+      if(!png)return send(res,400,{error:'invalid profile image'});
+      body.avatar='pic-'+owner+'-'+crypto.randomBytes(10).toString('hex');
+      setSetting(photoStore,body.avatar+':'+png.toString('base64'));
+    }else if(body.avatar && body.avatar!==oldAvatar){
+      if(typeof body.avatar!=='string'||body.avatar.startsWith('pic-'))
+        return send(res,400,{error:'invalid profile image'});
+      if(PHOTO_ID.test(oldAvatar))db.prepare('DELETE FROM settings WHERE k=?').run(photoStore);
+    }
     if (me.admin) {
       if (body.name) db.prepare('UPDATE admins SET name=? WHERE id=?')
         .run(String(body.name).slice(0, 60), me.admin.id);
