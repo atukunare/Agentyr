@@ -8,9 +8,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 // ko/en key sets and {placeholder}s match exactly.
 const I18N = {
 ko: {
+  inboxLatest: '최신',
+  browseAll: '전체 보기',
+  showIndex: '항목 보기',
+  threadInfo: '스레드 정보',
+  filterIndex: '목록 검색',
+  recordOptions: '기록 메뉴',
+  filterByStatus: '상태로 필터',
+  addEntryLabel: '기록 작성',
   reviewPrev: '이전 보고',
   reviewNext: '다음 보고',
-  settingsHome: '기본 설정',
   capsInfoLabel: '기능·레벨 기준',
   agentAccessPane: '에이전트 인증',
   groupProjects: '프로젝트별',
@@ -482,7 +489,7 @@ ko: {
   entryCompletedLabel: '완료 · {name} · {when}',
   entryCompletedToast: '완료로 표시했습니다',
   entryUncompletedToast: '완료를 해제했습니다',
-  entryCompleteCommentLabel: '의견 (선택) — 스레드 맨 아래 새 기록으로 이어집니다',
+  entryCompleteCommentLabel: '의견 (선택) · 새 기록으로 추가됩니다',
   entryCompleteCommentPh: '의견을 적으면 인용과 함께 새 기록으로 남습니다. 비우면 완료 체크만 합니다',
   entryCompleteCommentToast: '완료 체크하고 의견을 새 기록으로 남겼습니다',
   entryQuoteLabel: '{author}의 기록에 대한 의견',
@@ -1070,9 +1077,16 @@ ko: {
   teamLeaderLine: '팀장 {name}',
 },
 en: {
+  inboxLatest: 'Latest',
+  browseAll: 'View all',
+  showIndex: 'Browse',
+  threadInfo: 'Thread info',
+  filterIndex: 'Filter list',
+  recordOptions: 'Record actions',
+  filterByStatus: 'Filter by status',
+  addEntryLabel: 'Add entry',
   reviewPrev: 'Previous report',
   reviewNext: 'Next report',
-  settingsHome: 'Preferences',
   capsInfoLabel: 'How levels work',
   agentAccessPane: 'Agent access',
   groupProjects: 'By project',
@@ -1544,7 +1558,7 @@ en: {
   entryCompletedLabel: 'Done · {name} · {when}',
   entryCompletedToast: 'Marked done',
   entryUncompletedToast: 'Done mark removed',
-  entryCompleteCommentLabel: 'Comment (optional) — continues as a new record at the bottom of the thread',
+  entryCompleteCommentLabel: 'Comment (optional) · adds a new entry',
   entryCompleteCommentPh: 'Write a comment and it lands as a new record quoting this one. Leave empty to just mark done',
   entryCompleteCommentToast: 'Marked done and added your comment as a new record',
   entryQuoteLabel: 'Comment on {author}’s record',
@@ -2506,7 +2520,13 @@ const ICONS = {
   agents: '<rect x="5" y="9" width="14" height="10" rx="3"/><path d="M12 9V5M9 5h6"/><circle cx="9.5" cy="14" r=".6" fill="currentColor"/><circle cx="14.5" cy="14" r=".6" fill="currentColor"/>',
   teams: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.2 15.2c2.3.2 3.9 1.6 4.3 4"/>',
   memo: '<path d="M6 4.5h9L19 8.5v11H6Z"/><path d="M15 4.5v4h4M9 12h6M9 15.5h6"/>',
-  settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
+  settings: '<path d="M9.6 3.3 10 2h4l.5 2.3 2 .9 2.1-1 2.4 3.2-1.6 1.8.5 2.1 2.1 1.2-1 3.8-2.4.1-1.4 1.7.3 2.4-3.6 1.6-1.6-1.8h-2l-1.6 1.5-3.3-2 .6-2.2-1.3-1.9-2.3-.4-.6-3.8L4 10.4l.7-2.1-1.3-2L6.2 3.5l2 1.1 1.1-.4z"/><circle cx="12" cy="12" r="3.4"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.4M3 12h.4M3 18h.4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.1"/>',
+  access: '<circle cx="8" cy="9" r="4"/><path d="M2 20c0-7 12-7 12 0M16 11l2 2 4-5"/>',
+  devices: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v1"/>',
+  demo: '<path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4m-8 4v10"/>',
+  general: '<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
 };
 const iconSvg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ''}</svg>`;
 // Only work surfaces belong on the main rail. Command search retains every route.
@@ -2523,13 +2543,13 @@ const MENUS = () => [...MENUS_MAIN(), ...MENUS_MORE()];
 // The global rail is intentionally small. Secondary destinations stay searchable
 // and retain all existing URLs, roles and permissions.
 function parentSection(v) {
-  return ({ thread:'threads', board:'threads', agents:'settings', teams:'settings', files:'wiki',
+  return ({ thread:'threads', board:'threads', files:'wiki',
     archive:'wiki', features:'settings', meeting:'meetings' })[v] || v;
 }
 function sectionTabs() {
   const groups = {
     threads: [['threads','threadPaneList'],['board','railBoard']],
-    settings: [['settings','settingsHome'],['agents','menuAgents'],['teams','menuTeams'],['features','menuFeatures']],
+    settings: [['settings','generalPane'],['features','menuFeatures']],
     wiki: [['wiki','menuWiki'],['files','menuFiles'],['archive','menuArchive']],
   };
   if (parentSection(view)==='settings') {
@@ -2544,7 +2564,7 @@ function sectionTabs() {
       const key = v==='settings' ? 'general' : v;
       const attr = pane ? `data-settings-tab="${key}"` : '';
       return `<button ${attr} ${active===key?'aria-current="page"':''}
-        onclick="${pane?`openSettingsTab('${key}')`:`sectionGo('${v}')`}">${ICONS[v]?iconSvg(v):''}${t(label)}</button>`;
+        onclick="${pane?`openSettingsTab('${key}')`:`sectionGo('${v}')`}">${iconSvg(key==='links'?'link':key)}<span>${t(label)}</span></button>`;
     }).join('')}</nav>`;
   }
   const group = groups[parentSection(view)];
@@ -2556,7 +2576,182 @@ function sectionTabs() {
 function sectionGo(v) {
   if (v === 'board') { boardProject = threadProject; boardTeam = threadTeam; }
   if (v === 'threads' && view === 'board') { threadProject = boardProject; threadTeam = boardTeam; }
+  if (v === 'threads' && view === 'thread') { pickProject(currentThread?.project_id || null); return; }
   go(v);
+}
+// Rail | section index | detail. Keep #main in place so the existing forms,
+// hash links, permission gates and the meeting connection retain their state.
+function closeIndex() {
+  const layout=$('.layout');
+  layout?.classList.remove('browse-index');
+  $('.index-open')?.setAttribute('aria-expanded','false');
+}
+function toggleIndex() {
+  const open=$('.layout')?.classList.toggle('browse-index');
+  $('.index-open')?.setAttribute('aria-expanded',String(!!open));
+  (open?$('.workspace-index button'):$('.index-open'))?.focus({preventScroll:true});
+}
+function sectionRow(label,action,selected=false,mark='',extra='') {
+  return `<button class="index-item" ${selected?'aria-current="page"':''} onclick="${action}" title="${esc(label)}">
+    ${mark}<span>${esc(label)}</span>${extra}</button>`;
+}
+function projectIndex() {
+  const board=view==='board';
+  const key=Number(board?boardProject:threadProject);
+  const choices=board ? activeProjects() : projectsCache.filter(p=>!p.archived_at || showArchivedProjects || threadStatus==='archived' || key===p.id);
+  const choose=id=>board?`boardProject='${id||''}';render()`:`pickProject(${id})`;
+  const available=new Set(choices.map(p=>p.id));
+  const children=new Map();
+  for(const p of choices){
+    const parent=available.has(p.parent_id)?p.parent_id:0;
+    if(!children.has(parent)) children.set(parent,[]);
+    children.get(parent).push(p);
+  }
+  const tree=(parent,depth)=>(children.get(parent)||[]).map(p=>
+    `<div style="--level:${Math.min(depth,3)}">${sectionRow(p.name,choose(p.id),p.id===key,
+        `<i class="project-point ${projectTone(p.id)}"></i>`,
+        p.archived_at ? iconSvg('archive') : p.decision_count?`<small class="review-count">${p.decision_count}</small>`:'')}</div>${tree(p.id,depth+1)}`
+  ).join('');
+  return sectionRow(t('allProjects'),choose(0),!key,iconSvg('threads'))+tree(0,0);
+}
+function clearIndexSelection(button) {
+  closeIndex();
+  const main=$('#main');
+  main.classList.remove('document-mode');
+  main.querySelectorAll('.index-target,.focus-cluster').forEach(el=>el.classList.remove('index-target','focus-cluster'));
+  button.closest('.index-body')?.querySelectorAll('.index-item[aria-current]').forEach(el=>el.removeAttribute('aria-current'));
+  button.setAttribute('aria-current','page');
+  main.scrollTop=0;
+}
+function focusIndexedItem(button,target) {
+  closeIndex();
+  const main=$('#main');
+  if(!target.isConnected) return;
+  button.closest('.index-body')?.querySelectorAll('.index-item').forEach(b=>b.removeAttribute('aria-current'));
+  button.setAttribute('aria-current','page');
+  const cluster=target.closest('.wiki-cluster');
+  main.querySelectorAll('.focus-cluster').forEach(group=>group.classList.remove('focus-cluster'));
+  const isolate=view==='wiki' && (cluster || target.classList.contains('shared-doc'));
+  main.classList.toggle('document-mode',!!isolate);
+  if (cluster) {
+    cluster.classList.add('focus-cluster');
+    setDetailsOpen(cluster,true,false);
+  }
+  const fold=target.querySelector('details[data-fold-key^="wiki:"]');
+  if(fold) setDetailsOpen(fold,true,false);
+  main.querySelectorAll('.index-target').forEach(e=>e.classList.remove('index-target'));
+  target.classList.add('index-target');
+  if(isolate)main.scrollTop=0;
+  else target.scrollIntoView({block:'start'});
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+}
+function indexRecords(container,items) {
+  let prior;
+  for (const el of items) {
+    const group=el.closest('.wiki-cluster');
+    if(group && group!==prior) {
+      const heading=group.querySelector('.wiki-heading');
+      const label=document.createElement('div');
+      label.className='index-caption';
+      label.textContent=heading?.textContent.trim()||t('docsHeading');
+      container.append(label);prior=group;
+    }
+    const name=el.querySelector('.file-card-name,.team-name,b,h2,h3,strong')?.textContent?.trim();
+    if(!name)continue;
+    const b=document.createElement('button');
+    b.className='index-item';
+    b.title=name;
+    const title=document.createElement('span');title.textContent=name;
+    b.append(title);
+    if(highlightKey && el.dataset.magic===highlightKey) b.setAttribute('aria-current','page');
+    if(view==='wiki' && (group||el.classList.contains('shared-doc'))) b.dataset.document=el.dataset.magic;
+    b.addEventListener('click',()=>focusIndexedItem(b,el));
+    container.append(b);
+  }
+}
+function mountWorkspace(main) {
+  const area=main.parentElement;
+  const key=parentSection(view);
+  const label=MENUS().find(([v])=>v===key)?.[1] || t('menuDashboard');
+  const index=document.createElement('aside');
+  index.className='workspace-index';
+  index.setAttribute('aria-label',label);
+  index.innerHTML=`<div class="index-head"><b>${esc(label)}</b><span class="grow"></span>
+    <button class="pane-action index-close" onclick="toggleIndex()" aria-label="${t('backToList')}">×</button></div>
+    <div class="index-body">${sectionTabs()}</div>`;
+  const body=$('.index-body',index);
+  const caption=name=>body.insertAdjacentHTML('beforeend',`<div class="index-caption">${esc(name)}</div>`);
+  const append=html=>body.insertAdjacentHTML('beforeend',html);
+  const move=selector=>{const el=main.querySelector(selector);if(el)body.append(el);};
+  if (view==='thread') {
+    move('.thread-pane-list');
+  } else if(key==='threads') {
+    if(view==='board')main.querySelector(':scope > .chips:not(.team-filter)')?.remove();
+    if(view==='threads') {
+      main.querySelector('.project-select select')?.remove();
+      move('.project-select');
+    }
+    append(projectIndex());
+    if(main.querySelector('.team-filter')) {caption(t('menuTeams'));move('.team-filter');}
+  } else if(view==='agents') {
+    const selected=agentById(Number(viewArg));
+    append(sectionRow(t('allAgents'),"go('agents')",!selected,iconSvg('agents')));
+    if(isAdmin() && agentsCache.length)append(sectionRow(t('agentAccessPane'),"go('settings','devices')",false,iconSvg('devices')));
+    caption(t('menuAgents')+' · '+agentsCache.length);
+    for (const a of agentsCache) {
+      append(sectionRow(a.name,`go('agents',${a.id})`,a.id===selected?.id,
+        avatarSvg(a.avatar),`<i title="${esc(agentPresence(a).label)}" class="status-point ${agentPresence(a).cls}"></i>`));
+    }
+    if(selected && main.querySelector('.agent-detail')) {
+      for (const el of main.querySelectorAll(':scope > .agent-grid,:scope > .admin-bar,:scope > .row:first-child')) el.hidden=true;
+    }
+  } else if(view==='teams') {
+    append(sectionRow(t('allTeams'),"go('teams')",!viewArg,iconSvg('teams')));
+    for (const team of teamsCache) append(sectionRow(team.name,`go('teams',${team.id})`,+viewArg===team.id,
+      iconSvg('teams'),`<small>${team.memberCount??''}</small>`));
+    const match=main.querySelector(`[data-magic="team:${Number(viewArg)}"]`);
+    if(match)main.querySelectorAll('.team-card').forEach(card=>card.hidden=card!==match);
+  } else if(view==='meeting') {
+    append(sectionRow(t('backToList'),"go('meetings')",false,iconSvg('meetings')));
+    move('.meeting-side');
+  } else if(view==='dashboard') {
+    append(sectionRow(t('menuDashboard'),"go('dashboard')",false,iconSvg('dashboard'))+
+      sectionRow(t('overviewLink'),"go('dashboard','overview')",true,iconSvg('overview')));
+  } else if(view==='settings') {
+    // The settings pane selector is the entire index; there is no second tab row.
+  } else {
+    const query={wiki:'.shared-doc,.wiki-cluster [data-magic^="wiki:"],[data-magic^="wiki-task:"]',
+      files:'[data-magic^="file:"]',archive:'[data-magic^="archive:"]',notices:'[data-magic^="notice:"]',
+      features:'[data-magic^="feature:"]',meetings:'.meeting-list-card'}[view];
+    if(query) {
+      const rows=[...main.querySelectorAll(query)];
+      if(!body.children.length || view==='wiki'){
+        append(sectionRow(t('browseAll'),"clearIndexSelection(this)",!viewArg,iconSvg('list')));
+      }
+      caption((view==='wiki'?t('docsHeading'):MENUS().find(([v])=>v===view)?.[1]||label)+' · '+rows.length);
+      indexRecords(body,rows);
+    }
+  }
+  if(body.querySelectorAll('.index-item').length>8) {
+    const input=document.createElement('input');
+    input.type='search';input.className='index-filter';input.placeholder=t('filterIndex');
+    input.setAttribute('aria-label',t('filterIndex'));
+    input.oninput=()=>{
+      const q=input.value.trim().toLowerCase();
+      body.querySelectorAll('.index-item,.thread-pane-row').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q));
+      body.querySelectorAll('.index-caption').forEach(el=>el.hidden=!!q);
+    };
+    index.insertBefore(input,body);
+  }
+  area.classList.add('workspace-layout');
+  main.classList.add('workspace-content');
+  main.dataset.view=view;
+  main.before(index);
+  main.insertAdjacentHTML('beforebegin',`<button class="index-open" aria-expanded="false" onclick="toggleIndex()">${iconSvg('list')}${esc(label)} · ${t('showIndex')}</button>`);
+  const active=body.querySelector('[aria-current="page"].index-item,.thread-pane-row.on');
+  if(active?.dataset.document)active.click();
+  if(active && !matchMedia('(max-width:760px)').matches)active.scrollIntoView({block:'nearest'});
 }
 function projectTone(id) { return 'tone-' + (Number(id || 0) % 6); }
 function pinnedKey() { return 'agentyr.pins.' + (isAdmin() ? 'admin.' + (me.admin?.id || me.name) : 'agent.' + myAgent()?.id); }
@@ -2617,9 +2812,10 @@ function workspaceShell(dash, who, agents) {
         <div class="rail-links">
           ${MENUS_MAIN().map(nav).join('')}
           ${pinList()}
-          <div class="rail-foot">
-            ${isAdmin() ? `<button class="rail-btn" onclick="openMemo()">${iconSvg('memo')}<span>${t('railMemo')}</span></button>` : ''}
-            ${nav(['settings',t('menuSettings')])}
+          <div class="rail-foot" role="group" aria-label="${esc(t('sectionLabel'))}">
+            ${[['settings','menuSettings'],['agents','menuAgents'],['teams','menuTeams']].map(([v,key])=>
+              `<button class="dock-action" data-dock="${v}" title="${esc(t(key))}" aria-label="${esc(t(key))}" ${on===v?'aria-current="page"':''}
+                onclick="go('${v}')">${iconSvg(v)}<span>${t(key)}</span></button>`).join('')}
           </div>
         </div>
       </nav>
@@ -2766,7 +2962,7 @@ async function render() {
     const canvas=$('#main');
     await (showOnboarding ? vOnboarding() : fn());
     if (!canvas.isConnected) return;
-    if(!showOnboarding) canvas.insertAdjacentHTML('afterbegin', sectionTabs());
+    if(!showOnboarding && !canvas.classList.contains('inbox-main')) mountWorkspace(canvas);
     applyHighlight(); fillBacklinks();
   } catch (e) {
     $('#main').innerHTML = e.message === 'Onboarding incomplete'
@@ -2776,29 +2972,12 @@ async function render() {
       : `<div class="card">⚠ ${esc(errText(e))}</div>`;
   }
 }
-async function openMemo() {
-  if (!isAdmin()) return;
-  const r = await api('/api/admin/memo').catch(() => ({ memo: '', updatedAt: '' }));
-  modal(`<h2 style="margin-top:0">${t('memoTitle')}</h2><p class="muted">${t('memoSub')}</p>
-    <textarea id="admin-memo" placeholder="${t('memoPlaceholder')}">${esc(r.memo || '')}</textarea>
-    ${r.updatedAt ? `<p class="muted">${t('memoUpdated', { when: fmtDate(r.updatedAt) })}</p>` : ''}
-    <div class="row" style="margin-top:14px"><button class="btn" onclick="saveMemo()">${t('save')}</button>
-    <button class="btn light" onclick="closeModal()">${t('close')}</button></div>`);
-  setTimeout(() => $('#admin-memo')?.focus(), 50);
-}
-async function saveMemo() {
-  try {
-    await api('/api/admin/memo', { method: 'PUT', body: { memo: $('#admin-memo').value } });
-    closeModal(); toast(t('memoSaved'));
-  } catch (e) { toast(errText(e)); }
-}
 function openAccount() {
   const who = isAdmin() ? { name: me.name, avatar: me.avatar, sub: t('admin') }
     : { name: me.agent.name, avatar: me.agent.avatar, sub: '@' + me.agent.handle + ' · Lv.' + me.agent.level + (me.preview ? ' · ' + t('previewMode') : '') };
   modal(`<h2 style="margin-top:0">${t('accountTitle')}</h2>
     <div class="me">${avatarSvg(who.avatar)}<div class="who grow"><b>${esc(who.name)}</b><small>${esc(who.sub)}</small></div></div>
     ${me.preview ? `<p class="muted">${t('previewBody')}</p>` : ''}
-    ${isAdmin()?`<button class="btn light account-memo" onclick="openMemo()">${t('railMemo')}</button>`:''}
     <div class="mode-toggle">
       <button class="${isAdmin() ? 'on' : ''}" onclick="closeModal();switchMode('admin')">${t('admin')}</button>
       <button class="${!isAdmin() ? 'on' : ''}" onclick="closeModal();switchMode('agent')">${t('menuAgents')}</button>
@@ -2850,7 +3029,7 @@ function go(v, arg = null, opts = {}) {
     reviewOnPhone = false;
   }
   if (v === 'threads' && opts.fromHistory && !arg) threadProject='';
-  if (v === 'dashboard' && !arg && !opts.fromHistory && (view!=='dashboard' || viewArg==='overview')) {
+  if (v === 'dashboard' && !arg && !opts.fromHistory) {
     inboxTab=''; reviewKey=''; reviewOnPhone=false; reviewScroll=0;
   }
   view = v; viewArg = arg; return render();
@@ -3179,10 +3358,14 @@ function goMagic(type, id) {
 }
 function applyHighlight() {
   if (!highlightKey) return;
-  const el = document.querySelector(`[data-magic="${highlightKey}"]`);
+  const el = [...document.querySelectorAll('[data-magic]')].find(e=>e.dataset.magic===highlightKey && (!$('#main')?.classList.contains('document-mode') || e.classList.contains('index-target')));
   if (el) {
     const group=el.closest('.wiki-cluster');
-    if (group) group.open=true;
+    if (group) {
+      setDetailsOpen(group,true,false);
+      const doc=el.querySelector('details[data-fold-key^="wiki:"]');
+      if(doc)setDetailsOpen(doc,true,false);
+    }
     el.classList.add('highlight'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   highlightKey = null;
 }
@@ -3349,7 +3532,17 @@ const magicBtn = (textareaId) => `<button type="button" class="btn light small" 
 // One thread per row. The approval operates on the latest detail, not on
 // an excerpt from the list. Ignore older responses after a selection change.
 let inboxTab = '', reviewKey = '', reviewModel = [], reviewVersion = 0;
-let groupByProject = localStorage.getItem('agentyr-review-group') !== 'off';
+// A unified, newest-first feed is the default. Grouping remains an explicit, remembered choice.
+let groupByProject = localStorage.getItem('agentyr-review-group') === 'on';
+const lastChange = x => Math.max(...[x.last_entry_at,x.updated_at,x.decision_requested_at,x.created_at,x.decidedAt,x.cancelledAt].map(v=>parseDbTime(v)||0));
+const byLatest = (a,b) => lastChange(b)-lastChange(a) || (b.last_entry_id||0)-(a.last_entry_id||0) || b.id-a.id;
+function inboxRows(d) {
+  const available=d.inboxThreads || [...(d.activeThreads||[]),...(d.decisionThreads||[])];
+  const latest=[...available].filter(x=>x.status!=='archived').sort(byLatest);
+  return { latest, decision:latest.filter(x=>x.decision_pending),
+    active:latest.filter(x=>x.status==='active' && !x.decision_pending),
+    recent:[...(d.recentDecisions||[])].sort(byLatest) };
+}
 function toggleReviewGrouping() {
   groupByProject=!groupByProject;
   localStorage.setItem('agentyr-review-group',groupByProject?'on':'off');
@@ -3387,21 +3580,18 @@ function groupReviews() {
 }
 let reviewOnPhone = false, reviewScroll = 0;
 function reviewTabs(d) {
-  const groups = {
-    decision: decisionQueueOrder(d.decisionThreads || []),
-    active: d.activeThreads || [], recent: d.recentDecisions || [],
-  };
-  if (!inboxTab || (inboxTab==='decision' && reviewKey && !groups.decision.length)) inboxTab = groups.decision.length ? 'decision' : groups.active.length ? 'active' : groups.recent.length ? 'recent' : 'decision';
-  const rows = groups[inboxTab];
-  const total = inboxTab === 'decision' ? d.counts.decisionPending : inboxTab === 'active'
-    ? Math.max(0,d.counts.activeThreads - (d.decisionThreads || []).filter(x=>x.status==='active').length) : rows.length;
+  const groups=inboxRows(d);
+  if (!Object.hasOwn(groups,inboxTab)) inboxTab='latest';
+  const rows=groups[inboxTab];
+  const total=d.inboxThreads ? rows.length : (inboxTab==='decision'?d.counts.decisionPending:
+    inboxTab==='recent'?rows.length:d.counts.activeThreads);
   reviewModel = rows;
   if (!rows.some(r => reviewKey === inboxTab + ':' + r.id)) {
     reviewKey = rows[0] ? inboxTab + ':' + rows[0].id : '';
     reviewOnPhone = false;
   }
   const firstNotice = canActAsAgent() && (d.notices || []).find(n=>!n.myAck);
-  const tabs = [['decision','inboxTabDecision'],['active','inboxTabActive'],['recent','inboxTabRecent']];
+  const tabs = [['latest','inboxLatest'],['decision','inboxTabDecision'],['active','inboxTabActive'],['recent','inboxTabRecent']];
   return `<div class="review-grid ${reviewOnPhone?'reading':''}">
     <aside class="review-list">
       <div class="review-head">
@@ -3419,11 +3609,11 @@ function reviewTabs(d) {
       <div class="review-scroll">
       ${rows.length ? rows.map((x,i)=>{
         const project = x.project_name || x.projectName || t('uncategorized');
-        const reporter = inboxTab==='decision' ? agentById(x.decision_requested_by_agent_id) : null;
+        const reporter = agentById(inboxTab==='decision' ? x.decision_requested_by_agent_id : x.last_author_agent_id);
         const author = x.decidedBy || x.cancelledBy || reporter?.name || x.last_author || '';
         const title = x.threadTitle || x.thread_title || x.title || '';
         const brief = inboxTab==='decision' ? x.decision_question || x.last_summary : x.question || x.last_summary;
-        const at = x.decidedAt || x.cancelledAt || (x.decision_pending && x.decision_requested_at) || x.last_entry_at || x.updated_at;
+        const at = lastChange(x) ? new Date(lastChange(x)).toISOString() : '';
         const chosen = reviewKey === inboxTab + ':' + x.id;
         return `<button class="review-row ${projectTone(x.project_id || x.projectId)}" aria-pressed="${chosen}" data-review="${i}" onclick="selectReview(${i})">
           <span class="review-meta">
@@ -3431,10 +3621,10 @@ function reviewTabs(d) {
             ${author?`<span class="review-by">${reporter?.avatar?avatarSvg(reporter.avatar):''}${esc(author)}</span>`:''}
             <time>${at?ago(at):''}</time></span>
           <strong>${x.decision_held?`<span class="pill amber">${t('decisionHeldPill')}</span> `:''}${esc(title)}</strong>
-          <span class="review-line">${esc(brief || (x.last_body || '').split('\n')[0] || t('noEntries'))}</span>
+          ${brief===title && !x.last_body?'':`<span class="review-line">${esc((brief!==title&&brief) || (x.last_body || '').split('\n')[0] || t('noEntries'))}</span>`}
         </button>`;
       }).join('') : `<p class="review-empty">${t(inboxTab==='decision'?'needsYouClear':inboxTab==='active'?'inboxActiveEmpty':'inboxRecentEmpty')}</p>`}
-      ${total>rows.length || (inboxTab==='active' && rows.length===8) ?
+      ${total>rows.length ?
         `<button class="review-more" onclick="${inboxTab==='decision'?'goDecisionList()':"threadStatus='active';threadProject='';threadTeam='';go('threads')"}">${t('allThreadsLink')} →</button>`:''}
       </div>
     </aside>
@@ -3490,7 +3680,7 @@ function reviewPanel(detail,previous) {
   const project=x.project_name || t('uncategorized');
   const record=[...entries].reverse().find(e=>['report','deliverable'].includes(e.kind)) || entries.at(-1);
   const recents = [...entries].reverse();
-  const selected = previous ? previous.decisionEntryId : record?.id;
+  const selected = previous ? previous.decisionEntryId : recents[0]?.id;
   const actions = isAdmin() && x.decision_pending && !previous;
   return `<header class="review-heading">
       <button class="phone-back" onclick="reviewBack()">‹ ${t('menuDashboard')}</button>
@@ -3537,8 +3727,18 @@ function reviewPanel(detail,previous) {
 }
 async function openReviewComposer(id) {
   await go('thread',id);
+  focusComposer();
+}
+function toggleContext(button) {
+  const box=$('#context-panel');
+  if(!box)return;
+  box.hidden=!box.hidden;
+  button.setAttribute('aria-expanded',String(!box.hidden));
+  if(!box.hidden)$('#main').scrollTop=0;
+}
+function focusComposer() {
   const field=$('#en-body');
-  if (field) { const fold=field.closest('details'); if(fold) fold.open=true; field.focus(); }
+  if (field) { const fold=field.closest('details'); if(fold) setDetailsOpen(fold,true,false); field.focus(); }
 }
 function readReviewRecord(id) {
   const article=document.getElementById('review-entry-'+id);
@@ -3652,6 +3852,12 @@ async function vDashboard() {
   };
   const canvas=$('#main');
   if (canSeeBoard && viewArg!=='overview') {
+    // The dashboard response caps the oldest decisions at 10. Use the normal
+    // visible thread list so a new reply to any other item can lead the inbox.
+    const all=await api('/api/threads').catch(()=>null);
+    if (!canvas.isConnected || view!=='dashboard') return;
+    d.inboxThreads=all?.threads;
+    shellData=d;
     canvas.classList.add('inbox-main');
     canvas.innerHTML=reviewTabs(d);
     await openReviewSelection();
@@ -3928,7 +4134,7 @@ function agentTile(a, sel) {
 }
 async function vAgents() {
   await loadCaches();
-  if (viewArg) selectedAgentId = viewArg;
+  selectedAgentId = viewArg ? Number(viewArg) : null;
   const sel = agentById(selectedAgentId);
   // Detail activity log comes from existing records only (server aggregates
   // evidence/acks/entries/archive/meetings/files); failure just hides it.
@@ -4400,11 +4606,24 @@ document.addEventListener('click', (e) => {
   const summary = e.target.closest?.('summary');
   if (!summary || e.target.closest('a,button,input,select,textarea,label')) return;
   const details = summary.parentElement;
-  if (!details || details.tagName !== 'DETAILS') return;
+  if (!details || details.tagName !== 'DETAILS' || details.hasAttribute('data-popup')) return;
   e.preventDefault();
   setDetailsOpen(details, !(details._foldTarget ?? details.open));
 });
 
+// Limit the thread to a single open actions menu. Keep native summary keyboard behavior.
+document.addEventListener('click',ev=>{
+  const parent=ev.target.closest?.('details[data-popup]');
+  document.querySelectorAll('details[data-popup][open]').forEach(menu=>{
+    if(menu!==parent || ev.target.closest('button')) menu.open=false;
+  });
+});
+document.addEventListener('keydown',ev=>{
+  if(ev.key!=='Escape')return;
+  const menu=$('details[data-popup][open]');
+  if(menu){menu.open=false;menu.firstElementChild?.focus();}
+  else if($('.browse-index'))toggleIndex();
+});
 // ---------- kanban board ----------
 let boardTeam = '', boardProject = '';
 const LANE_KEYS = ['waiting', 'in_progress', 'decision', 'done'];
@@ -4482,6 +4701,7 @@ async function vThreads() {
   if (threadProject && !decisionMode) q.set('project_id', threadProject);
   if (threadTeam) q.set('team_id', threadTeam);
   const { threads, archivedCount } = await api('/api/threads?' + q);
+  threads.sort(byLatest);
   // The archived filter must reach threads inside archived projects too.
   const projectOptions = (showArchivedProjects || threadStatus === 'archived' || projectsCache.some(p=>p.archived_at && p.id===+threadProject)) ? projectsCache : activeProjects();
   const visibleProjects = threadProject && !decisionMode ? projectOptions.filter(p=>p.id===+threadProject) : projectOptions;
@@ -4495,7 +4715,7 @@ async function vThreads() {
   const kids = (pid) => visibleProjects.filter(p => p.parent_id === pid);
   const threadRows = (pid) => (byProject.get(pid)||[]).map(x => `
     <div class="threadrow" role="link" tabindex="0" onkeydown="if(event.key==='Enter' && event.target===this)this.click()" onclick="go('thread',${x.id})"><div class="grow"><b>${esc(x.title)}</b> ${teamBadge(x)}
-      <div class="muted">${richText(x.last_summary || '')} · ${fmtDate(x.updated_at)}</div></div>
+      <div class="muted" title="${esc(fmtDate(x.updated_at))}">${x.last_summary && x.last_summary!==x.title ? richText(x.last_summary)+' · ' : ''}${ago(x.updated_at)}</div></div>
       ${assigneeStack(x)}
       ${x.decision_pending ? `<span class="pill red">${t('decisionPendingPill')}</span>` : ''}
       <span class="pill">${threadStatusLabel(x.status)}</span></div>`).join('');
@@ -4544,8 +4764,7 @@ async function vThreads() {
     </div></section>`;
   };
 
-  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${t('menuThreads')}</h1>
-    <p class="sub">${t('pinHint')}</p></div>
+  $('#main').innerHTML = `<div class="row"><div class="grow"><h1>${esc((!decisionMode && projectsCache.find(p=>p.id===+threadProject)?.name) || t('allProjects'))}</h1></div>
     ${isAdmin() ? `<button class="btn light" onclick="addProject(null)">${t('addProjectBtn')}</button>` : ''}
     ${canWrite() ? `<button class="btn" onclick="threadModal()">${t('addThreadBtn')}</button>` : ''}</div>
     <div class="project-select row wrap">
@@ -5030,26 +5249,20 @@ async function vThreadDetail() {
   const standingOrders = detail.standingOrders || [];
   currentStandingOrders = standingOrders;
   currentThread = x; currentEntries = entries;
-  // Three-pane thread screen (wide screens): thread list | work flow |
-  // context. The list reuses the plain threads API; failure just empties
-  // the pane. Narrow screens collapse to the single column (list hidden,
-  // context stacked below), so mobile stays 목록 -> 상세 -> 맥락.
+  // Keep only the section index and reader beside the application rail.
+  // Ancillary context is opt-in and never takes a fourth column.
   const paneThreads = await api('/api/threads').then(r => r.threads || []).catch(() => []);
   const paneVisible = paneThreads.filter(th => threadPaneFilter === 'all' ? true
     : threadPaneFilter === 'decision' ? th.decision_pending
     : th.status === threadPaneFilter)
-    .sort((a,b)=>Number(b.project_id===x.project_id)-Number(a.project_id===x.project_id));
+    .sort((a,b)=>Number(b.project_id===x.project_id)-Number(a.project_id===x.project_id)||byLatest(a,b));
   const paneListHtml = `<aside class="thread-pane-list" aria-label="${esc(t('threadPaneList'))}">
-    <div class="thread-pane-head"><b>${t('threadPaneList')}</b>
-      <button class="dash-open-thread" onclick="go('threads')">${t('openThread')} →</button></div>
-    <div class="thread-pane-filters" role="group" aria-label="${esc(t('threadPaneList'))}">
+    <select class="thread-pane-filters" aria-label="${esc(t('filterByStatus'))}" onchange="threadPaneFilter=this.value;render()">
       ${[['all', t('threadPaneFilterAll')], ['active', t('threadPaneFilterActive')],
-         ['decision', t('threadPaneFilterDecision')], ['done', t('threadPaneFilterDone')]]
-        .map(([k, label]) => `<button class="chip ${threadPaneFilter === k ? 'on' : ''}"
-          aria-pressed="${threadPaneFilter === k}"
-          onclick="threadPaneFilter='${k}';render()">${label}</button>`).join('')}
-    </div>
-    <div class="thread-pane-rows">${paneVisible.length ? paneVisible.slice(0, 40).map((th,i) => `
+        ['decision', t('threadPaneFilterDecision')], ['done', t('threadPaneFilterDone')]]
+        .map(([k,label])=>`<option value="${k}" ${threadPaneFilter===k?'selected':''}>${label}</option>`).join('')}
+    </select>
+    <div class="thread-pane-rows">${paneVisible.length ? paneVisible.map((th,i) => `
       ${th.project_id===x.project_id && !i?`<div class="group-label ${projectTone(x.project_id)}"><i></i>${esc(x.project_name||t('uncategorized'))}</div>`:''}
       ${th.project_id!==x.project_id && (!i || paneVisible[i-1].project_id===x.project_id)?`<div class="group-label">${t('allProjects')}</div>`:''}
       <button class="thread-pane-row ${th.id === x.id ? 'on' : ''}" ${th.id === x.id ? 'aria-current="page"' : ''}
@@ -5089,20 +5302,32 @@ async function vThreadDetail() {
     </section>
   </aside>`;
   $('#main').innerHTML = `<div class="thread-panes">${paneListHtml}<div class="thread-pane-main">
-    <button class="btn light small back-btn" onclick="go('threads')">${t('backToList')}</button>
-    <h1 style="margin-top:14px">${esc(x.title)}</h1>
-    <p class="sub">${esc(x.project_name || '')} · ${threadStatusLabel(x.status)} ${teamBadge(x)}
-      ${x.decision_pending ? ` · <span class="pill ${x.decision_held ? 'amber' : 'red'}">${t(x.decision_held ? 'decisionHeldPill' : 'decisionPendingPill')}</span>` : ''}</p>
-    ${x.decision_pending ? `<div class="card decision-banner"><div class="row wrap">${decisionWaitPill(x)}
-      ${x.decision_held ? `<span class="pill amber">${t('decisionHeldPill')}</span>` : ''}</div>
-      ${decisionAskHtml(x, entries)}
-      ${decisionPreviewHtml(x, entries)}
+    <div class="reader-top">
+      <button class="review-project ${projectTone(x.project_id)}" onclick="pickProject(${Number(x.project_id)||0})" title="${esc(t('backToList'))}">
+        <i></i><span>${esc(x.project_name || t('allProjects'))}</span></button>
+      <span class="thread-no">#${x.id}</span><span class="grow"></span>
+      ${canWrite()?`<button class="pane-action" title="${t('addEntryLabel')}" aria-label="${t('addEntryLabel')}" onclick="focusComposer()">${iconSvg('compose')}</button>`:''}
+      <button class="pane-action" title="${t('copyLinkBtn')}" aria-label="${t('copyLinkBtn')}" onclick="copyReviewLink(${x.id})">${iconSvg('link')}</button>
+      <button class="pane-action context-toggle" aria-expanded="false" aria-controls="context-panel" title="${t('threadInfo')}" aria-label="${t('threadInfo')}" onclick="toggleContext(this)">${iconSvg('info')}</button>
+    </div>
+    <div class="reader-body">
+    <div id="context-panel" hidden>${contextPaneHtml}</div>
+    <h1>${esc(x.title)}</h1>
+    <p class="sub">${threadStatusLabel(x.status)} ${teamBadge(x)}</p>
+    ${x.decision_pending ? `<div class="decision-card compact-decision">
+      <div class="row wrap"><span class="pill amber">${t(x.decision_held?'decisionHeldPill':'decisionPendingPill')}</span>
+        ${decisionWaitPill(x)}
+        ${(x.decisionId??x.decision_id)?`<span class="muted">#${x.decisionId??x.decision_id}</span>`:''}</div>
+      <h3>${esc(decisionQuestionOf(x,entries))}</h3>
+      ${decisionScopeHtml(x)}
       <div class="row wrap decision-actions">${isAdmin() ? decisionButtonsHtml(x.id, x.title) : ''}
       ${(isAdmin() || x.decision_requested_by_agent_id === myAgent()?.id) && (x.decisionId ?? x.decision_id)
         ? `<button class="btn light decision-btn" onclick="cancelDecision(${x.id},${x.decisionId ?? x.decision_id})">${t('cancelDecisionBtn')}</button>` : ''}</div></div>` : ''}
     ${standingOrderStopHintHtml(x.id, detail.standingOrderStopHint, standingOrders)}
-    ${threadAssignees(x).length ? `<div class="chips" style="margin-bottom:10px;justify-content:flex-start">${assigneeChips(x)}</div>` : ''}
-    ${canWrite() ? `<details class="actions-fold"><summary>···　${t('workActions')}</summary><div class="row wrap">
+    <div class="thread-summary">
+      <b>${t('reviewHistory')} <span class="muted">${entries.length}</span></b>
+      <span class="grow"></span>${assigneeStack(x)}
+      ${canWrite() ? `<details class="actions-fold more-menu" data-popup><summary title="${t('workActions')}" aria-label="${t('workActions')}">${iconSvg('more')}</summary><div class="row wrap">
       ${isAdmin() ? `<button class="btn light small" onclick="editThread(${x.id})">${t('editThreadTitle')}</button>`
         : `<button class="btn light small" onclick="editThreadTeam(${x.id})">${t('teamLabel')}</button>`}
       ${!x.decision_pending ? `<button class="btn light small" onclick="flagDecisionModal(${x.id})">${t('flagDecisionBtn')}</button>` : ''}
@@ -5112,8 +5337,9 @@ async function vThreadDetail() {
       <button class="btn light small" onclick="toWikiModal(${x.id})">${t('toWikiBtn')}</button>
       <button class="btn light small" onclick="wikiSyncModal(${x.id})">${t('wikiSyncBtn')}</button>
       ${canDeleteThread(x) ? `<button class="btn light small btn-danger" onclick="deleteThread(${x.id})">${t('deleteThreadBtn')}</button>` : ''}</div></details>` : ''}
-    <div class="thread-timeline${entries.length > 1 || canWrite() ? ' has-next' : ''}">
-    ${entries.map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
+    </div>
+    <div class="thread-timeline">
+    ${[...entries].reverse().map((e, i) => { const headline = e.summary || (e.body || '').split('\n')[0].slice(0, 120);
       const expandable = (e.body && e.body !== headline) || e.url;
       const authorAvatar = e.author_agent_id
         ? (agentById(e.author_agent_id)?.avatar || 'mascot')
@@ -5123,13 +5349,20 @@ async function vThreadDetail() {
       return `<div class="entry ${e.kind}${e.completed_at ? ' completed' : ''}${i === 0 ? ' entry-first' : ' entry-reply'}${i === 1 ? ' entry-reply-first' : ''}" data-entry-id="${e.id}">
       <span class="entry-avatar" title="${esc(e.author)}">${avatarSvg(authorAvatar)}</span>
       <div class="entry-body">
-      <div class="kind row wrap" style="align-items:center;gap:8px"><span>${kindLabel(e.kind)} · ${esc(e.author)} · <span class="muted">${fmtDate(e.created_at)}${e.edited_at ? ' · ' + t('editedLabel', { when: fmtDate(e.edited_at) }) : ''}</span></span>
-      ${e.completed_at ? `<span class="pill green">✓ ${t('entryCompletedLabel', { name: esc(e.completed_by || ''), when: fmtDate(e.completed_at) })}</span>` : ''}
+      <div class="kind row">
+        <strong>${esc(e.author)}</strong><span class="kind-label">${kindLabel(e.kind)}</span>
+        <time class="muted" title="${esc(fmtDate(e.created_at))}">${ago(e.created_at)}</time>
+        ${e.edited_at?`<span class="entry-edit-note" title="${esc(t('editedLabel',{when:fmtDate(e.edited_at)}))}">✎</span>`:''}
+        ${e.completed_at?`<span class="done-tick" title="${esc(t('entryCompletedLabel',{name:e.completed_by||'',when:fmtDate(e.completed_at)}))}">✓</span>`:''}
+        <span class="grow"></span>
+        ${canWrite() || canEditEntry(e) || canDeleteEntry(e) ? `<details class="more-menu" data-popup>
+          <summary title="${t('recordOptions')}" aria-label="${t('recordOptions')}">${iconSvg('more')}</summary><div>
       ${canWrite() ? (e.completed_at
         ? `<button class="btn light small" onclick="toggleEntryComplete(${x.id},${e.id},false)">${t('entryUncompleteBtn')}</button>`
         : `<button class="btn light small" onclick="openEntryCompleteForm(${x.id},${e.id},this)">${t('entryCompleteBtn')}</button>`) : ''}
       ${canEditEntry(e) ? `<button class="btn light small" onclick="editEntry(${x.id},${e.id})">${t('edit')}</button>` : ''}
-      ${canDeleteEntry(e) ? `<button class="btn light small btn-danger" onclick="deleteEntry(${x.id},${e.id})">${t('delete')}</button>` : ''}</div>
+      ${canDeleteEntry(e) ? `<button class="btn light small btn-danger" onclick="deleteEntry(${x.id},${e.id})">${t('delete')}</button>` : ''}
+          </div></details>`:''}</div>
       ${e.reply_to_entry_id ? `<div class="entry-quote" onclick="scrollToEntry(${e.reply_to_entry_id})" title="${esc(quoteSummary)}"><span class="muted">↩ ${t('entryQuoteLabel', { author: esc(quoteAuthor) })}</span>${quoteSummary ? ` · ${richText(quoteSummary)}` : ''}</div>` : ''}
       ${expandable
         ? `<details class="entry-fold" data-fold-key="entry:${x.id}:${e.id}"${openFoldKeys.has(`entry:${x.id}:${e.id}`) ? ' open' : ''}><summary>${richText(headline)}</summary>
@@ -5138,7 +5371,7 @@ async function vThreadDetail() {
         : `<div style="margin-top:4px"><b>${richText(headline)}</b></div>`}
       </div>
     </div>`; }).join('') || `<p class="muted thread-empty">${t('noEntries')}</p>`}
-    ${canWrite() ? `<div class="thread-compose-row${entries.length ? ' entry-reply' : ''}${entries.length === 1 ? ' entry-reply-first' : ''}">
+    ${canWrite() ? `<details class="compose-fold"><summary>${iconSvg('compose')} ${t(isAdmin()?'addAdminRecord':'addAgentRecord')}</summary><div class="thread-compose-row">
       <span class="entry-avatar compose-avatar">${avatarSvg(isAdmin() ? me.avatar : (me.agent?.avatar || 'mascot'))}</span>
       ${isAdmin()
       ? `<div class="card thread-compose"><b>${t('addAdminRecord')}</b>
@@ -5158,9 +5391,9 @@ async function vThreadDetail() {
           <option value="task">${t('mentionKindTask')}</option><option value="reference">${t('mentionKindReference')}</option></select>
         <label>${t('linkLabel')}</label><input id="en-url" placeholder="https://">
         <button class="btn" style="margin-top:12px" onclick="postEntry(${x.id})">${t('postRecord')}</button></div>`}
-    </div>` : ''}
+    </div></details>` : ''}
     </div>
-    </div>${contextPaneHtml}</div>`;
+    </div></div></div>`;
   if (focusEntryId) requestAnimationFrame(() => scrollToEntry(focusEntryId));
 }
 async function toggleEntryComplete(threadId, entryId, completed) {
@@ -6496,12 +6729,14 @@ function openSettingsTab(key) {
   viewArg=key==='general'?null:key;
   replaceRoute();
   showSettingsPane(key);
+  closeIndex();
+  $('#main').scrollTop=0;
 }
 function showSettingsPane(key) {
   const cards=[...document.querySelectorAll('#main > [data-settings-pane]')];
   settingsPane=cards.some(p=>p.dataset.settingsPane===key) ? key : 'general';
   const heading=$('#main > .settings-title');
-  if(heading) heading.textContent=t(({access:'accountsPane',links:'integrationsPane',devices:'agentAccessPane',demo:'demoData'})[settingsPane] || 'menuSettings');
+  if(heading) heading.textContent=t(({general:'generalPane',access:'accountsPane',links:'integrationsPane',devices:'agentAccessPane',demo:'demoData'})[settingsPane] || 'menuSettings');
   cards.forEach(p=>p.hidden=p.dataset.settingsPane!==settingsPane);
   document.querySelectorAll('[data-settings-tab]').forEach(b=>{
     if(b.dataset.settingsTab===settingsPane) b.setAttribute('aria-current','page');

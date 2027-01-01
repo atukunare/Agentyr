@@ -1157,14 +1157,33 @@ try {
     appSrcNeeds.includes("menuWiki: '위키'") &&
     appSrcNeeds.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
     /const MENUS_MAIN = [^;]*'wiki'/.test(appSrcNeeds) && !/const MENUS_MAIN = [^;]*'agents'/.test(appSrcNeeds) &&
-    appSrcNeeds.includes("agents:'settings', teams:'settings'") &&
+    appSrcNeeds.includes("['settings','menuSettings'],['agents','menuAgents'],['teams','menuTeams']") &&
     appSrcNeeds.includes('thread-panes') && appSrcNeeds.includes('threadPaneFilter') &&
     appSrcNeeds.includes('agentCheckState') && appSrcNeeds.includes('agentPresenceUnknown') &&
     appSrcNeeds.includes('searchNoResults') &&
     cssSrcNeeds.includes('.inbox-tab') && cssSrcNeeds.includes('.thread-panes') &&
     cssSrcNeeds.includes('.rail-badge') && cssSrcNeeds.includes(':focus-visible'));
+  check('workspace index is shared by projects, wiki, agents, teams and settings',
+    appSrcNeeds.includes('mountWorkspace(canvas)') && appSrcNeeds.includes('projectIndex()') &&
+    appSrcNeeds.includes('indexRecords(body,rows)') && appSrcNeeds.includes('workspace-index') &&
+    cssSrcNeeds.includes('.workspace-layout.browse-index') && cssSrcNeeds.includes('var(--index-size)'));
+  check('thread reader has hidden context and per-entry actions',
+    appSrcNeeds.includes('id="context-panel" hidden') && appSrcNeeds.includes('more-menu" data-popup') &&
+    appSrcNeeds.includes('focusComposer()') && appSrcNeeds.includes('class="compose-fold"'));
+  // Exercise the actual ordering helper with simultaneous, archived and pending work.
+  const rowHelpers = appSrcNeeds.slice(appSrcNeeds.indexOf('const lastChange ='), appSrcNeeds.indexOf('function toggleReviewGrouping'));
+  const orderedFeed = (await import('node:vm')).runInNewContext(rowHelpers + ';inboxRows', {parseDbTime: Date.parse});
+  const feed = orderedFeed({inboxThreads:[
+    {id:1,status:'active',last_entry_at:'2026-11-05T10:00:00Z',last_entry_id:10},
+    {id:2,status:'done',last_entry_at:'2026-11-05T11:00:00Z',last_entry_id:12},
+    {id:3,status:'archived',updated_at:'2026-11-05T12:00:00Z'},
+    {id:4,status:'active',decision_pending:1,last_entry_at:'2026-11-05T11:00:00Z',last_entry_id:13},
+    {id:5,status:'active',decision_pending:1,updated_at:'2026-11-02T11:10:15Z'}]});
+  check('latest is the default inbox tab across active and decided work',
+    appSrcNeeds.includes("inboxTab='latest'") && feed.latest.map(x=>x.id).join(',')==='4,2,1,5' &&
+    feed.active.length===1 && feed.decision.map(x=>x.id).join(',')==='4,5');
   check('compact inbox: pane-aligned headers, project groups, focus state and mobile controls',
-    cssSrcNeeds.includes('--head-h:46px') && cssSrcNeeds.includes('.rail-heading,.review-head,.review-heading') &&
+    cssSrcNeeds.includes('--head-h:36px') && cssSrcNeeds.includes('.rail-heading,.review-head,.review-heading') &&
     cssSrcNeeds.includes('.shell.review-shell{grid-template-rows:minmax(0,1fr) 30px}') &&
     cssSrcNeeds.includes('.review-scroll .group-label') && cssSrcNeeds.includes('.pane-action:focus-visible') &&
     cssSrcNeeds.includes('.review-shell .rail-links') && cssSrcNeeds.includes('.review-shell .settings-panes'));
@@ -2836,8 +2855,8 @@ try {
     appJs.includes('closeEntryCompleteForm') && appJs.includes('entry-complete-form') &&
     appJs.includes('entryCompleteCommentLabel') && appJs.includes('entryQuoteLabel') &&
     appJs.includes('reply_to_entry_id') && appJs.includes('entry-quote') &&
-    appJs.includes('스레드 맨 아래 새 기록으로 이어집니다') &&
-    appJs.includes('continues as a new record at the bottom of the thread') &&
+    appJs.includes('새 기록으로 추가됩니다') &&
+    appJs.includes('adds a new entry') &&
     appJs.includes("{ completed: true, comment }") &&
     appJs.includes('scrollToEntry'));
   check('mention renders as @handle chip in headlines/summaries',
@@ -2918,9 +2937,9 @@ try {
     !r.text.includes('<aside class="context">') && r.text.includes('dash-overview') &&
     r.text.includes('openSearch') && r.text.includes('openCreate') && r.text.includes('decisionModal') &&
     r.text.includes('결정이 이어지는 작업실'));
-  check('review arrows honor visible grouping and agent routing is under settings',
+  check('review arrows honor grouping and the footer separates agent controls',
     r.text.includes('syncReviewArrows()') && r.text.includes('.review-scroll [data-review]') &&
-    r.text.includes("settings: [['settings','settingsHome'],['agents','menuAgents']") &&
+    r.text.includes("settings: [['settings','generalPane'],['features','menuFeatures']") &&
     r.text.includes("routeHash('thread',id)"));
   check('app.js has first-run onboarding + pairing instruction copy',
     r.text.includes('vOnboarding') && r.text.includes('pairingText') &&
@@ -2997,13 +3016,13 @@ try {
   check('rail labels fit the 76px rail without clipping',
     r.text.includes('padding:12px 4px') && r.text.includes('overflow-x:hidden') &&
     r.text.includes('.rail-btn span{max-width:100%;font-size:10px;letter-spacing:-.7px}'));
-  check('app.js shell has confirmed rail order, memo, account avatar, status bar',
+  check('app.js shell has confirmed rail order, bottom controls, account avatar, status bar',
     appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
     appJs.includes("['wiki', t('menuWiki')]") && appJs.includes("['agents','menuAgents'],['teams','menuTeams']") &&
     appJs.includes("['board', t('railBoard')], ['meetings', t('railMeetings')]") &&
     appJs.includes("['files', t('menuFiles')], ['archive', t('menuArchive')]") &&
     appJs.includes('sectionTabs()') && appJs.includes('utilityButton(') && appJs.includes('vBoard') &&
-    appJs.includes('openMemo') && appJs.includes('/api/admin/memo') && appJs.includes('rail-account') &&
+    !appJs.includes('function openMemo()') && appJs.includes('dock-action') && appJs.includes('rail-account') &&
     appJs.includes('statusbar') && appJs.includes('statusNoticeUnacked') &&
     appJs.includes('statusParadeHtml') && appJs.includes('parade-agent') &&
     appJs.includes("go('agents',${a.id})") &&
@@ -3203,8 +3222,8 @@ try {
     appJs.includes(': canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t(\'myPairing\')}</b>') &&
     appJs.includes("${canActAsAgent() ? `<div class=\"card\" data-settings-pane=\"links\"><b>${t('standingTitle')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\" data-settings-pane=\"general\"><b>${t('adminProfile')}</b>"));
-  check('admin-only menus gated: memo, guideline register, notice/meeting create, wiki assign',
-    appJs.includes("${isAdmin() ? `<button class=\"rail-btn\" onclick=\"openMemo()\">") &&
+  check('no memo in menus; admin-only gates: guideline register, notice/meeting create, wiki assign',
+    !appJs.includes('onclick="openMemo()"') && appJs.includes('data-dock=') &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('featureRegister')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newNotice')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newMeeting')}</b>") &&
