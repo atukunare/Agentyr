@@ -2213,3 +2213,27 @@ html[data-mode=dark] .palette-pair [data-half=dark][aria-pressed=true]{box-shado
   .yw-fields{gap:0}
 }
 .yw-held{color:var(--warn);background:var(--warm);border-radius:7px;padding:9px 11px;font-size:12px;line-height:1.55}
+
+/* The reserve pool is an explicit drop target, including when empty. */
+.org-chart .org-available{margin-top:14px;padding:14px;border-radius:11px;border:1px dashed var(--edge);background:var(--ground)}
+.org-available>header{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
+.org-available>header b{font-size:12px;white-space:nowrap}
+.org-available>header small{font-size:11.5px;line-height:1.5}
+.org-available .org-member{background:var(--paper);border:1px solid var(--line)}
+.org-available.drop-target{background:var(--warm);border-color:var(--warn)}
+.org-chart .org-member.is-dragging{opacity:.58}
+.org-team.drop-target[data-drop="copy"] .org-leader-node::after{content:'+';position:absolute;top:-11px;left:9px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font:600 17px/22px system-ui;text-align:center;pointer-events:none}
+.org-switch{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--ground);border:1px solid var(--line);border-radius:9px;margin:12px 0}
+.org-switch>button{flex:1 1 auto;font-size:12px;padding:7px 8px;white-space:nowrap;border-radius:6px;color:var(--muted);font-weight:560}
+.org-switch>button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 3px #1715331c;color:var(--link)}
+.org-switch>button[data-org-mode=reserve][aria-pressed=true]{background:var(--warm);color:var(--warn)}
+.org-preview{padding:12px 14px;font-size:13px;line-height:1.6;background:var(--accent-soft);border-radius:8px;margin:14px 0;overflow-wrap:anywhere}
+.org-preview p{margin:5px 0 0;color:var(--text);font-size:12px}
+.org-preview.is-release{background:var(--warm);color:var(--warn)}
+.org-preview small{font-size:11.5px;display:block;margin-top:5px;color:var(--muted)}
+#org-target-field[hidden]{display:none!important}
+@media(max-width:520px){.org-switch>button{flex-basis:40%}.org-preview{padding:10px}}
+.org-chart .org-member[draggable],.org-chart .org-member[draggable] *{-webkit-user-select:none;user-select:none}
+.org-copy-ghost{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;white-space:nowrap;max-width:220px;text-overflow:ellipsis;overflow:hidden;z-index:9999;padding:7px 12px;border-radius:7px;background:var(--paper);border:1px solid var(--accent-edge);color:var(--link);box-shadow:0 2px 8px #15163722}
+#org-confirm.release-work{background:#a03b29;color:white;border-color:#a03b29}
+#org-confirm.release-work:hover{background:#852f20;border-color:#852f20}

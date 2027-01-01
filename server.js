@@ -393,6 +393,7 @@ addColumn('agents', 'shared_doc_seen_version', 'INTEGER DEFAULT 0');
 addColumn('agents', 'can_record_decisions', 'INTEGER DEFAULT 0');
 addColumn('teams','merged_into','INTEGER');
 addColumn('team_slots','retired','INTEGER DEFAULT 0');
+addColumn('agents','reserved_at','TEXT');
 addColumn('threads','reviewer_agent_id','INTEGER');
 addColumn('threads','review_from','INTEGER DEFAULT 0');
 for (const table of ['projects', 'threads', 'entries', 'notices', 'meetings', 'wiki_docs', 'deliverables', 'files'])
@@ -1721,7 +1722,84 @@ function teamsView() {
 }
 // Replace a slot's owners (ordered, deduped by caller) and keep the legacy
 // team_slots.agent_id column pointing at the first owner.
+// Reserve is not a fourth team. Only an explicit reserve submission releases
+// current work. Validate the preview again inside the write transaction.
+function memberPlan(aid,teams=teamsView()){
+  const groups=teams.filter(t=>t.slots.some(s=>s.agents.some(a=>a.id===aid)));
+  const links=groups.flatMap(t=>t.slots.filter(s=>s.agents.some(a=>a.id===aid))
+    .map(s=>[t.id,s.id,s.title]));
+  const ids=sql=>db.prepare(sql).all(aid).map(x=>x.id);
+  const assigned=ids(`SELECT DISTINCT t.id FROM threads t JOIN thread_assignees a ON a.thread_id=t.id
+    WHERE t.status='active' AND a.agent_id=? ORDER BY t.id`);
+  const reviewing=ids("SELECT id FROM threads WHERE status='active' AND reviewer_agent_id=? ORDER BY id");
+  const registry=ids("SELECT id FROM standing_orders WHERE status IN ('active','paused') AND agent_id=? ORDER BY id");
+  const wiki=ids("SELECT id FROM wiki_tasks WHERE status IN ('open','in_progress') AND agent_id=? ORDER BY id");
+  const cfg=ywConfig();
+  const local=cfg.owner===aid;
+  const action={aid,links,assigned,reviewing,registry,wiki,local,audit:cfg.enabled?cfg.team:null};
+  return {groups,action,preview:{teamIds:groups.map(t=>t.id),assigned:assigned.length,reviewing:reviewing.length,
+    registry:registry.length,wiki:wiki.length,local,audit:action.audit,revision:wikiSyncHash(JSON.stringify(action))}};
+}
+function releaseMemberWork(plan){
+  const {aid,assigned,local}=plan.action;
+  const remove=db.prepare('DELETE FROM thread_assignees WHERE thread_id=? AND agent_id=?');
+  const mirror=db.prepare(`UPDATE threads SET assignee_agent_id=(SELECT agent_id FROM thread_assignees
+      WHERE thread_id=? ORDER BY assigned_at,agent_id LIMIT 1),updated_at=datetime('now') WHERE id=?`);
+  for(const tid of assigned){
+    remove.run(tid,aid);mirror.run(tid,tid);
+  }
+  db.prepare(`UPDATE threads SET reviewer_agent_id=NULL,review_from=0,updated_at=datetime('now')
+    WHERE reviewer_agent_id=? AND status='active'`).run(aid);
+  // Legacy agent_id is NOT NULL. Zero is never an agent; expose it as
+  // null in the API. The registry cannot resume until it has a new owner.
+  db.prepare(`UPDATE standing_orders SET status='paused',agent_id=0,next_run_at=NULL,updated_at=datetime('now')
+    WHERE agent_id=? AND status IN ('active','paused')`).run(aid);
+  db.prepare(`UPDATE wiki_tasks SET agent_id=NULL,status='open',started_at=NULL
+    WHERE agent_id=? AND status IN ('open','in_progress')`).run(aid);
+  if(local)setSetting('ywiky_v1',JSON.stringify({...ywConfig(),owner:null}));
+  db.prepare("UPDATE agents SET reserved_at=datetime('now') WHERE id=?").run(aid);
+}
+function changeTeamMembership(body,lang){
+  const mode=body.mode===undefined?'move':body.mode;
+  const aid=Number(body.agentId),from=Number(body.fromTeamId),to=Number(body.toTeamId),sid=Number(body.slotId??0);
+  const fail=(code,error)=>({code,data:{error}});
+  const withdraw=mode==='reserve'||mode==='detach';
+  if(!['move','copy','reserve','detach'].includes(mode)||![aid,from,to,sid].every(Number.isSafeInteger) ||
+     aid<=0||from<0||to<0||sid<0||from===to || (withdraw?(body.toTeamId!==0||sid!==0):to===0) ||
+     (from===0 && (body.fromTeamId!==0||mode!=='move'))||
+     !peerAgent(aid))
+    return fail(400,'Invalid membership change');
+  if(!db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(aid))
+    return fail(409,'Only active members can move');
+  const teams=teamsView();
+  const source=teams.find(t=>t.id===from),dest=teams.find(t=>t.id===to);
+  const isLead=teams.some(t=>t.leader?.id===aid);
+  if(isChief(aid)||source?.leader?.id===aid||dest?.leader?.id===aid || (isLead && (!from||mode==='reserve')))
+    return fail(409,'Change leadership separately');
+  const plan=memberPlan(aid,teams);
+  const linked=id=>plan.preview.teamIds.includes(id);
+  if((from===0?plan.groups.length>0:!linked(from)) || (!withdraw && (!dest || linked(to))) ||
+     (mode==='detach' && plan.groups.length<2 && !isLead) ||
+     (sid && !dest?.slots.some(s=>s.id===sid)))
+    return fail(409,'Membership changed or already joined');
+  if((withdraw||body.revision!==undefined) && body.revision!==plan.preview.revision)
+    return fail(409,'Refresh membership and work before confirming');
+  const drop=mode==='reserve'?plan.groups:mode==='copy'||!source?[]:[source];
+  for(const t of drop)for(const slot of t.slots.filter(s=>s.agents.some(a=>a.id===aid)))
+    setSlotAgents(slot.id,slotAgentIds(slot.id).filter(id=>id!==aid));
+  let target=null;
+  if(mode==='reserve')releaseMemberWork(plan);
+  else if(dest){
+    target=sid||dest.slots.find(s=>['팀원','Members'].includes(s.title))?.id;
+    if(!target)target=Number(db.prepare('INSERT INTO team_slots(team_id,title,sort_order) VALUES(?,?,?)')
+      .run(to,lang==='ko'?'팀원':'Members',dest.slots.length+1).lastInsertRowid);
+    setSlotAgents(target,[...new Set([...slotAgentIds(target),aid])]);
+  }
+  return {code:200,data:{ok:true,mode,agentId:aid,teamId:to,slotId:target}};
+}
 function setSlotAgents(slotId, agentIds) {
+  const wake=db.prepare('UPDATE agents SET reserved_at=NULL WHERE id=? AND reserved_at IS NOT NULL');
+  for(const id of agentIds)wake.run(id);
   db.prepare('DELETE FROM team_slot_agents WHERE slot_id=?').run(slotId);
   agentIds.forEach((aid, i) => db.prepare(
     'INSERT OR IGNORE INTO team_slot_agents(slot_id,agent_id,sort_order) VALUES(?,?,?)')
@@ -2169,7 +2247,7 @@ function standingOrderView(r, me = null) {
   const thread = db.prepare('SELECT id,title,status,team_id FROM threads WHERE id=?').get(r.thread_id);
   return { id: r.id, threadId: r.thread_id, thread_id: r.thread_id,
     threadTitle: thread?.title || null,
-    agentId: r.agent_id, agent_id: r.agent_id,
+    agentId: r.agent_id || null, agent_id: r.agent_id || null,
     agent: agent ? { ...agent, ...linkFields(agentPath(agent.id)) } : null,
     title: r.title,
     intervalText: r.interval_text || '', interval_text: r.interval_text || '',
@@ -4369,7 +4447,10 @@ async function api(req, res, url) {
     if (!needAgent()) return;
     const reviews = chiefReviews(me.agent.id), leads = leadReviews(me.agent.id), ownReviews = myReviewRequests(me.agent.id);
     const peerReviews=reviewAssignments(me.agent.id),ywiky=ywCheck(me.agent.id);
-    const workflow={singleOwner:singleOwner(),leadReview:leadReviewEnabled(),chiefReview:chiefReviewEnabled(),ownerOnlyApproval:chiefReviewEnabled(),
+    const workflow={...(me.agent.reserved_at && !isChief(me.agent.id) &&
+      !db.prepare('SELECT 1 FROM teams WHERE merged_into IS NULL AND leader_agent_id=?').get(me.agent.id)
+        ? {reserve:true,releasedAt:me.agent.reserved_at,releaseNote:'Prior assignments were released. Do not continue previous tasks from old notices or schedules.'}:{}),
+      singleOwner:singleOwner(),leadReview:leadReviewEnabled(),chiefReview:chiefReviewEnabled(),ownerOnlyApproval:chiefReviewEnabled(),
       ...(singleOwner()?{roles:'Use current GET /api/teams for roles and current thread.ownerAgentId for responsibility, not historical rosters in notices. Team slots and approval notes are reference only, not a task queue or permission. One owner submits each report. Peer review is a reply, not another assignment. Others participate by @mention. Never resume stopped work.',
         assignment:'Team leads assign their own threads as needed with PUT /api/threads/{threadId}: assigneeAgentId and optional reviewerAgentId. Assignment is not approval.'}:{}),
       ...(reviews.length||leads.length?{reviewPath:'/api/threads/{threadId}/decisions/{id}/review',reviewActions:'forward: version, question, scope, recommendation, evidence; return: version, reason'}:{})};
@@ -4554,35 +4635,17 @@ async function api(req, res, url) {
     const aliases=Object.fromEntries(db.prepare('SELECT id,merged_into FROM teams WHERE merged_into IS NOT NULL').all().map(x=>[x.id,x.merged_into]));
     return send(res, 200, { teams: teamsView(), chief: chiefView(),aliases,singleOwner:singleOwner(),chiefRouting:chiefReviewEnabled(),leadRouting:leadReviewEnabled(),performance:me.role==='admin'?teamPerformance():{} });
   }
-  // Move membership only; a team transfer never changes thread ownership,
-  // team leadership, access or approval rights.
+  const membership=/^\/api\/teams\/member-preview\/(\d+)$/.exec(p);
+  if(membership && method==='GET'){
+    if(!needAdmin())return;
+    const id=Number(membership[1]);
+    if(!peerAgent(id))return send(res,404,{error:'Agent not found'});
+    return send(res,200,memberPlan(id).preview);
+  }
   if(p==='/api/teams/move-member' && method==='POST'){
     if(!needAdmin())return;
-    const aid=Number(body.agentId),from=Number(body.fromTeamId),to=Number(body.toTeamId);
-    const sid=Number(body.slotId||0);
-    if(![aid,from,to,sid].every(Number.isSafeInteger) || from===to || !peerAgent(aid))
-      return send(res,400,{error:'Invalid move'});
-    const teams=teamsView();
-    const source=teams.find(t=>t.id===from),dest=teams.find(t=>t.id===to);
-    const available=body.fromTeamId===0 &&
-      db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(aid) &&
-      !teams.some(t=>t.slots.some(s=>s.agents.some(a=>a.id===aid)));
-    if((!available && !source) || !dest || isChief(aid)||teams.some(t=>t.leader?.id===aid))
-      return send(res,409,{error:'Only team members can move'});
-    const slots=available?[]:source.slots.filter(s=>s.agents.some(a=>a.id===aid));
-    if((!available && !slots.length) || sid && !dest.slots.some(s=>s.id===sid))
-      return send(res,409,{error:'Membership changed. Choose again.'});
-    let target=sid || dest.slots.find(s=>s.agents.some(a=>a.id===aid))?.id ||
-      dest.slots.find(s=>['팀원','Members'].includes(s.title))?.id;
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      if(!target)target=Number(db.prepare('INSERT INTO team_slots(team_id,title,sort_order) VALUES(?,?,?)')
-        .run(to,lang==='ko'?'팀원':'Members',dest.slots.length+1).lastInsertRowid);
-      for(const slot of slots)setSlotAgents(slot.id,slotAgentIds(slot.id).filter(id=>id!==aid));
-      setSlotAgents(target,[...new Set([...slotAgentIds(target),aid])]);
-      db.exec('COMMIT');
-    }catch(e){db.exec('ROLLBACK');throw e;}
-    return send(res,200,{ok:true,agentId:aid,teamId:to,slotId:target});
+    const result=ywAtomic(()=>changeTeamMembership(body,lang));
+    return send(res,result.code,result.data);
   }
   if (p === '/api/teams/chief' && method === 'PUT') {
     if (!needAdmin()) return;
@@ -5051,6 +5114,7 @@ async function api(req, res, url) {
           if (!STANDING_ORDER_STATUSES.includes(status))
             return send(res, 400, { error: 'status must be active|paused|ended' });
         } else status = cur.status === 'active' ? 'paused' : 'active';
+        if(status==='active' && !cur.agent_id)return send(res,409,{error:'Assign an agent before resuming'});
         db.prepare("UPDATE standing_orders SET status=?, updated_at=datetime('now') WHERE id=?")
           .run(status, oid);
         return send(res, 200, { ok: true,
@@ -5070,6 +5134,7 @@ async function api(req, res, url) {
         const next = { title: cur.title, agent_id: cur.agent_id,
           interval_text: cur.interval_text, interval_minutes: cur.interval_minutes,
           next_run_at: cur.next_run_at, status: cur.status, ...f };
+        if(next.status==='active'&&!next.agent_id)return send(res,409,{error:'Assign an agent before resuming'});
         db.prepare(`UPDATE standing_orders SET title=?, agent_id=?, interval_text=?,
             interval_minutes=?, next_run_at=?, status=?, updated_at=datetime('now')
           WHERE id=?`)
@@ -7116,7 +7181,7 @@ const server = http.createServer(async (req, res) => {
     res.end(fs.readFileSync(full));
   } catch (e) {
     console.error(e);
-    if (!res.headersSent) send(res, 500, { error: String(e.message || e) });
+    if (!res.headersSent) sendRaw(res, 500, { error: 'Request failed' });
   }
 });
 server.listen(PORT, () => console.log(`[agentyr] http://localhost:${PORT}  data=${DATA_DIR}`));

@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- **Team membership:** Shift-drag to add a second membership, detach one team, or review the impact and move to reserve to release ongoing assignments. Prior work stays intact.
+
 - **[Ywiky](docs/YWIKY.md)**: project documents, audit of administrator-approved decisions and a designated local Markdown writer with readback receipts.
 
 - **Organization chart:** connected chief, team leads and members; create a team with a name and lead, then assign work per thread. No approval notes or pre-defined jobs are required.

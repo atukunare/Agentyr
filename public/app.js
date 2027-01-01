@@ -175,7 +175,7 @@ ko: {
   teamPickHelp: '팀에 소속된 뒤에도 업무는 스레드별로 따로 배정합니다.',
   teamAssignHelp: '업무는 팀을 만든 뒤, 팀장이 각 스레드에서 배정합니다.',
   teamMemberHint: '아직 팀원이 없습니다.',
-  teamPickNone: '추가할 미배정 인원이 없습니다. 다른 팀에서 팀원을 끌어오세요.',
+  teamPickNone: '예비팀이 비어 있습니다. 다른 팀에서 드래그하거나 Shift를 누른 채 복사하세요.',
   teamChooseCurrent: '현재 팀',
   teamChooseOther: '다른 에이전트',
   teamRoleHint: '역할명은 참고용입니다. 담당할 수 있는 일을 제한하지 않습니다.',
@@ -205,7 +205,13 @@ ko: {
   dashChiefMeta: '총괄 {chief}',
   menuNotices: '공지',
   orgMove: '팀 이동',
-  orgMoveHint: '팀 소속만 바뀝니다. 기존 업무와 권한은 그대로 유지됩니다.',
+  orgCopy: '소속 복사',
+  orgDetach: '이 팀만 해제',
+  orgChanged: '소속이나 업무가 변경됐습니다. 다시 선택해 주세요.',
+  reserveTeam: '예비팀',
+  orgReserveAction: '예비팀으로 이동',
+  reserveHint: '여기에 놓으면 모든 팀에서 빠지고 기존 업무 배정이 해제됩니다.',
+  orgMoveHint: '기존 업무 배정은 그대로 유지됩니다. 팀별 권한은 새 소속을 따릅니다.',
   memberOnly: '팀원으로만 추가',
   scoreTitle: '최근 30일 성과',
   scoreBasis: '스레드별 평가를 평균합니다. 승인 100점, 다른 사람이 완료 확인한 작업 95점, 보완 요청 40점, 최종 반려 0점입니다. 한 스레드의 결정은 평균을 내며 완료 체크보다 우선합니다. 보고량·검토 건수·대기 건은 점수에 반영하지 않습니다.',
@@ -222,7 +228,7 @@ ko: {
   noticeSystem: '시스템',
   noticeOlder: '이전 글',
   noticeNewer: '최신 글',
-  orgMoveGuide: '팀원을 다른 팀으로 끌어 옮기세요. 숫자를 누르면 최근 30일 성과를 볼 수 있습니다.',
+  orgMoveGuide: '드래그로 이동 · Shift + 드래그로 소속 복사 · 점수를 누르면 30일 성과 확인',
   menuThreads: '프로젝트·스레드',
   menuMeetings: '회의실',
   menuWiki: '위키',
@@ -1362,8 +1368,14 @@ en: {
   chiefLabel: 'Chief agent (leave empty for none)',
   dashChiefMeta: 'Chief {chief}',
   menuNotices: 'Notices',
-  orgMove: 'Move member',
-  orgMoveHint: 'Only team membership changes. Existing assignments and privileges stay the same.',
+  orgMove: 'Move',
+  orgCopy: 'Copy to team',
+  orgDetach: 'Leave this team',
+  orgChanged: 'Membership or work changed. Please select again.',
+  reserveTeam: 'Reserve',
+  orgReserveAction: 'Move to reserve',
+  reserveHint: 'Drop here to leave all teams and release current work.',
+  orgMoveHint: 'Work assignments stay the same. Team permissions follow membership.',
   memberOnly: 'Member only',
   scoreTitle: '30-day performance',
   scoreBasis: 'Average per evaluated thread: approved 100, independently completed 95, returned 40, rejected 0. Decisions are averaged within a thread and take precedence over completion marks. Volume, review count and pending work do not affect the score.',
@@ -1380,7 +1392,7 @@ en: {
   noticeSystem: 'System',
   noticeOlder: 'Older',
   noticeNewer: 'Newer',
-  orgMoveGuide: 'Drag a member to another team. Select a score to see outcomes for the last 30 days.',
+  orgMoveGuide: 'Drag to move · Shift + drag to copy · Select a score for 30-day results',
   menuThreads: 'Projects · Threads',
   menuMeetings: 'Meetings',
   menuWiki: 'Wiki',
@@ -5020,36 +5032,171 @@ function scoreDetail(id) {
 }
 const metricLabels={approved:'metApproved',completed:'metDone',returned:'metReturned',
   rejected:'metRejected',reports:'metReports',reviewed:'metReviewed'};
+let membershipEdit=null;
+const teamTr=(ko,en)=>lang==='ko'?ko:en;
+function memberships(id){
+  return teamsCache.filter(tm=>tm.leader?.id===id || tm.slots.some(s=>s.agents.some(a=>a.id===id)));
+}
+// Chromium on macOS treats Shift + mouse down as a text-range extension,
+// suppressing native dragstart. Start this gesture before selection begins.
+function startShiftCopy(ev,id,from){
+  if(!isAdmin() || ev.button!==0 || !ev.shiftKey || !from || movingMember)return;
+  ev.preventDefault();
+  const source=ev.currentTarget,tree=source.closest('.org-tree-scroll');
+  const startX=ev.clientX,startY=ev.clientY;
+  const cancel=new AbortController(),options={capture:true,signal:cancel.signal};
+  movingMember={id,from,shift:true};
+  let ghost=null,target=null,frame=0,x=startX,y=startY;
+  const point=()=>{
+    const node=document.elementFromPoint(x,y)?.closest('.org-team');
+    if(target!==node){
+      if(target){target.classList.remove('drop-target');delete target.dataset.drop;}
+      target=node;
+    }
+    if(!target)return 0;
+    const to=Number(target.dataset.magic.split(':')[1]);
+    if(!dragOperation({shiftKey:true},to))return 0;
+    target.dataset.drop='copy';target.classList.add('drop-target');return to;
+  };
+  const scroll=()=>{
+    if(!ghost||!tree?.isConnected)return;
+    const rect=tree.getBoundingClientRect(),main=$('#main'),box=main.getBoundingClientRect();
+    if(x>rect.right-22)tree.scrollLeft+=9;
+    else if(x<rect.left+22)tree.scrollLeft-=9;
+    if(y<box.top+32)main.scrollTop-=9;
+    else if(y>box.bottom-32)main.scrollTop+=9;
+    point();frame=requestAnimationFrame(scroll);
+  };
+  function finish(e,commit=false){
+    const to=commit&&ghost&&source.isConnected?point():0;
+    cancel.abort();cancelAnimationFrame(frame);endMemberDrag();
+    source.classList.remove('is-dragging');
+    if(ghost){
+      ghost.remove();
+      const stop=click=>{click.preventDefault();click.stopImmediatePropagation();};
+      document.addEventListener('click',stop,{capture:true,once:true});
+      setTimeout(()=>document.removeEventListener('click',stop,true),0);
+    }
+    if(to)moveMemberDialog(id,from,to,'copy');
+  }
+  document.addEventListener('mousemove',e=>{
+    if(!(e.buttons&1))return finish(e);
+    x=e.clientX;y=e.clientY;
+    if(!ghost){
+      if(Math.hypot(x-startX,y-startY)<5)return;
+      ghost=document.createElement('div');ghost.className='org-copy-ghost';
+      ghost.textContent='+ '+agentById(id).name+' · '+t('orgCopy');
+      document.body.appendChild(ghost);source.classList.add('is-dragging');
+      frame=requestAnimationFrame(scroll);
+    }
+    ghost.style.transform=`translate(${x+10}px,${y+10}px)`;
+    e.preventDefault();point();
+  },options);
+  document.addEventListener('mouseup',e=>{x=e.clientX;y=e.clientY;finish(e,true);},options);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')finish(e);},options);
+  window.addEventListener('blur',finish,options);
+}
 function startMemberDrag(ev,id,from){
   if(!isAdmin())return;
-  movingMember={id,from};ev.dataTransfer.effectAllowed='move';
+  movingMember={id,from,shift:ev.shiftKey};
+  ev.dataTransfer.effectAllowed=from?'copyMove':'move';
   ev.dataTransfer.setData('text/plain',String(id));
+  ev.currentTarget.classList.add('is-dragging');
 }
 function endMemberDrag(){
   movingMember=null;
-  document.querySelectorAll('.org-team.drop-target').forEach(n=>n.classList.remove('drop-target'));
+  document.querySelectorAll('.org-chart .drop-target,.org-chart .is-dragging').forEach(n=>{
+    n.classList.remove('drop-target','is-dragging');delete n.dataset.drop;
+  });
+}
+function dragOperation(ev,to){
+  if(!movingMember||movingMember.from===to)return '';
+  const {id,from,shift}=movingMember;
+  const copy=from && (shift||ev.shiftKey);
+  if(!to)return (copy||teamsCache.some(tm=>tm.leader?.id===id))?'':'reserve';
+  if(memberships(id).some(tm=>tm.id===to))return '';
+  return copy?'copy':'move';
 }
 function memberDragOver(ev,to){
-  if(!movingMember || movingMember.from===to)return;
-  ev.preventDefault();ev.dataTransfer.dropEffect='move';ev.currentTarget.classList.add('drop-target');
+  const op=dragOperation(ev,to),target=ev.currentTarget;
+  if(!op){target.classList.remove('drop-target');return;}
+  ev.preventDefault();ev.dataTransfer.dropEffect=op==='copy'?'copy':'move';
+  target.dataset.drop=op;target.classList.add('drop-target');
 }
 function dropMember(ev,to){
   if(!movingMember)return;
-  const {id,from}=movingMember;ev.preventDefault();endMemberDrag();
-  if(to!==from)moveMemberDialog(id,from,to);
+  const op=dragOperation(ev,to),{id,from}=movingMember;
+  ev.preventDefault();endMemberDrag();
+  if(op)moveMemberDialog(id,from,to,op);
 }
-function moveMemberDialog(id,from,to){
+async function moveMemberDialog(id,from,to,operation='move'){
   if(!isAdmin())return;
-  const agent=agentById(id),source=from===0?{name:t('teamUnassigned')}:teamsCache.find(tm=>tm.id===from);
-  const choices=teamsCache.filter(tm=>tm.id!==from);
-  if(!agent || !source || !choices.length)return;
-  modal(`<h2>${t('orgMove')} · ${esc(agent.name)}</h2>
-    <label for="org-destination">${esc(source.name)} →</label>
-    <select id="org-destination">${choices.map(d=>
-      `<option value="${d.id}" ${to===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select>
-    <p class="muted">${t('orgMoveHint')}</p>
-    <div class="row"><button class="btn" onclick="moveMember(this,${id},${from})">${t('orgMove')}</button>
+  const agent=agentById(id),source=from===0?{name:t('reserveTeam')}:teamsCache.find(tm=>tm.id===from);
+  if(!agent||!source)return;
+  const groups=memberships(id),isLead=groups.some(tm=>tm.leader?.id===id);
+  const choices=teamsCache.filter(tm=>!groups.some(existing=>existing.id===tm.id));
+  const modes=[];
+  if(choices.length)modes.push('move');
+  if(from&&choices.length)modes.push('copy');
+  if(from&&groups.length>1)modes.push('detach');
+  if(from&&!isLead)modes.push('reserve');
+  if(!modes.length)return;
+  const state={id,from,groups,modes,plan:null};
+  membershipEdit=state;
+  const labels={move:t('orgMove'),copy:t('orgCopy'),reserve:t('reserveTeam'),detach:t('orgDetach')};
+  modal(`<h2>${esc(agent.name)} · ${teamTr('팀 소속','Membership')}</h2>
+    <p class="muted">${teamTr('현재 소속','Current teams')} · ${groups.map(tm=>esc(tm.name)).join(', ')||t('reserveTeam')}</p>
+    <div class="org-switch" role="group" aria-label="${t('orgMove')}">
+      ${modes.map(k=>`<button type="button" data-org-mode="${k}" onclick="setMemberMode('${k}')">${labels[k]}</button>`).join('')}
+    </div>
+    <div id="org-target-field"><label for="org-destination">${esc(source.name)} →</label>
+      <select id="org-destination" onchange="updateMemberPreview()">${choices.map(d=>
+        `<option value="${d.id}" ${to===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+    <div id="org-preview" class="org-preview" aria-live="polite"></div>
+    <div class="row wrap"><button id="org-confirm" disabled class="btn" onclick="moveMember(this,${id},${from})"></button>
       <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
+  setMemberMode(modes.includes(operation)?operation:modes[0]);
+  try{
+    const plan=await api('/api/teams/member-preview/'+id);
+    if(membershipEdit!==state||!$('#org-confirm'))return;
+    const groupIds=groups.filter(tm=>tm.leader?.id!==id).map(tm=>tm.id);
+    if(plan.teamIds.some(g=>!groups.some(tm=>tm.id===g))||groupIds.some(g=>!plan.teamIds.includes(g))){
+      closeModal();toast(t('orgChanged'));await render();return;
+    }
+    state.plan=plan;updateMemberPreview();
+  }catch(e){if(membershipEdit===state&&$('#org-preview'))$('#org-preview').textContent=errText(e);}
+}
+function setMemberMode(mode){
+  const state=membershipEdit;
+  if(!state?.modes.includes(mode))return;
+  state.mode=mode;
+  document.querySelectorAll('[data-org-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.orgMode===mode)));
+  $('#org-target-field').hidden=mode==='reserve'||mode==='detach';
+  const btn=$('#org-confirm');
+  btn.textContent=mode==='reserve'?t('orgReserveAction'):mode==='detach'?t('orgDetach'):mode==='copy'?t('orgCopy'):t('orgMove');
+  btn.classList.toggle('release-work',mode==='reserve');
+  updateMemberPreview();
+}
+function updateMemberPreview(){
+  const {mode,plan,groups,from}=membershipEdit,el=$('#org-preview'),btn=$('#org-confirm');
+  const target=Number($('#org-destination').value);
+  const release=mode==='reserve';
+  el.classList.toggle('is-release',release);
+  btn.disabled=!plan;
+  if(!plan){el.textContent=teamTr('현재 배정을 확인하고 있습니다.','Checking current assignments…');return;}
+  if(release){
+    el.innerHTML=`<b>${teamTr('모든 팀에서 빠지고 기존 업무가 해제됩니다.','Leave all teams and release current work.')}</b>
+      <p>${teamTr('담당','Owned')} ${plan.assigned} · ${teamTr('검토','Review')} ${plan.reviewing} · ${teamTr('위키','Wiki')} ${plan.wiki} · ${teamTr('정기 업무','Recurring')} ${plan.registry}</p>
+      ${plan.local?`<p>${teamTr('Ywiky 로컬 저장 담당도 해제됩니다.','Also unassigns the Ywiky writer.')}</p>`:''}
+      <small>${teamTr('기록은 보존되며 복귀해도 업무는 자동 복원되지 않습니다. 외부 앱의 예약은 별도입니다.','History stays intact. Returning will not restore work. External schedules are separate.')}</small>`;
+    return;
+  }
+  const name=id=>teamsCache.find(tm=>tm.id===id)?.name||t('reserveTeam');
+  const remaining=groups.filter(tm=>mode==='copy'||tm.id!==from).map(tm=>tm.name);
+  if(mode!=='detach')remaining.push(name(target));
+  el.innerHTML=`<b>${teamTr('변경 후','After')} · ${esc(remaining.join(', '))}</b>
+    <p>${mode==='copy'?teamTr('기존 소속을 유지하고 새 팀에 추가합니다. 계정과 업무는 복제되지 않습니다.','Add another membership without duplicating the account or work.'):mode==='detach'?esc(teamTr(name(from)+'에서만 빠집니다. 현재 업무는 그대로입니다.','Leave '+name(from)+' only. Keep assignments.')):t('orgMoveHint')}</p>
+    ${plan.audit===target&&mode!=='detach'?`<small>${teamTr('이 팀은 Ywiky 감사 권한이 있습니다.','This team can audit Ywiky decisions.')}</small>`:''}`;
 }
 function unplacedAgents(){
   const placed=new Set(teamsCache.flatMap(tm=>[tm.leader?.id,...tm.slots.flatMap(s=>s.agents.map(a=>a.id))]));
@@ -5068,12 +5215,22 @@ function addTeamMember(teamId){
     <button class="btn light" onclick="closeModal()">${t('close')}</button>`);
 }
 async function moveMember(button,id,from){
+  if(!isAdmin()||button.disabled)return;
+  const manual=button.id==='org-confirm',state=manual?membershipEdit:null;
+  if(manual && (state?.id!==id || state.from!==from || !state.plan))return;
+  const mode=state?.mode||'move';
+  const toTeamId=mode==='reserve'||mode==='detach'?0:Number($('#org-destination').value);
+  const box=button.closest('.modal');
   button.disabled=true;
   try {
     await api('/api/teams/move-member',{method:'POST',body:{agentId:id,fromTeamId:from,
-      toTeamId:Number($('#org-destination').value),slotId:0}});
-    closeModal();toast(t('teamSaved'));await render();
-  }catch(e){toast(errText(e));button.disabled=false;}
+      toTeamId,mode,revision:state?.plan?.revision,slotId:0}});
+    if(box?.isConnected)closeModal();
+    toast(mode==='reserve'?teamTr('예비팀 이동 및 배정 해제 완료','Moved to reserve. Work released.'):t('teamSaved'));await render();
+  }catch(e){
+    if(e.status===409){if(box?.isConnected)closeModal();toast(t('orgChanged'));await render();}
+    else{toast(errText(e));button.disabled=false;}
+  }
 }
 function previousTeamRole(team,slot) {
     const owners = slot.agents?.length ? slot.agents : (slot.agent ? [slot.agent] : []);
@@ -5101,10 +5258,13 @@ async function vTeams(canvas,{get}) {
     ${a?avatarSvg(a):''}<span><b>${esc(a?.name||t('teamLeaderNone'))}</b>
     <small>${esc(role)}</small></span></button>`;
   const member=(agent,roles,team)=>{
-    const move=isAdmin() && teamsCache.some(tm=>tm.id!==team.id) && !teamsCache.some(x=>x.leader?.id===agent.id);
-    return `<div class="org-member" data-live-key="member-${agent.id}" ${move?`draggable="true" ondragstart="startMemberDrag(event,${agent.id},${team.id})" ondragend="endMemberDrag()"`:''}>
-      ${person(agent,roles.join(' · '))}${memberScore(agent.id)}
-      ${move?`<button class="member-move" title="${t('orgMove')}" aria-label="${esc(agent.name)} · ${t('orgMove')}" onclick="moveMemberDialog(${agent.id},${team.id})">⠿</button>`:''}
+    const move=isAdmin() && agent.status==='active' && teamsCache.length>0;
+    const linked=memberships(agent.id);
+    const others=linked.filter(x=>x.id!==team.id);
+    const label=others.length ? (teamTr('겸임 · ','Also in ')+others.map(x=>x.name).join(', ')) : roles.join(' · ');
+    return `<div class="org-member" data-member-id="${agent.id}" data-live-key="member-${team.id}-${agent.id}" title="${esc(label)}" ${move?`draggable="true" onmousedown="startShiftCopy(event,${agent.id},${team.id})" ondragstart="startMemberDrag(event,${agent.id},${team.id})" ondragend="endMemberDrag()"`:''}>
+      ${person(agent,label)}${memberScore(agent.id)}
+      ${move?`<button class="member-move" title="${teamTr('팀 이동 · 복사 · 예비팀','Move · Copy · Reserve')}" aria-label="${esc(agent.name)} · ${teamTr('팀 소속 변경','Change membership')}" onclick="moveMemberDialog(${agent.id},${team.id})">⠿</button>`:''}
     </div>`;
   };
   const branch=team=>{
@@ -5138,7 +5298,7 @@ async function vTeams(canvas,{get}) {
         `<span class="org-member org-empty">${t('teamMemberHint')}</span>`)}</div>
     </article>`;
   };
-  const available=isAdmin()&&!selected?unplacedAgents():[];
+  const available=isAdmin()?unplacedAgents():[];
   canvas.innerHTML=`<div class="org-caption row wrap"><h1 class="grow">${t('orgTitle')}</h1>
     ${isAdmin()?`<button class="btn light small" onclick="teamModal()">${t('addTeamBtn')}</button>`:''}</div>
     ${isAdmin()?`<p class="muted org-hint">${t('orgMoveGuide')}</p>`:''}
@@ -5152,8 +5312,10 @@ async function vTeams(canvas,{get}) {
       <div class="org-branches">${visible.map(branch).join('')||`<p class="muted">${t('teamEmpty')}</p>`}</div>
       </div></div>
       ${chiefRouting?`<div class="org-flow">${t('orgFlow')}</div>`:''}
-      ${available.length?`<section class="org-available"><small>${t('teamUnassigned')} · ${available.length}</small>
-        <div>${available.map(a=>member(a,['@'+a.handle],{id:0})).join('')}</div></section>`:''}
+      ${isAdmin()?`<section class="org-available" data-magic="reserve" aria-label="${t('reserveTeam')}"
+        ondragover="memberDragOver(event,0)" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('drop-target')" ondrop="dropMember(event,0)">
+        <header><b>${t('reserveTeam')} · ${available.length}</b><small>${t('reserveHint')}</small></header>
+        ${available.length?`<div>${available.map(a=>member(a,['@'+a.handle],{id:0})).join('')}</div>`:''}</section>`:''}
     </section>`;
 }
 function toggleOrgIssues(button){
@@ -5954,12 +6116,12 @@ function standingOrdersHtml(threadId, orders) {
         <b>${esc(o.title)}</b>
         <span class="pill ${o.status === 'active' ? 'green' : o.status === 'paused' ? 'amber' : ''}">${standingOrderStatusLabel(o.status)}</span>
       </div>
-      <p class="muted" style="margin:2px 0">${esc(o.agent ? o.agent.name + ' (@' + o.agent.handle + ')' : '')}${interval ? ' · ' + esc(interval) : ''}<br>
+      <p class="muted" style="margin:2px 0">${esc(o.agent ? o.agent.name + ' (@' + o.agent.handle + ')' : t('teamUnassigned'))}${interval ? ' · ' + esc(interval) : ''}<br>
         ${next ? esc(t('standingOrderNextRun', { when: fmtDate(next) })) : t('standingOrderNoNextRun')}</p>
       ${o.canManage && canWrite() ? `<div class="row wrap" style="gap:6px">
         ${o.status === 'active'
           ? `<button class="btn light small" onclick="toggleStandingOrder(${threadId},${o.id},'paused')">${t('standingOrderPause')}</button>`
-          : `<button class="btn light small" onclick="toggleStandingOrder(${threadId},${o.id},'active')">${t('standingOrderResume')}</button>`}
+          : o.agentId?`<button class="btn light small" onclick="toggleStandingOrder(${threadId},${o.id},'active')">${t('standingOrderResume')}</button>`:''}
         ${o.status !== 'ended'
           ? `<button class="btn light small" onclick="toggleStandingOrder(${threadId},${o.id},'ended')">${t('standingOrderEnd')}</button>` : ''}
         <button class="btn light small" onclick="standingOrderModal(${threadId},${o.id})">${t('standingOrderEdit')}</button>
@@ -6014,14 +6176,14 @@ function deleteStandingOrder(threadId, orderId) {
 function standingOrderModal(threadId, orderId = null) {
   const o = orderId ? currentStandingOrders.find(x => x.id === orderId) : null;
   const myId = myAgent()?.id;
-  const selectedAgent = o?.agentId ?? o?.agent_id ?? myId ?? agentsCache[0]?.id;
+  const selectedAgent = o ? o.agentId ?? o.agent_id ?? null : myId ?? agentsCache[0]?.id;
   const nextLocal = (o?.nextRunAt || o?.next_run_at)
     ? new Date(o.nextRunAt || o.next_run_at).toISOString().slice(0, 16) : '';
   modal(`<h2 style="margin-top:0">${t(o ? 'standingOrderModalEditTitle' : 'standingOrderModalTitle')}</h2>
     <label>${t('standingOrderTitleLabel')}</label>
     <input id="so-title" placeholder="${esc(t('standingOrderTitlePh'))}" value="${esc(o?.title || '')}">
     <label>${t('standingOrderAgentLabel')}</label>
-    <select id="so-agent">${agentsCache.map(a =>
+    <select id="so-agent">${selectedAgent?'':`<option value="" selected disabled>${t('teamUnassigned')}</option>`}${agentsCache.map(a =>
       `<option value="${a.id}" ${a.id === selectedAgent ? 'selected' : ''}>${esc(a.name)} (@${esc(a.handle)})</option>`).join('')}</select>
     <label>${t('standingOrderIntervalTextLabel')}</label>
     <input id="so-interval-text" placeholder="${esc(t('standingOrderIntervalTextPh'))}" value="${esc(o?.intervalText || o?.interval_text || '')}">
