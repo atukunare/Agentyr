@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- **Organization chart:** drag leads as well as members and drop onto a lead seat to assign or replace. A preview shows vacancies, retained work and outgoing roles. The separate park button is no longer needed.
 - **Team leads:** park only the secondary member role from its card. The preview names the team that keeps its lead and rejects stale role changes.
 - **Desktop layout:** resize the menu, list, reader and Home columns. Collapse the menu to icons and restore saved sizes on reload.
 - **Reserve:** park a single secondary membership, then remove its copy without deleting the account. The server requires another active membership and rejects stale cards.

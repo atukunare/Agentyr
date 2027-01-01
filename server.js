@@ -1825,6 +1825,65 @@ function changeTeamMembership(body,lang){
   }
   return {code:200,data:{ok:true,mode,agentId:aid,teamId:to,slotId:target}};
 }
+// One atomic operation when either end of a drag is a lead seat. A lead can
+// also have a historical slot in their team; count both as one membership.
+function changeTeamRole(body,lang){
+  const {agentId:aid,fromTeamId:from,toTeamId:to,sourceRole,destRole,copy,preview}=body;
+  const fail=(code,error)=>({code,data:{error}});
+  const valid=(team,role)=>team===0?role==='reserve':['leader','member'].includes(role);
+  if(![aid,from,to].every(n=>Number.isSafeInteger(n)&&n>=0)||!aid||
+     !valid(from,sourceRole)||!valid(to,destRole)||typeof copy!=='boolean'||typeof preview!=='boolean'||
+     (sourceRole!=='leader'&&destRole!=='leader')||(from===to&&(copy||sourceRole===destRole))||
+     (copy&&(!from||!to)))return fail(400,'Invalid role change');
+  const teams=teamsView(),src=teams.find(t=>t.id===from),dst=teams.find(t=>t.id===to);
+  const agent=db.prepare("SELECT name FROM agents WHERE id=? AND status='active'").get(aid);
+  const stale=()=>fail(409,'Refresh the organization before confirming');
+  if(!agent || isChief(aid) || (from&&!src) || (to&&!dst))return stale();
+  const plan=memberPlan(aid,teams);
+  const belongs=new Set([...plan.preview.teamIds,...plan.preview.leadTeamIds]);
+  const role=src?.leader?.id===aid?'leader':belongs.has(from)?'member':'reserve';
+  if(role!==sourceRole || (!from&&belongs.size) || (from!==to&&dst?.leader?.id===aid) ||
+    (destRole==='member'&&from!==to&&belongs.has(to)))return stale();
+  const displaced=destRole==='leader'?dst.leader:null;
+  if(displaced && (isChief(displaced.id)||displaced.status!=='active'))return stale();
+  const leaveLead=sourceRole==='leader'&&!copy;
+  const release=!to&&belongs.size===1;
+  const context={aid,from,to,sourceRole,destRole,copy,old:displaced?.id||null,work:plan.preview.revision,
+    src:src?.name,dst:dst?.name,agent:agent.name,previous:displaced?.name};
+  const revision=wikiSyncHash(JSON.stringify(context));
+  if(preview)return {code:200,data:{revision,release,leaveLead,leadId:displaced?.id||null,
+    previous:displaced?.name||null,agent:agent.name,fromName:src?.name,toName:dst?.name,
+    audit:!!to && to===plan.preview.audit,impact:release?plan.preview:null}};
+  if(!body.revision||body.revision!==revision)return stale();
+  const setLead=db.prepare('UPDATE teams SET leader_agent_id=? WHERE id=?');
+  if(leaveLead)setLead.run(null,from);
+  if(src && !copy && from!==to){
+    for(const s of src.slots.filter(s=>s.agents.some(a=>a.id===aid)))
+      setSlotAgents(s.id,slotAgentIds(s.id).filter(id=>id!==aid));
+  }
+  if(!dst){
+    if(release){
+      db.prepare('DELETE FROM team_reserve_copies WHERE agent_id=?').run(aid);
+      releaseMemberWork(plan);
+    }else{
+      db.prepare('INSERT OR REPLACE INTO team_reserve_copies(agent_id,from_team_id) VALUES(?,?)').run(aid,from);
+    }
+  }else if(destRole==='leader'){
+    if(displaced)ensureMember(dst,displaced.id,lang);
+    setLead.run(aid,to);
+    db.prepare('UPDATE agents SET reserved_at=NULL WHERE id=?').run(aid);
+    db.prepare('DELETE FROM team_reserve_copies WHERE agent_id=? AND from_team_id=?').run(aid,to);
+  }else ensureMember(dst,aid,lang);
+  return {code:200,data:{ok:true,release,agentId:aid,teamId:to}};
+}
+function ensureMember(team,aid,lang){
+  if(team.slots.some(s=>s.agents.some(a=>a.id===aid)))return;
+  const slot=team.slots.find(s=>['팀원','Members'].includes(s.title))?.id ||
+    Number(db.prepare('INSERT INTO team_slots(team_id,title,sort_order) VALUES(?,?,?)')
+      .run(team.id,lang==='ko'?'팀원':'Members',team.slots.length+1).lastInsertRowid);
+  setSlotAgents(slot,[...slotAgentIds(slot),aid]);
+}
+
 function setSlotAgents(slotId, agentIds) {
   const wake=db.prepare('UPDATE agents SET reserved_at=NULL WHERE id=? AND reserved_at IS NOT NULL');
   const rejoin=db.prepare('DELETE FROM team_reserve_copies WHERE agent_id=? AND from_team_id=(SELECT team_id FROM team_slots WHERE id=?)');
@@ -4686,6 +4745,12 @@ async function api(req, res, url) {
         .run(copyId,agentId,fromTeamId).changes===1;
     });
     return removed?send(res,200,{ok:true,copyId}):send(res,409,{error:'No removable reserve copy'});
+  }
+  if(p==='/api/teams/role-drop' && method==='POST'){
+    if(!needAdmin())return;
+    const result=ywAtomic(()=>changeTeamRole(body,lang));
+    if(result.code===200&&!body.preview)expireReviews();
+    return send(res,result.code,result.data);
   }
   if(p==='/api/teams/move-member' && method==='POST'){
     if(!needAdmin())return;
