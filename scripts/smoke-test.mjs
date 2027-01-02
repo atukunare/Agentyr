@@ -2330,6 +2330,8 @@ try {
     appSrcSync.includes('wikiSyncDiffHtml') && appSrcSync.includes('sync-proposals') &&
     appSrcSync.includes('위키 동기화 제안') && appSrcSync.includes('Wiki sync proposals') &&
     appSrcSync.includes('pending.wikiSync'));
+  check('standing instructions carry chat-work record rule (ko/en)',
+    appSrcSync.includes('[채팅 작업 기록]') && appSrcSync.includes('[Chat work records]'));
   await req('PUT', '/api/teams/chief', { cookie: admin, body: { agentId: null } });
   r = await req('GET', '/api/check', { token: tok1 });
   check('check carries my team slots with leader info', r.status === 200 &&
