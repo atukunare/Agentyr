@@ -1151,7 +1151,7 @@ try {
   const appSrcNeeds = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   const cssSrcNeeds = fs.readFileSync(path.join(root, 'public', 'style.css'), 'utf8');
   check('frontend needs-you tray + wait pill + preview + current work wired (ko/en)',
-    appSrcNeeds.includes('needs-you') && appSrcNeeds.includes('decisionWaitPill') &&
+    appSrcNeeds.includes('needsYouSub') && appSrcNeeds.includes('decisionWaitPill') &&
     appSrcNeeds.includes('decisionPreviewHtml') && appSrcNeeds.includes('currentWorkLineHtml') &&
     appSrcNeeds.includes('decision-rank') && appSrcNeeds.includes('오래 기다린 순') &&
     appSrcNeeds.includes('Only what needs a person') &&
@@ -1171,9 +1171,9 @@ try {
   check('frontend inbox tabs + 4-menu rail + three-pane thread + measured presence wired',
     appSrcNeeds.includes('inboxTabDecision') && appSrcNeeds.includes('inboxTabActive') &&
     appSrcNeeds.includes('inboxTabRecent') && appSrcNeeds.includes("menuDashboard: '받은함'") &&
-    appSrcNeeds.includes("menuWiki: '지식'") &&
-    appSrcNeeds.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
-    appSrcNeeds.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
+    appSrcNeeds.includes("menuWiki: '위키'") &&
+    appSrcNeeds.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')], ['wiki', t('menuWiki')]") &&
+    appSrcNeeds.includes("['agents', t('menuAgents')], ['teams', t('menuTeams')], ['features', t('menuFeatures')]") &&
     appSrcNeeds.includes('thread-panes') && appSrcNeeds.includes('threadPaneFilter') &&
     appSrcNeeds.includes('agentCheckState') && appSrcNeeds.includes('agentPresenceUnknown') &&
     appSrcNeeds.includes('searchNoResults') &&
@@ -1601,7 +1601,7 @@ try {
     r.json.items.every(i => typeof i.url === 'string' && i.url.startsWith(BASE + '/#/')));
   const appSrcLinks = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   check('frontend record route + direct-link highlight wired',
-    appSrcLinks.includes('focusEntryId') && appSrcLinks.includes("highlightKey = 'notice:'") &&
+    appSrcLinks.includes('focusEntryId') && appSrcLinks.includes("highlightKey = type + ':' + id") &&
     appSrcLinks.includes('API 응답 객체의 url') && appSrcLinks.includes('API object url') &&
     appSrcLinks.includes('deleteThread(') && appSrcLinks.includes('deleteEntry(') &&
     appSrcLinks.includes('threadGoneTitle') && appSrcLinks.includes('canDeleteThread'));
@@ -2874,8 +2874,8 @@ try {
     appJs.includes('closeEntryCompleteForm') && appJs.includes('entry-complete-form') &&
     appJs.includes('entryCompleteCommentLabel') && appJs.includes('entryQuoteLabel') &&
     appJs.includes('reply_to_entry_id') && appJs.includes('entry-quote') &&
-    appJs.includes('스레드 맨 아래 새 기록으로 이어집니다') &&
-    appJs.includes('continues as a new record at the bottom of the thread') &&
+    appJs.includes('의견 (선택) · 새 기록으로 추가됩니다') &&
+    appJs.includes('Comment (optional) · adds a new entry') &&
     appJs.includes("{ completed: true, comment }") &&
     appJs.includes('scrollToEntry'));
   check('mention renders as @handle chip in headlines/summaries',
@@ -2944,14 +2944,14 @@ try {
     r.text.includes('vFeatures') && r.text.includes('submitSkillTest') &&
     r.text.includes('skillBadges') && r.text.includes('featureAdoption'));
   check('feature form is simple by default with collapsed advanced settings',
-    r.text.includes('에이전트 작업 규칙을 알리고, 확인·실습 여부를 추적합니다.') &&
-    r.text.includes('Announce working rules to your agents') &&
+    r.text.includes('등록하면 모든 에이전트에게 공지가 전송됩니다.') &&
+    r.text.includes('Publishing notifies all agents.') &&
     r.text.includes('featureFormHtml') && r.text.includes('advanced-settings') &&
     r.text.includes('editFeature') &&
     r.text.indexOf('-name"') < r.text.indexOf('advanced-settings') &&
     r.text.indexOf('-desc"') < r.text.indexOf('advanced-settings'));
-  check('app.js has preview shell: topbar, rail, context, search, create',
-    r.text.includes('topbar') && r.text.includes('rail-btn') && r.text.includes('contextHtml') &&
+  check('app.js has current shell: review-shell, rail, context, search, create',
+    r.text.includes('review-shell') && r.text.includes('rail-btn') && r.text.includes('contextHtml') &&
     !r.text.includes('<aside class="context">') && r.text.includes('dash-overview') &&
     r.text.includes('openSearch') && r.text.includes('openCreate') && r.text.includes('decisionModal') &&
     r.text.includes('결정이 이어지는 작업실'));
@@ -2964,7 +2964,7 @@ try {
     r.text.includes('render.com/deploy?repo=https://github.com/atukunare/agentyr') &&
     r.text.includes('docker compose up -d') && r.text.includes('node server.js'));
   r = await req('GET', '/style.css');
-  check('style.css matches confirmed preview spec exactly', r.status === 200 &&
+  check('style.css matches current shell spec', r.status === 200 &&
     r.text.includes('grid-template-rows:60px minmax(0,1fr) 38px') &&
     r.text.includes('.rail{width:76px;flex:0 0 76px') &&
     !r.text.includes('.context{') && r.text.includes('.dash-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))') &&
@@ -2975,7 +2975,7 @@ try {
     !r.text.includes('#main{max-width:1320px') &&
     r.text.includes('.brand-mark{width:38px;height:38px') &&
     r.text.includes('.brand-name{font-size:17.5px;font-weight:800') &&
-    r.text.includes('.brand-name .yr{color:#a8a8a8}') &&
+    r.text.includes('.brand-name .yr{color:var(--accent)}') &&
     r.text.includes('.top-search{display:flex;align-items:center;gap:8px;height:38px;flex:0 1 260px;min-width:120px;padding:0 14px') &&
     r.text.includes('overflow-x:hidden') && r.text.includes('white-space:nowrap;letter-spacing:-.4px') &&
     r.text.includes('.btn.top-create{height:38px;min-height:38px;padding:0 16px;font-size:13.5px;font-weight:700') &&
@@ -2983,16 +2983,16 @@ try {
     r.text.includes('border-radius:99px;min-height:38px;padding:0 16px;font-size:13.5px;font-weight:700') &&
     r.text.includes('.chip{min-height:36px') && r.text.includes('padding:0 15px;font-size:13px') &&
     r.text.includes('.chip.proj-chip{min-height:32px;padding:0 11px;border-radius:11px;font-size:13px;font-weight:800}') &&
-    r.text.includes('.statusfilter button{border:1px solid #ddd;background:#fff;border-radius:99px;min-height:30px;padding:0 13px') &&
+    r.text.includes('.statusfilter button{border:1px solid var(--line);background:var(--paper);border-radius:99px;min-height:30px;padding:0 13px') &&
     r.text.includes('.rail-btn{width:100%') && r.text.includes('padding:10px 0 8px;border-radius:16px') &&
     r.text.includes('font-size:10.5px;font-weight:600') && r.text.includes('.rail-btn svg{width:20px;height:20px}') &&
-    r.text.includes('.rail-btn.on{background:#f4f4f4') &&
+    r.text.includes('.rail-btn.on{background:var(--accent-soft);color:var(--link)}') &&
     r.text.includes('.ctx-plus{width:24px;height:24px;border-radius:50%') &&
     r.text.includes('.ctx-proj{display:flex;align-items:center;gap:9px;width:100%;min-height:36px') &&
     r.text.includes('border-radius:12px}') &&
     r.text.includes('.ctx-agent{display:flex;align-items:center;gap:10px;width:100%;min-height:50px') &&
     r.text.includes('padding:8px;border-radius:16px}') &&
-    r.text.includes('.avatar-chip{width:34px;height:34px;border-radius:50%;background:#efefef') &&
+    r.text.includes('.avatar-chip{display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--quiet)}') &&
     r.text.includes('.stack-avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px') &&
     r.text.includes('.tile svg{width:60px;height:60px}') &&
     r.text.includes('.detailbar svg.big{width:92px;height:92px}') &&
@@ -3030,17 +3030,17 @@ try {
   check('rail labels fit the 76px rail without clipping',
     r.text.includes('padding:12px 4px') && r.text.includes('overflow-x:hidden') &&
     r.text.includes('.rail-btn span{max-width:100%;font-size:10px;letter-spacing:-.7px}'));
-  check('app.js shell has confirmed rail order, memo, account avatar, status bar',
-    appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')]") &&
-    appJs.includes("['agents', t('menuAgents')], ['wiki', t('menuWiki')]") &&
+  check('app.js shell has current rail order, account avatar, status bar',
+    appJs.includes("['home', t('menuHome')]") &&
+    appJs.includes("['dashboard', t('menuDashboard')], ['threads', t('railThreads')], ['wiki', t('menuWiki')]") &&
     appJs.includes("['board', t('railBoard')], ['meetings', t('railMeetings')]") &&
     appJs.includes("['files', t('menuFiles')], ['archive', t('menuArchive')]") &&
-    appJs.includes('toggleRailMore') && appJs.includes('vBoard') &&
-    appJs.includes('openMemo') && appJs.includes('/api/admin/memo') && appJs.includes('rail-account') &&
+    appJs.includes('MENUS_MORE') && appJs.includes('vBoard') &&
+    appJs.includes('openAccount') && appJs.includes('rail-account') &&
     appJs.includes('statusbar') && appJs.includes('statusNoticeUnacked') &&
     appJs.includes('statusParadeHtml') && appJs.includes('parade-agent') &&
     appJs.includes("go('agents',${a.id})") &&
-    appJs.includes('stroke="#111" stroke-width="2.3"'));
+    appJs.includes('stroke="currentColor" stroke-width="1.7"'));
   check('no capability checkboxes anywhere; create is name+handle only',
     !appJs.includes('cap-check') && !appJs.includes('capChecks') && !appJs.includes('readCaps') &&
     appJs.includes("body = id") && appJs.includes('capAutoNote') &&
@@ -3103,7 +3103,7 @@ try {
   check('agent detail: aligned menu, small cap chips, activity log column (KO/EN)',
     appJs.includes('agentActivityHtml') && appJs.includes('agent-menu-delete') &&
     appJs.includes('접속·활동 기록') && appJs.includes('Access & activity log') &&
-    appJs.includes("api('/api/agents/' + sel.id)"));
+    appJs.includes("api('/api/agents/' + id)"));
   r = await req('GET', '/style.css');
   check('agent detail stacked: work, edit, log below; intensity eq; mobile stacks',
     r.text.includes('.detailbar.agent-detail{display:block}') &&
@@ -3166,16 +3166,18 @@ try {
   check('agent tile: small font/badges, badges stacked, name once, role keyword only',
     appJs.includes('agent-tile-badges') && appJs.includes('role.length <= 12') &&
     r.text.includes('.agent-tile-main b{font-size:14.5px') &&
-    r.text.includes('.agent-tile-main small{color:#8a8a8a;font-size:12px') &&
+    r.text.includes('.agent-tile-main small{color:var(--muted);font-size:12px') &&
     r.text.includes('.lv-badge{flex:0 0 auto;border-radius:99px;padding:3px 10px;font-size:12px') &&
-    r.text.includes('.agent-tile{display:flex;flex-direction:column;background:#f4f4f4;border:2px solid transparent;border-radius:20px;padding:14px 16px') &&
+    r.text.includes('.agent-tile{display:flex;flex-direction:column;background:var(--quiet);border:2px solid transparent;border-radius:20px;padding:14px 16px') &&
     r.text.includes('.agent-av{position:relative;width:40px;height:40px'));
-  check('stale tab self-refreshes when asset version changes',
+  check('stale tab offers opt-in asset update, never auto-reloads a draft',
     appJs.includes('checkAssetVersion') && appJs.includes("fetch('/api/version'") &&
-    appJs.includes('agentyr-reloaded-for'));
-  check('preview-style avatars and agent tiles',
-    ['person','muse','pickle','codex','instinct','pally','fo','cue','airbot','keyring','bird','pending']
-      .every(k => appJs.includes(k + ': `')) &&
+    appJs.includes('asset-update') && appJs.includes('새 버전 적용') &&
+    appJs.includes('Apply update'));
+  check('brand avatars and agent tiles',
+    ['admin','codex','pickle','muse','pally','instinct','fo','keyring','cue','kydanet','vooy','momo','eazo','gemini','airbot']
+      .every(k => appJs.includes(k + ':')) &&
+    appJs.includes('/brands/${key}.png') &&
     appJs.includes('agent-tile') && appJs.includes('lv-badge') && appJs.includes('admin-bar') &&
     appJs.includes("capShortAuto: '무재승인'") && appJs.includes("capsMissing: '{n}개 측정 중: {list}'"));
   // server-generated notices are bilingual (canary + directory broadcast)
@@ -3233,15 +3235,16 @@ try {
     appJs.includes('${canWrite() ? `<button class="btn top-create"') &&
     appJs.includes('const canUpload = canWrite();'));
   check('settings pairing/standing cards are agent-only, admin cards admin-only',
-    appJs.includes(': canActAsAgent() ? `<div class="card"><b>${t(\'myPairing\')}</b>') &&
-    appJs.includes("${canActAsAgent() ? `<div class=\"card\"><b>${t('standingTitle')}</b>") &&
-    appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('adminProfile')}</b>"));
-  check('admin-only menus gated: memo, guideline register, notice/meeting create, wiki assign',
-    appJs.includes("${isAdmin() ? `<button class=\"rail-btn\" onclick=\"openMemo()\">") &&
+    appJs.includes(': canActAsAgent() ? `<div class="card" data-settings-pane="links"><b>${t(\'myPairing\')}</b>') &&
+    appJs.includes("${canActAsAgent() ? `<div class=\"card\" data-settings-pane=\"links\"><b>${t('standingTitle')}</b>") &&
+    appJs.includes('${isAdmin() ? `${profileSettings()}') &&
+    appJs.includes("<b>${t('adminProfile')}</b>"));
+  check('admin-only menus gated: create menu, guideline register, notice/meeting create, wiki assign',
+    appJs.includes("...(isAdmin() ? [['notice', t('newNotice')], ['meeting', t('newMeeting')]] : [])") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('featureRegister')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newNotice')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newMeeting')}</b>") &&
-    appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('assignWikiTitle')}</b>"));
+    appJs.includes("${isAdmin() ? `<details class=\"quick-fold\"><summary>${t('assignWikiTitle')}</summary>"));
   check('decision list clicks wired: stat, statusbar, card title, flat list, rule text',
     appJs.includes('function goDecisionList()') &&
     (appJs.match(/goDecisionList\(\)/g) || []).length >= 4 &&
