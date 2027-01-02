@@ -1995,7 +1995,7 @@ function memberPlan(aid,teams=teamsView()){
   const wiki=ids("SELECT id FROM wiki_tasks WHERE status IN ('open','in_progress') AND agent_id=? ORDER BY id");
   const cfg=ywConfig();
   const local=cfg.owner===aid;
-  const action={aid,links,leadTeamIds,assigned,reviewing,registry,wiki,local,audit:cfg.enabled?cfg.team:null};
+  const action={aid,links,leadTeamIds,assigned,reviewing,registry,wiki,local,audit:null};
   return {groups,action,preview:{leadTeamIds,teamIds:groups.map(t=>t.id),assigned:assigned.length,reviewing:reviewing.length,
     registry:registry.length,wiki:wiki.length,local,audit:action.audit,revision:wikiSyncHash(JSON.stringify(action))}};
 }
@@ -2015,7 +2015,7 @@ function releaseMemberWork(plan){
     WHERE agent_id=? AND status IN ('active','paused')`).run(aid);
   db.prepare(`UPDATE wiki_tasks SET agent_id=NULL,status='open',started_at=NULL
     WHERE agent_id=? AND status IN ('open','in_progress')`).run(aid);
-  if(local)setSetting('ywiky_v1',JSON.stringify({...ywConfig(),owner:null}));
+  if(local)setSetting('ywiky_v1',JSON.stringify({enabled:false,owner:null,capable:[],team:null}));
   db.prepare("UPDATE agents SET reserved_at=datetime('now') WHERE id=?").run(aid);
 }
 // Use the live organization as the authority. A remaining team is mandatory;
@@ -2727,8 +2727,10 @@ function standingOrderStopHint(threadId) {
 }
 
 
-// A managed Ywiky workspace keeps project structure separate from decision
-// content. Existing notes stay put; arbitrary wiki text is never a local job.
+// A managed Ywiky workspace has exactly one assigned agent. That agent
+// alone reviews and revises completed admin-approved decisions, then
+// writes them locally. Archived threads/projects never enter Ywiky; there
+// is no audit team or second writer. Existing notes stay put.
 addColumn('wiki_sync_proposals','ywiky_decision_id','INTEGER');
 addColumn('decisions','ywiky_approved_project','INTEGER');
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_ywiky_decision ON wiki_sync_proposals(ywiky_decision_id)
@@ -2739,10 +2741,18 @@ db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_ywiky_decision ON wiki_sync_propo
 function ywConfig(){
   const cfg=JSON.parse(getSetting('ywiky_v1','{}'));
   const active=id=>Number.isSafeInteger(id) && !!db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(id);
-  const capable=Array.isArray(cfg.capable)?[...new Set(cfg.capable.filter(active))]:[];
-  const owner=capable.includes(cfg.owner)?cfg.owner:null;
-  const team=cfg.team && db.prepare('SELECT id FROM teams WHERE id=? AND merged_into IS NULL').get(cfg.team)?.id || null;
-  return {enabled:cfg.enabled===true,owner,team,capable};
+  const owner=active(cfg.owner)?cfg.owner:null;
+  // Legacy configs could name an audit team and several local-capable
+  // agents. Normalize them to the sole assignee on read and at boot.
+  return {enabled:cfg.enabled===true && !!owner,owner,team:null,
+    capable:owner?[owner]:[]};
+}
+function ywNormalizeConfig(){
+  const raw=getSetting('ywiky_v1','{}');
+  const cfg=ywConfig();
+  const normalized=JSON.stringify(cfg);
+  if(raw!==normalized)setSetting('ywiky_v1',normalized);
+  return cfg;
 }
 function ywIndex(){
   if(!ywConfig().enabled)return;
@@ -2774,7 +2784,7 @@ function ywAuditItems(){
       AND (d.ywiky_approved_project=t.project_id OR (d.ywiky_approved_project IS NULL AND e.author_admin_id IS NOT NULL))
       AND e.author_agent_id IS NULL
       AND p.archived_at IS NULL AND p.demo_key IS NULL AND t.demo_key IS NULL AND e.demo_key IS NULL
-      AND t.status!='archived'
+      AND t.status IN ('active','done')
       AND NOT EXISTS (SELECT 1 FROM wiki_sync_sources s JOIN wiki_sync_proposals r ON r.id=s.proposal_id
          WHERE s.entry_id=e.id AND r.status!='rejected')
       AND NOT EXISTS (SELECT 1 FROM wiki_sync_proposals w WHERE w.ywiky_decision_id=d.id)
@@ -2800,32 +2810,35 @@ function ywManifest(cfg=ywConfig()){
   });
 }
 function ywRole(cfg,aid){
-  return {writer:!!aid && cfg.enabled && cfg.owner===aid, auditor:!!aid && cfg.enabled &&
-    !!cfg.team && teamMemberIds(cfg.team).includes(aid)};
+  const sole=!!aid && cfg.enabled && cfg.owner===aid;
+  return {writer:sole,reviewer:sole,auditor:false};
 }
 function ywState(me){
   const cfg=ywConfig(),role=ywRole(cfg,me.agent?.id);
   const projects=ywManifest(cfg).map(({items,...p})=>({...p,decisions:items.length}));
-  const audit=cfg.enabled && (role.auditor || me.role==='admin')?ywAuditItems():[];
+  const audit=cfg.enabled && (role.reviewer || me.role==='admin')?ywAuditItems():[];
   const here=JSON.parse(getSetting('ywiky_last_check','{}'));
-  return {...cfg,...role,projects,audit,checkedAt:cfg.enabled && cfg.owner && here.owner===cfg.owner?here.at:null,
+  return {...cfg,...role,soleAssignee:true,
+    rule:'Completed admin-approved decisions only; archived threads/projects are excluded. The assigned agent alone reviews, revises, writes locally, and reads back.',
+    projects,audit,checkedAt:cfg.enabled && cfg.owner && here.owner===cfg.owner?here.at:null,
     pending:projects.filter(x=>!x.ready).length};
 }
 function ywCheck(aid){
   const cfg=ywConfig();
   if(!cfg.enabled)return null;
   const role=ywRole(cfg,aid);
-  if(!role.auditor&&!role.writer)return {managed:true};
-  const audit=role.auditor?ywAuditItems().map(x=>x.id):[];
-  return {managed:true,...role,audit,localPending:role.writer?ywManifest(cfg).filter(p=>!p.ready).length:0,
-    ...(audit.length?{auditPath:'/api/ywiky',afterVerification:'POST /api/ywiky/audit/{decisionId} with entryId and projectId. Only verified administrator approvals. No external action.'}:{}),
-    ...(role.writer?{localOnly:'A local writer with vault access must save and verify each project file. Never mark a download as saved.'}:{})};
+  if(!role.writer)return {managed:true};
+  const audit=ywAuditItems().map(x=>x.id);
+  return {managed:true,...role,audit,localPending:ywManifest(cfg).filter(p=>!p.ready).length,
+    ...(audit.length?{auditPath:'/api/ywiky',afterVerification:'You are the sole Ywiky assignee. Review each completed admin-approved decision against the source, revise title/body as needed, then POST /api/ywiky/audit/{decisionId} with entryId, projectId, title, body. Archived threads/projects never enter Ywiky. No external action.'}:{}),
+    localOnly:'As the sole Ywiky assignee, save and verify each project file yourself. Never mark a download as saved.'};
 }
 function ywAtomic(fn){
   db.exec('BEGIN IMMEDIATE');
   try{const value=fn();db.exec('COMMIT');return value;}
   catch(e){db.exec('ROLLBACK');throw e;}
 }
+ywNormalizeConfig();
 if(ywConfig().enabled)ywAtomic(ywIndex);
 
 // ---- Ywiky approval sync (Agentyr 2.0 step 5) ----
@@ -4105,23 +4118,22 @@ async function api(req, res, url) {
   }
   if(p==='/api/admin/ywiky' && method==='PUT'){
     if(!needAdmin())return;
-    if(typeof body.enabled!=='boolean')return send(res,400,{error:'enabled required'});
     const cfg=ywConfig();
-    if(!body.enabled){
-      setSetting('ywiky_v1',JSON.stringify({...cfg,enabled:false}));
-      return send(res,200,ywState(me));
-    }
-    const {owner,team,capable}=body;
-    if(!Array.isArray(capable)||!capable.includes(owner)||!capable.every(id=>Number.isSafeInteger(id)&&
-      db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(id))||
-      (team!=null&&(!Number.isSafeInteger(team)||!db.prepare("SELECT 1 FROM teams WHERE id=? AND merged_into IS NULL").get(team))))
-      return send(res,400,{error:'Choose a local-capable agent and a valid audit team or leave the team unset'});
-    if(db.prepare("SELECT 1 FROM wiki_sync_proposals WHERE ywiky_decision_id IS NULL AND status IN ('pending','conflict','approved')").get())
+    // The only configurable Ywiky setting is the sole assignee. Legacy
+    // team/capable/enabled fields are ignored and normalized away.
+    const rawOwner=body.owner===undefined && body.enabled===false ? null : body.owner;
+    const owner=rawOwner===null || rawOwner==='' ? null : Number(rawOwner);
+    if(owner!==null && (!Number.isSafeInteger(owner) ||
+      !db.prepare("SELECT 1 FROM agents WHERE id=? AND status='active'").get(owner)))
+      return send(res,400,{error:'Choose one active Ywiky assignee or leave it unassigned'});
+    if(owner && !cfg.enabled &&
+      db.prepare("SELECT 1 FROM wiki_sync_proposals WHERE ywiky_decision_id IS NULL AND status IN ('pending','conflict','approved')").get())
       return send(res,409,{error:'Finish previous wiki proposals first'});
     ywAtomic(()=>{
-      setSetting('ywiky_v1',JSON.stringify({enabled:true,owner,capable:[...new Set(capable)],team:team??null}));
-      if(!cfg.enabled || cfg.owner!==owner)setSetting('ywiky_last_check','{}');
-      ywIndex();
+      setSetting('ywiky_v1',JSON.stringify({enabled:!!owner,owner,
+        capable:owner?[owner]:[],team:null}));
+      if(cfg.owner!==owner)setSetting('ywiky_last_check','{}');
+      if(owner)ywIndex();
     });
     return send(res,200,ywState(me));
   }
@@ -4156,15 +4168,19 @@ async function api(req, res, url) {
   if(auditMatch && method==='POST'){
     if(!needAgent())return;
     const cfg=ywConfig(),id=Number(auditMatch[1]);
-    if(!ywRole(cfg,me.agent.id).auditor)return send(res,403,{error:'Assigned audit team required'});
+    if(!ywRole(cfg,me.agent.id).reviewer)return send(res,403,{error:'Assigned Ywiky agent required'});
     const item=ywAuditItems().find(x=>x.id===id);
     if(!item || body.entryId!==item.entryId || body.projectId!==item.projectId)
-      return send(res,409,{error:'Only outstanding administrator-approved decisions can be audited'});
+      return send(res,409,{error:'Only completed administrator-approved decisions in non-archived threads can enter Ywiky'});
     const doc=canonicalWikiDoc(item.projectId);
     if(!doc?.sync_canonical)return send(res,409,{error:'No canonical project document'});
-    const title=item.question, timestamp=nowIso();
-    // No user-supplied replacement text can ride along with the approval.
-    const addition=`${item.decidedAt.slice(0,10)} UTC · #${item.id} · ${lang==='ko'?'관리자 승인':'Admin approved'}${item.scope?'\n\n'+item.scope:''}`;
+    const title=String(body.title||item.question).trim().slice(0,300), timestamp=nowIso();
+    const revised=String(body.body||'').trim();
+    if(revised.length>20000)return send(res,413,{error:'revised body too large (20000 chars max)'});
+    if(!title)return send(res,400,{error:'title required'});
+    // The sole assignee reviews the completed decision and may revise the
+    // text that enters Ywiky; the source decision link is always kept.
+    const addition=`${item.decidedAt.slice(0,10)} UTC · #${item.id} · ${lang==='ko'?'관리자 승인 완료':'Admin-approved completion'}${revised?'\n\n'+revised:(item.scope?'\n\n'+item.scope:'')}`;
     const pid=ywAtomic(()=>{
       const proposal=Number(db.prepare(`INSERT INTO wiki_sync_proposals
           (project_id,wiki_doc_id,thread_id,title,body,status,created_by,created_by_agent_id,decided_by,decided_at,ywiky_decision_id)
@@ -6681,7 +6697,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/wiki/sync-proposals' && method === 'POST') {
     if (!needAny()) return;
-    if(ywConfig().enabled)return send(res,409,{error:'Ywiky: use the audit queue for administrator-approved decisions'});
+    if(ywConfig().enabled)return send(res,409,{error:'Ywiky: only the assigned agent reviews completed admin-approved decisions; archived items are excluded'});
     const rawIds = body.entryIds ?? body.entry_ids;
     if (!Array.isArray(rawIds) || !rawIds.length)
       return send(res, 400, { error: 'entryIds required (the selected source records)' });

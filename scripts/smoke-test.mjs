@@ -2295,6 +2295,60 @@ try {
   check('rejected entry can be proposed again', r.status === 201);
   const reproposalId = r.json.proposal?.id;
   await req('POST', `/api/wiki/sync-proposals/${reproposalId}/reject`, { cookie: admin, body: {} });
+  // Managed Ywiky: exactly one assignee, completed admin approvals only,
+  // archived threads excluded, assignee reviews/revises before reflection.
+  await req('POST', `/api/wiki/sync-proposals/${conflictProposalId}/applied`,
+    { cookie: admin, body: { note: '수동 반영 완료' } });
+  r = await req('PUT', '/api/admin/ywiky', { cookie: admin,
+    body: { owner: agent1, team: teamId, capable: [agent1, agent2], enabled: true } });
+  check('Ywiky settings keep only the sole assignee (no audit team)',
+    r.status === 200 && r.json.enabled === true && r.json.owner === agent1 &&
+    r.json.team === null && JSON.stringify(r.json.capable) === JSON.stringify([agent1]) &&
+    r.json.soleAssignee === true, JSON.stringify(r.json).slice(0, 400));
+  const ywThread = async (title) => {
+    const t = await req('POST', '/api/threads', { cookie: admin,
+      body: { projectId: syncProj, title, body: title + ' 본문', assigneeAgentId: agent1 } });
+    await req('POST', `/api/threads/${t.json.id}/flag-decision`, { token: tok1,
+      body: { question: title + ' 진행할까요?', scope: title + ' 범위' } });
+    const d = await req('POST', `/api/threads/${t.json.id}/decide`,
+      { cookie: admin, body: { action: 'approve' } });
+    return { threadId: t.json.id, decisionId: d.json.decisionId, entryId: d.json.id };
+  };
+  const ywDone = await ywThread('Ywiky 완료 결정');
+  const ywArchived = await ywThread('Ywiky 아카이브 결정');
+  await req('PUT', '/api/threads/' + ywArchived.threadId,
+    { cookie: admin, body: { status: 'archived' } });
+  r = await req('GET', '/api/ywiky', { token: tok2 });
+  check('non-assignee gets no Ywiky review queue',
+    r.status === 200 && r.json.writer === false && r.json.reviewer === false &&
+    r.json.auditor === false && r.json.audit.length === 0, JSON.stringify(r.json).slice(0, 300));
+  r = await req('GET', '/api/ywiky', { token: tok1 });
+  const ywItem = r.json.audit.find(x => x.id === ywDone.decisionId);
+  check('sole assignee queue has completed approval, excludes archived',
+    r.status === 200 && r.json.writer === true && r.json.reviewer === true && !!ywItem &&
+    !r.json.audit.some(x => x.id === ywArchived.decisionId), JSON.stringify(r.json.audit));
+  r = await req('POST', `/api/ywiky/audit/${ywDone.decisionId}`, { token: tok2,
+    body: { entryId: ywDone.entryId, projectId: syncProj, title: '남이 쓴 제목', body: '남이 쓴 본문' } });
+  check('only the Ywiky assignee can review/reflect', r.status === 403);
+  r = await req('POST', `/api/ywiky/audit/${ywArchived.decisionId}`, { token: tok1,
+    body: { entryId: ywArchived.entryId, projectId: syncProj, title: '아카이브 제목', body: '아카이브 본문' } });
+  check('archived decision cannot enter Ywiky', r.status === 409);
+  r = await req('POST', `/api/ywiky/audit/${ywDone.decisionId}`, { token: tok1,
+    body: { entryId: ywDone.entryId, projectId: syncProj,
+      title: '검토·수정한 Ywiky 제목', body: '담당자가 검토해 다듬은 본문입니다.' } });
+  check('assignee reflects reviewed/revised completed decision',
+    r.status === 201 && r.json.proposalId > 0, JSON.stringify(r.json));
+  r = await req('GET', '/api/wiki', { cookie: admin });
+  syncDoc = r.json.docs.find(d => d.id === syncDocId);
+  check('revised Ywiky text lands in canonical doc, archived text does not',
+    syncDoc.body.includes('검토·수정한 Ywiky 제목') &&
+    syncDoc.body.includes('담당자가 검토해 다듬은 본문입니다.') &&
+    !syncDoc.body.includes('아카이브 본문'));
+  r = await req('PUT', '/api/admin/ywiky', { cookie: admin, body: { owner: null } });
+  check('unassigning the Ywiky agent disables Ywiky',
+    r.status === 200 && r.json.enabled === false && r.json.owner === null &&
+    r.json.team === null && r.json.capable.length === 0, JSON.stringify(r.json).slice(0, 300));
+
   // team leader can propose for a team thread they lead
   r = await req('POST', '/api/threads', { cookie: admin, body: { projectId: syncProj,
     title: '팀 동기화 스레드', body: '팀 스레드', teamId, assigneeAgentId: agent2 } });
@@ -3308,6 +3362,13 @@ try {
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newNotice')}</b>") &&
     appJs.includes("${isAdmin() ? `<div class=\"card\"><b>${t('newMeeting')}</b>") &&
     appJs.includes("${isAdmin() ? `<details class=\"quick-fold\"><summary>${t('assignWikiTitle')}</summary>"));
+  const ywPanelFn = appJs.slice(appJs.indexOf('function ywPanel'), appJs.indexOf('async function ywSave'));
+  check('Ywiky settings expose only assignee assignment + completed-only rule',
+    ywPanelFn.includes("ywT('담당 에이전트','Assigned agent')") &&
+    !ywPanelFn.includes('yw-team') && !ywPanelFn.includes('yw-choices') &&
+    !ywPanelFn.includes('ywPause') && ywPanelFn.includes('아카이브된 스레드·프로젝트는 들어가지 않습니다') &&
+    appJs.includes('Ywiky 담당 에이전트 한 명만 단독으로 처리한다') &&
+    appJs.includes('only the one assigned Ywiky agent handles it'));
   check('decision list clicks wired: stat, statusbar, card title, flat list, rule text',
     appJs.includes('function goDecisionList()') &&
     (appJs.match(/goDecisionList\(\)/g) || []).length >= 4 &&
