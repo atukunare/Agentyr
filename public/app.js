@@ -8597,7 +8597,7 @@ async function bridgeModal(agentId = null) {
     <select id="br-provider">
       <option value="gemini"${b?.provider === 'openai' ? '' : ' selected'}>${t('bridgeProviderGemini')}</option>
       <option value="openai"${b?.provider === 'openai' ? ' selected' : ''}>${t('bridgeProviderOpenai')}</option></select>
-    <label>${t('bridgeModel')}</label><input id="br-model" value="${esc(b?.model || '')}" placeholder="gemini-2.5-flash">
+    <label>${t('bridgeModel')}</label><input id="br-model" value="${esc(b?.model || '')}" placeholder="gemini-3.8-flash">
     <details class="guide-fold" data-native ${b?.baseUrl?'open':''}>
       <summary>${t('uiApiOptional')}</summary>
       <label>${t('bridgeBaseUrl')}</label><input id="br-base" value="${esc(b?.baseUrl || '')}">

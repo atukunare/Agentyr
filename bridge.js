@@ -22,7 +22,7 @@ import crypto from 'node:crypto';
 
 const PROVIDERS = {
   gemini: { label: 'Gemini', defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-2.5-flash' },
+    defaultModel: 'gemini-3.8-flash' },
   openai: { label: 'OpenAI-compatible', defaultBaseUrl: 'https://api.openai.com/v1',
     defaultModel: 'gpt-4o-mini' },
 };
