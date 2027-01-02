@@ -230,6 +230,9 @@ ko: {
   noticeOlder: '이전 글',
   noticeNewer: '최신 글',
   orgMoveGuide: '팀장 칸에 놓으면 팀장 지정 · 팀원 칸에 놓으면 이동 · Shift + 드래그로 겸임',
+  orgAllAgents: '모든 에이전트 현황',
+  orgAllAgentsHint: '박스를 끌어 조직도에 넣을 수 있습니다. 성과점수 · 확인 주기 · 배정 스레드 수',
+  orgAssigned: '배정',
   menuThreads: '프로젝트·스레드',
   menuMeetings: '회의실',
   menuWiki: '위키',
@@ -1404,6 +1407,9 @@ en: {
   noticeOlder: 'Older',
   noticeNewer: 'Newer',
   orgMoveGuide: 'Drop on a lead seat to assign a lead · Drop below to move a member · Shift + drag to keep both roles',
+  orgAllAgents: 'All agents',
+  orgAllAgentsHint: 'Drag a card into the chart. Score · check interval · assigned threads',
+  orgAssigned: 'Assigned',
   menuThreads: 'Projects · Threads',
   menuMeetings: 'Meetings',
   menuWiki: 'Wiki',
@@ -5786,6 +5792,41 @@ async function vTeams(canvas,{get}) {
       <button type="button" class="delete-copy" aria-label="${esc(agent.name+' · '+team.name+' · '+label)}" onclick="removeParkedCopy(${c.id})">${label}</button>
     </div>`;
   }).filter(Boolean):[];
+  // All-agents status board under the chart: every agent as a draggable
+  // card (same drag semantics as in the chart) with score, check interval
+  // and assigned-thread count beside the name.
+  const fmtInterval=mins=>{
+    const m=Number(mins);
+    if(!Number.isFinite(m)||m<=0)return '—';
+    if(m<60)return teamTr(m+'분',m+'m');
+    if(m%1440===0)return teamTr((m/1440)+'일',(m/1440)+'d');
+    if(m%60===0)return teamTr((m/60)+'시간',(m/60)+'h');
+    return teamTr(Math.floor(m/60)+'시간 '+(m%60)+'분',Math.floor(m/60)+'h '+(m%60)+'m');
+  };
+  const assignedCount=id=>active.filter(x=>threadAssignees(x).some(a=>a.id===id)).length;
+  const statusCard=a=>{
+    const groups=memberships(a.id);
+    const source=groups.find(tm=>tm.leader?.id!==a.id)||groups[0]||null;
+    const isLead=!!source&&source.leader?.id===a.id;
+    const from=source?source.id:0;
+    const drag=isAdmin()&&a.status==='active'&&a.id!==chiefCache?.id&&teamsCache.length>0;
+    const score=teamScores[a.id];
+    const teams=groups.map(tm=>tm.name+(tm.leader?.id===a.id?teamTr(' 팀장',' lead'):'' )).join(', ')
+      ||(a.id===chiefCache?.id?t('teamChief'):t('reserveTeam'));
+    return `<div class="org-member org-status-card" data-live-key="status-${a.id}" data-agent-id="${a.id}" title="${esc(teams)}"
+      ${drag?`draggable="true" onmousedown="startShiftCopy(event,${a.id},${from},${isLead})" ondragstart="startMemberDrag(event,${a.id},${from},${isLead})" ondragend="endMemberDrag()"`:''}>
+      ${person(a,'@'+a.handle+' · '+teams)}
+      <span class="org-status-meta">
+        <span title="${t('scoreTitle')}">${teamTr('성과','Score')} <b>${score?(score.score??'—'):'—'}</b></span>
+        <span title="${t('checkInterval')}">${teamTr('확인','Check')} <b>${fmtInterval(a.checkCadence?.declaredMinutes??a.intervalMinutes)}</b></span>
+        <span title="${t('orgAssigned')}">${t('orgAssigned')} <b>${assignedCount(a.id)}</b></span>
+      </span>
+    </div>`;
+  };
+  const statusBoard=`<section class="org-status" aria-label="${t('orgAllAgents')}">
+    <header><b>${t('orgAllAgents')} · ${agentsCache.length}</b><small>${t('orgAllAgentsHint')}</small></header>
+    <div>${agentsCache.map(statusCard).join('')}</div>
+  </section>`;
   canvas.innerHTML=`<div class="org-caption row wrap"><h1 class="grow">${t('orgTitle')}</h1>
     ${isAdmin()?`<button class="btn light small" onclick="teamModal()">${t('addTeamBtn')}</button>`:''}</div>
     ${isAdmin()?`<p class="muted org-hint">${t('orgMoveGuide')}</p>`:''}
@@ -5803,6 +5844,7 @@ async function vTeams(canvas,{get}) {
         ondragover="memberDragOver(event,0)" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('drop-target')" ondrop="dropMember(event,0)">
         <header><b>${t('reserveTeam')} · ${available.length}${copies.length?' / '+teamTr('복사본 ','Copies ')+copies.length:''}</b><small>${t('reserveHint')}</small></header>
         ${available.length||copies.length?`<div>${copies.join('')}${available.map(a=>member(a,['@'+a.handle],{id:0})).join('')}</div>`:''}</section>`:''}
+      ${statusBoard}
     </section>`;
 }
 function toggleOrgIssues(button){

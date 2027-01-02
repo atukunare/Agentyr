@@ -3021,6 +3021,11 @@ try {
     r.text.includes('브라우저에서') && r.text.includes('In your browser') &&
     r.text.includes('render.com/deploy?repo=https://github.com/atukunare/agentyr') &&
     r.text.includes('docker compose up -d') && r.text.includes('node server.js'));
+  check('org chart has all-agents status board with score, interval, assigned count, draggable',
+    r.text.includes('모든 에이전트 현황') && r.text.includes('All agents') &&
+    r.text.includes('org-status-card') && r.text.includes('org-status-meta') &&
+    r.text.includes('assignedCount') && r.text.includes('fmtInterval') &&
+    r.text.includes('startMemberDrag(event,${a.id},${from},${isLead})'));
   r = await req('GET', '/style.css');
   check('style.css matches current shell spec', r.status === 200 &&
     r.text.includes('grid-template-rows:60px minmax(0,1fr) 38px') &&
