@@ -252,6 +252,12 @@ addColumn('entries', 'reply_to_summary', 'TEXT');
 // so their first edit-save notifies the mentioned agents once (no retroactive
 // spam on deploy); records written after are marked 1 at creation.
 addColumn('entries', 'mentions_notified', 'INTEGER DEFAULT 0');
+// Team workflow stages (2027-01-02, Park): a team thread moves
+// assign -> submit -> review_pass/review_reject -> handoff -> execute_report.
+// Each stage is a normal record carrying workflow_stage (+ target agent for
+// assign/handoff), so the whole chain stays visible in the thread timeline.
+addColumn('entries', 'workflow_stage', 'TEXT');
+addColumn('entries', 'workflow_target_agent_id', 'INTEGER');
 // Thread creator identity for delete permission: admin, or the agent who
 // created the thread. Older rows only kept the creator name; backfill when
 // that name matches exactly one agent (and is not the admin's name).
@@ -1536,6 +1542,24 @@ function teamPerformance() {
       if(a)a.decisions.set(d.id,{thread:d.thread_id,outcome});
     }
   }
+  // Team workflow outcomes count too: a leader review_pass completes the
+  // submitter's work (+8 via completed) and credits the leader's review
+  // (+3); a review_reject is a return for rework (-6) for the submitter.
+  const wfReturned=new Map();
+  for(const e of db.prepare(`SELECT e.thread_id,e.workflow_stage,e.author_agent_id,e.created_at
+      FROM entries e JOIN threads t ON t.id=e.thread_id
+      WHERE e.workflow_stage IN ('submit','review_pass','review_reject')
+        AND e.created_at BETWEEN ? AND ? AND t.demo_key IS NULL ORDER BY e.id`).all(since,now)){
+    if(e.workflow_stage==='submit'){ var lastSubmit={thread:e.thread_id,author:e.author_agent_id}; continue; }
+    if(!lastSubmit || lastSubmit.thread!==e.thread_id) continue;
+    const sub=people.get(lastSubmit.author);
+    if(e.workflow_stage==='review_pass'){
+      sub?.completed.add(e.thread_id);
+      if(e.author_agent_id && e.author_agent_id!==lastSubmit.author)
+        people.get(e.author_agent_id)?.reviewed.add('workflow:'+e.thread_id);
+    } else if(sub) wfReturned.set(lastSubmit.author,(wfReturned.get(lastSubmit.author)||0)+1);
+    lastSubmit=null;
+  }
   const out={};
   for(const [aid,a] of people){
     let approved=0,rejected=0,returned=0;
@@ -1544,9 +1568,10 @@ function teamPerformance() {
       else if(outcome==='reject')rejected++;
       else returned++;
     }
+    returned += wfReturned.get(aid)||0;
     const points=approved*12 + a.completed.size*8 + a.reviewed.size*3
       - returned*6 - rejected*15;
-    const sample=a.completed.size + a.decisions.size + a.reviewed.size;
+    const sample=a.completed.size + a.decisions.size + a.reviewed.size + (wfReturned.get(aid)||0);
     out[aid]={ score:Math.max(0,Math.min(100,points)), points,
       sample, completed:a.completed.size, approved,rejected,returned,
       reports:a.reports.size, reviewed:a.reviewed.size, windowDays:30, through:today };
@@ -2185,6 +2210,85 @@ function teamMemberIds(teamId) {
   if (team?.leader_agent_id) ids.add(team.leader_agent_id);
   return [...ids];
 }
+// Completed-thread auto-archive (2027-01-02, Park): once a completion
+// report is confirmed, the thread archives itself — the admin never has
+// to archive by hand. Guards: a pending decision or active standing
+// orders / daily reporting keep the thread open (recurring work).
+function maybeAutoArchiveThread(tid, reason) {
+  const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+  if (!t || t.status === 'archived' || t.decision_pending || t.daily_report) return false;
+  const activeOrders = db.prepare(`SELECT COUNT(*) n FROM standing_orders
+    WHERE thread_id=? AND status='active'`).get(tid).n;
+  if (activeOrders) return false;
+  db.prepare(`UPDATE threads SET status='archived', lane='done',
+    updated_at=datetime('now') WHERE id=?`).run(tid);
+  return true;
+}
+// ---- team workflow (assign -> submit -> review -> handoff -> execute) ----
+// The leader never does the work alone: they split it among members
+// (assign), members submit, the leader reviews (pass, or reject with a
+// rework instruction and the member resubmits), then the leader hands the
+// approved result to the executor with a concrete instruction, and the
+// executor reports the result. The team (its leader) owns the outcome.
+const WORKFLOW_STAGES = ['assign','submit','review_pass','review_reject','handoff','execute_report'];
+const WORKFLOW_LABELS = {
+  none: ['배분 대기','Awaiting assignment'], assign: ['배분됨 · 작업 중','Assigned · in progress'],
+  submit: ['제출됨 · 팀장 검수 대기','Submitted · awaiting leader review'],
+  review_pass: ['검수 통과 · 실행 전달 대기','Review passed · awaiting handoff'],
+  review_reject: ['재지시 · 재제출 대기','Rework requested · awaiting resubmission'],
+  handoff: ['실행 전달됨','Handed off for execution'],
+  execute_report: ['실행 보고됨','Execution reported'],
+};
+function workflowMap(threadIds) {
+  const map = new Map();
+  const ids = [...new Set(threadIds.filter(Boolean))];
+  if (!ids.length) return map;
+  const rows = db.prepare(`SELECT id,thread_id,workflow_stage,author,author_agent_id,
+      workflow_target_agent_id,summary,created_at FROM entries
+    WHERE workflow_stage IS NOT NULL AND thread_id IN (${ids.map(()=>'?').join(',')})
+    ORDER BY id`).all(...ids);
+  for (const r of rows) {
+    const cur = map.get(r.thread_id) || { reworkCount: 0, history: [] };
+    if (r.workflow_stage === 'review_reject') cur.reworkCount++;
+    cur.stage = r.workflow_stage; cur.entryId = r.id; cur.by = r.author;
+    cur.byAgentId = r.author_agent_id; cur.targetAgentId = r.workflow_target_agent_id;
+    cur.summary = r.summary; cur.at = r.created_at;
+    cur.history.push({ stage: r.workflow_stage, entryId: r.id, by: r.author,
+      byAgentId: r.author_agent_id, targetAgentId: r.workflow_target_agent_id, at: r.created_at });
+    map.set(r.thread_id, cur);
+  }
+  for (const [tid, cur] of map) {
+    const [label, labelEn] = WORKFLOW_LABELS[cur.stage] || WORKFLOW_LABELS.none;
+    Object.assign(cur, { label, labelEn, ...entryLinkFields(tid, cur.entryId) });
+  }
+  return map;
+}
+function workflowState(thread) {
+  if (!thread?.team_id) return null;
+  const cur = workflowMap([thread.id]).get(thread.id);
+  if (cur) return cur;
+  const [label, labelEn] = WORKFLOW_LABELS.none;
+  return { stage: 'none', label, labelEn, reworkCount: 0, history: [] };
+}
+// Member scoreboard for even distribution: performance score + sample size
+// + last time this member was given workflow work. Leaders use it to spread
+// assignments, including to members with no score yet, so every agent's
+// performance becomes measurable.
+function workflowMemberScores(teamId) {
+  const perf = teamPerformance();
+  const lastAssigned = new Map(db.prepare(`SELECT workflow_target_agent_id aid,
+      MAX(created_at) at FROM entries WHERE workflow_stage='assign'
+      AND workflow_target_agent_id IS NOT NULL GROUP BY workflow_target_agent_id`)
+    .all().map(r => [r.aid, r.at]));
+  const team = db.prepare('SELECT leader_agent_id FROM teams WHERE id=?').get(teamId);
+  return teamMemberIds(teamId).filter(id => id !== team?.leader_agent_id).map(id => {
+    const a = db.prepare('SELECT id,name,handle FROM agents WHERE id=?').get(id);
+    const pf = perf[id] || { score: 0, sample: 0 };
+    return { id, name: a?.name || null, handle: a?.handle || null,
+      score: pf.score, sample: pf.sample, lastAssignedAt: lastAssigned.get(id) || null };
+  }).sort((x, y) => (x.sample - y.sample) || (x.score - y.score)
+    || String(x.lastAssignedAt || '').localeCompare(String(y.lastAssignedAt || '')));
+}
 // Assigning a thread to a team calls its leader (like a mention), unless
 // the leader did it themself or already got an assignment notice.
 function notifyTeamLeaderThread(thread, teamId, actorName, actorAgentId = null, alreadyNotified = []) {
@@ -2460,7 +2564,7 @@ function attachReporting(rows) {
 const THREAD_LANES = ['waiting', 'in_progress', 'decision', 'done'];
 function effectiveLane(r) {
   if (r.decision_pending && r.status !== 'archived') return 'decision';
-  if (r.status === 'done') return 'done';
+  if (r.status === 'done' || (r.status === 'archived' && r.lane === 'done')) return 'done';
   return ['waiting', 'in_progress'].includes(r.lane) ? r.lane : 'in_progress';
 }
 function attachThreadAssignees(rows) {
@@ -2490,6 +2594,10 @@ function attachThreadAssignees(rows) {
     }
     decorateTeam(r);
   }
+  const wf = workflowMap(list.filter(r => r.team_id).map(r => r.id));
+  for (const r of list) if (r.team_id)
+    r.workflow = wf.get(r.id) || { stage: 'none', label: WORKFLOW_LABELS.none[0],
+      labelEn: WORKFLOW_LABELS.none[1], reworkCount: 0, history: [] };
   return rows;
 }
 // Accepts assigneeAgentIds (array, multi-select) or the legacy single
@@ -4984,7 +5092,7 @@ async function api(req, res, url) {
     const aliases=Object.fromEntries(db.prepare('SELECT id,merged_into FROM teams WHERE merged_into IS NOT NULL').all().map(x=>[x.id,x.merged_into]));
     const teams=teamsView();
     return send(res, 200, { teams, ...(me.role==='admin'?{reserveCopies:reserveCopies(teams)}:{}),
-      chief: chiefView(),aliases,singleOwner:singleOwner(),chiefRouting:chiefReviewEnabled(),leadRouting:leadReviewEnabled(),performance:me.role==='admin'?teamPerformance():{} });
+      chief: chiefView(),aliases,singleOwner:singleOwner(),chiefRouting:chiefReviewEnabled(),leadRouting:leadReviewEnabled(),performance:(me.role==='admin'||isChief(me.agent?.id)||db.prepare('SELECT 1 FROM teams WHERE merged_into IS NULL AND leader_agent_id=?').get(me.agent?.id))?teamPerformance():{} });
   }
   const membership=/^\/api\/teams\/member-preview\/(\d+)$/.exec(p);
   if(membership && method==='GET'){
@@ -5295,7 +5403,7 @@ async function api(req, res, url) {
       (SELECT created_at FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_at,
       (SELECT id FROM entries e WHERE e.thread_id=t.id ORDER BY e.id DESC LIMIT 1) last_entry_id
       FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id
-      WHERE t.status!='archived' ORDER BY t.updated_at DESC`).all();
+      WHERE (t.status!='archived' OR t.lane='done') ORDER BY t.updated_at DESC`).all();
     if (projectId) rows = rows.filter(r => String(r.project_id) === projectId);
     if (teamId) rows = rows.filter(r => String(r.team_id ?? '') === teamId);
     const archivedCount = db.prepare("SELECT COUNT(*) n FROM threads WHERE status='archived'"
@@ -5491,7 +5599,9 @@ async function api(req, res, url) {
         return send(res, 200, { ok: true,
           standingOrder: standingOrderView(
             db.prepare('SELECT * FROM standing_orders WHERE id=?').get(oid), me),
-          standingOrders: threadStandingOrders(tid, me),
+          workflowMembers: (t.team_id && (me.role==='admin' || isChief(me.agent?.id)
+          || threadLeaderId(tid)===me.agent?.id)) ? workflowMemberScores(t.team_id) : undefined,
+        standingOrders: threadStandingOrders(tid, me),
           standingOrderStopHint: standingOrderStopHint(tid) });
       }
       if (!soMatch[3] && (method === 'PUT' || method === 'PATCH')) {
@@ -5553,7 +5663,7 @@ async function api(req, res, url) {
     if (!row) return send(res, 409, { error: 'Case changed' });
     return send(res, 200, { ok: true, decision: decisionView(row), decisionPending: row.status === 'pending' });
   }
-  const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/flag-decision|\/decide|\/to-wiki|\/decisions(?:\/(\d+)\/cancel)?)?$/.exec(p);
+  const threadMatch = /^\/api\/threads\/(\d+)(\/entries(?:\/(\d+)(\/complete)?)?|\/workflow|\/flag-decision|\/decide|\/to-wiki|\/decisions(?:\/(\d+)\/cancel)?)?$/.exec(p);
   if (threadMatch) {
     const tid = Number(threadMatch[1]);
     const urgentReason = typeof body.urgentReason === 'string' ? body.urgentReason.trim() : '';
@@ -5676,18 +5786,25 @@ async function api(req, res, url) {
         return send(res, 400, { error: 'lane must be waiting|in_progress|done (decision is automatic)' });
       // Agents may move their own threads on the board (assignee, creator,
       // or their team leader); other agents' threads stay untouched.
-      if (body.lane !== undefined && me.role === 'agent' && !isTeamLeader && !isChief(me.agent.id) &&
+      if ((body.lane !== undefined || body.status !== undefined) && me.role === 'agent' && !isTeamLeader && !isChief(me.agent.id) &&
           t.created_by_agent_id !== me.agent.id &&
           !db.prepare('SELECT 1 FROM thread_assignees WHERE thread_id=? AND agent_id=?').get(tid, me.agent.id))
         return send(res, 403, { error: 'only assignees, the creator, or the team leader can move this thread' });
       let status = body.status !== undefined ? body.status : t.status;
+      // Done means completed-and-archived: the admin does not archive by
+      // hand. Recurring threads (daily report / active standing orders)
+      // and decision-pending threads stay open instead.
+      const wantsDone = body.status === 'done' || body.lane === 'done';
+      if (wantsDone && status !== 'archived' && !t.decision_pending && !t.daily_report &&
+          !db.prepare("SELECT 1 FROM standing_orders WHERE thread_id=? AND status='active'").get(tid))
+        status = 'archived';
       let lane = ['waiting', 'in_progress', 'done'].includes(t.lane) ? t.lane : 'in_progress';
       if (body.lane !== undefined) {
         lane = body.lane;
-        if (lane === 'done') status = 'done';
-        else if (status === 'done') status = 'active';
+        if (lane === 'done' && status !== 'archived') status = 'done';
+        else if (status === 'done' || (status === 'archived' && t.lane === 'done')) status = 'active';
       } else if (body.status !== undefined) {
-        if (status === 'done') lane = 'done';
+        if (status === 'done' || status === 'archived') lane = 'done';
         else if (lane === 'done') lane = 'in_progress';
       }
       let title = t.title, demoKey = t.demo_key;
@@ -5882,6 +5999,113 @@ async function api(req, res, url) {
         decision: decisionView(finalRow, t),
         decisionPending: action === 'hold', decisionHeld: action === 'hold', notified });
     }
+
+    if (threadMatch[2] === '/workflow' && method === 'POST') {
+      if (!needAny()) return;
+      const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+      if (!t) return send(res, 404, { error: 'no thread' });
+      if (!t.team_id) return send(res, 400, { error: 'team thread only: set teamId first' });
+      const stage = String(body.stage || '');
+      if (!WORKFLOW_STAGES.includes(stage))
+        return send(res, 400, { error: 'stage must be ' + WORKFLOW_STAGES.join('|') });
+      const summary = String(body.summary || '').trim().slice(0, 300);
+      const text = String(body.body || '').trim();
+      if (!summary) return send(res, 400, { error: 'summary (one-line) is required' });
+      if (['assign','submit','review_reject','handoff','execute_report'].includes(stage) && !text)
+        return send(res, 400, { error: 'body is required for ' + stage });
+      const team = teamRef(t.team_id);
+      const leaderId = team?.leaderId || null;
+      const members = teamMemberIds(t.team_id).filter(id => id !== leaderId);
+      const actorId = me.role === 'agent' ? me.agent.id : null;
+      const isLeader = !!actorId && actorId === leaderId;
+      const canLead = me.role === 'admin' || isLeader || isChief(actorId);
+      const state = workflowState(t);
+      const cur = state.stage;
+      const bad = (code, error) => send(res, code, { error, workflow: state });
+      const targetIds = [...new Set((Array.isArray(body.targetAgentIds) ? body.targetAgentIds
+        : body.targetAgentId != null ? [body.targetAgentId] : []).map(Number))];
+      let notifyIds = [], firstTarget = null;
+      if (stage === 'assign') {
+        if (!canLead) return bad(403, 'only the team leader (or chief/admin) assigns work');
+        if (!['none','assign','review_reject'].includes(cur))
+          return bad(409, 'cannot assign while stage is ' + cur);
+        if (!targetIds.length) return bad(400, 'targetAgentIds (members) required');
+        for (const id of targetIds) {
+          if (id === leaderId) return bad(400, 'the leader assigns members, not themselves');
+          if (!members.includes(id)) return bad(400, 'target is not a team member: ' + id);
+        }
+        notifyIds = targetIds; firstTarget = targetIds[0];
+      } else if (stage === 'submit') {
+        if (me.role !== 'agent') return bad(403, 'agent only');
+        if (isLeader && members.length)
+          return bad(403, 'the leader does not submit alone: assign members first');
+        if (!['assign','review_reject'].includes(cur))
+          return bad(409, 'nothing to submit while stage is ' + cur + ' (leader must assign first)');
+        const assigned = state.history.filter(h => h.stage === 'assign')
+          .flatMap(h => h.targetAgentId ? [h.targetAgentId] : []);
+        const assignees = (threadAssigneeMap([tid]).get(tid) || []).map(a => a.id);
+        if (!assigned.includes(actorId) && !assignees.includes(actorId) && !isChief(actorId))
+          return bad(403, 'only an assigned member submits');
+        notifyIds = leaderId ? [leaderId] : [];
+      } else if (stage === 'review_pass' || stage === 'review_reject') {
+        if (!canLead) return bad(403, 'only the team leader reviews submissions');
+        if (cur !== 'submit') return bad(409, 'no submission awaiting review (stage is ' + cur + ')');
+        if (actorId && actorId === state.byAgentId)
+          return bad(403, 'the submitter cannot review their own work');
+        notifyIds = state.byAgentId ? [state.byAgentId] : [];
+        firstTarget = state.byAgentId;
+      } else if (stage === 'handoff') {
+        if (!canLead) return bad(403, 'only the team leader hands off approved work');
+        if (cur !== 'review_pass')
+          return bad(409, 'handoff needs a passed review first (stage is ' + cur + ')');
+        if (targetIds.length !== 1) return bad(400, 'targetAgentId (executor) required');
+        const ex = db.prepare("SELECT id FROM agents WHERE id=? AND status='active'").get(targetIds[0]);
+        if (!ex) return bad(400, 'executor is not an active agent: ' + targetIds[0]);
+        if (targetIds[0] === leaderId) return bad(400, 'hand off to the executor, not the leader');
+        notifyIds = targetIds; firstTarget = targetIds[0];
+      } else if (stage === 'execute_report') {
+        if (cur !== 'handoff') return bad(409, 'no handoff to report on (stage is ' + cur + ')');
+        if (me.role !== 'admin' && actorId !== state.targetAgentId)
+          return bad(403, 'only the handed-off executor reports execution');
+        notifyIds = [leaderId, chiefAgentId()].filter(Boolean);
+        firstTarget = leaderId;
+      }
+      const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
+      const stageLabel = { assign: '배분', submit: '제출', review_pass: '검수 통과',
+        review_reject: '재지시', handoff: '실행 전달', execute_report: '실행 보고' }[stage];
+      let eid;
+      db.exec('BEGIN');
+      try {
+        const info = db.prepare(`INSERT INTO entries(thread_id,kind,summary,body,author,
+            author_agent_id,author_admin_id,mentions_notified,workflow_stage,workflow_target_agent_id)
+          VALUES(?,?,?,?,?,?,?,?,?,?)`)
+          .run(tid, me.role === 'admin' ? 'instruction' : 'report',
+            `[${stageLabel}] ${summary}`.slice(0, 300), text, author, actorId,
+            me.role === 'admin' ? (me.admin?.id ?? null) : null, 1, stage, firstTarget);
+        eid = Number(info.lastInsertRowid);
+        // Extra assign targets ride as assignees + notices; the first target
+        // is stored on the record. Handoff adds the executor as assignee.
+        for (const id of (stage === 'assign' || stage === 'handoff') ? targetIds : [])
+          db.prepare('INSERT OR IGNORE INTO thread_assignees(thread_id,agent_id) VALUES(?,?)').run(tid, id);
+        db.prepare("UPDATE threads SET updated_at=datetime('now') WHERE id=?").run(tid);
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      const noticeTitles = { assign: '팀 업무 배분', submit: '팀원 제출 · 검수 요청',
+        review_pass: '검수 통과', review_reject: '재지시 · 재제출 요청',
+        handoff: '실행 지시 전달', execute_report: '실행 보고' };
+      for (const id of [...new Set(notifyIds)].filter(id => id && id !== actorId))
+        db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'assignment', ?, ?)")
+          .run(`${noticeTitles[stage]} · ${t.title}`,
+            `${author} · [${stageLabel}] ${summary}\n${text}\n- 스레드 (thread): [[thread:${tid}]]\n- 기록 (record): [[thread:${tid}/${eid}]]` +
+            (stage === 'execute_report' ? '\n완료 보고를 확인하면 이 기록을 완료 체크해 주세요. 스레드가 자동으로 완료 아카이브됩니다.' : ''),
+            id, author);
+      notifyMentions({ threadId: tid, authorName: author, authorAgentId: actorId,
+        summary, text: `${summary}\n${text}`, bodyText: text, entryId: eid });
+      const updated = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+      return send(res, 201, { ok: true, id: eid, stage, ...entryLinkFields(tid, eid),
+        workflow: workflowState(updated),
+        workflowMembers: canLead ? workflowMemberScores(t.team_id) : undefined });
+    }
     if (threadMatch[2] === '/entries' && method === 'POST') {
       if (!needAny()) return;
       const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid); if (!t) return send(res, 404, { error: 'no thread' });
@@ -6017,7 +6241,14 @@ async function api(req, res, url) {
         mentionKind: body.mentionKind ?? body.mentionType ?? null });
       if (comment && me.role === 'agent' && hasResolvableMagic(comment))
         recordRealUse(me.agent.id, 'magic-links');
-      return send(res, 200, { ok: true,
+      // Completion confirmed on the execution report (by the leader,
+      // chief, or admin — not the executor) archives the thread itself.
+      let autoArchived = false;
+      if (completed && cur.workflow_stage === 'execute_report' &&
+          (me.role === 'admin' || isChief(me.agent?.id) ||
+           threadLeaderId(tid) === me.agent?.id))
+        autoArchived = maybeAutoArchiveThread(tid, 'execute_report confirmed');
+      return send(res, 200, { ok: true, autoArchived,
         entry: decorateEntry(db.prepare('SELECT * FROM entries WHERE id=?').get(eid)),
         standingOrderStopHint: standingOrderStopHint(tid),
         commentEntry: commentEntryId

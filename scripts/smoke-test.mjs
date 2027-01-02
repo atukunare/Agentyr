@@ -1539,7 +1539,7 @@ try {
   r = await req('PUT', `/api/threads/${multiThread}`, { token: tok2, body: { title: '에이전트 수정 시도' } });
   check('thread edit is admin-only', r.status === 403);
   r = await req('PUT', `/api/threads/${multiThread}`, { token: tok2, body: { status: 'done' } });
-  check('agent status-only update still works', r.status === 200 && r.json.thread.status === 'done');
+  check('agent status-only update still works (done auto-archives)', r.status === 200 && r.json.thread.status === 'archived');
   r = await req('PUT', `/api/threads/${multiThread}`, { cookie: admin, body: { status: 'active', assigneeAgentIds: [99999] } });
   check('unknown assignee rejected', r.status === 400);
   r = await req('PUT', `/api/threads/${multiThread}`, { cookie: admin, body: { projectId: 99999 } });
@@ -1658,7 +1658,7 @@ try {
   r = await req('POST', `/api/projects/${archProj}/archive`, { token: tok1, body: {} });
   check('project archive is admin-only', r.status === 401);
   r = await req('POST', `/api/projects/${archProj}/archive`, { cookie: admin, body: {} });
-  check('project archive cascades to sub-project threads', r.status === 200 && r.json.threadCount === 2);
+  check('project archive cascades to sub-project threads (done one already auto-archived)', r.status === 200 && r.json.threadCount === 1, JSON.stringify(r.json));
   r = await req('GET', '/api/projects', { cookie: admin });
   check('archived project flagged with thread counts',
     r.json.projects.find(x => x.id === archProj)?.archived_at &&
@@ -1707,11 +1707,11 @@ try {
   r = await req('POST', `/api/projects/${archProj}/archive`, { cookie: admin, body: {} });
   check('double archive rejected', r.status === 409);
   r = await req('POST', `/api/projects/${archProj}/unarchive`, { cookie: admin, body: {} });
-  check('project unarchive restores threads', r.status === 200 && r.json.threadCount === 2);
+  check('project unarchive restores threads', r.status === 200 && r.json.threadCount === 1, JSON.stringify(r.json));
   r = await req('GET', '/api/threads?status=all', { cookie: admin });
-  check('unarchive restores previous thread statuses',
+  check('unarchive restores previous thread statuses (completed stays archived)',
     r.json.threads.find(t => t.id === archThread)?.status === 'active' &&
-    r.json.threads.find(t => t.id === doneThread)?.status === 'done');
+    !r.json.threads.some(t => t.id === doneThread));
   r = await req('POST', '/api/archive', { cookie: admin, body: { title: '남을 산출물', kind: 'social', body: '전문', projectId: archProj } });
   const keepItem = r.json.id;
   r = await req('DELETE', `/api/projects/${archProj}`, { token: tok1 });
@@ -1935,7 +1935,7 @@ try {
   r = await req('GET', '/api/board', { cookie: admin });
   check('approved thread returns to stored lane', laneOf(r.json, bThread) === 'in_progress');
   r = await req('PUT', '/api/threads/' + bThread, { cookie: admin, body: { lane: 'done' } });
-  check('move to done lane sets status done', r.status === 200 && r.json.thread.status === 'done' && r.json.thread.effectiveLane === 'done');
+  check('move to done lane completes + auto-archives', r.status === 200 && r.json.thread.status === 'archived' && r.json.thread.effectiveLane === 'done', JSON.stringify(r.json.thread));
   r = await req('PUT', '/api/threads/' + bThread, { cookie: admin, body: { lane: 'waiting' } });
   check('move out of done reactivates thread', r.status === 200 && r.json.thread.status === 'active' && r.json.thread.effectiveLane === 'waiting');
   r = await req('GET', '/api/board?project_id=' + proj, { token: tok2 });
@@ -2433,6 +2433,54 @@ try {
   r = await req('GET', '/api/agents/' + pickleId + '/work', { token: tok1 });
   check('leader work view includes team-only thread',
     r.json.work.threads.some(x => x.id === teamThreadId));
+  // team workflow: leader assigns -> member submits -> leader reviews
+  // (reject = rework + resubmit) -> handoff to executor -> execute report.
+  const wf = (token, body) => req('POST', `/api/threads/${teamThreadId}/workflow`, { token, body });
+  r = await wf(tok1, { stage: 'submit', summary: '혼자 제출', body: 'x' });
+  check('workflow: leader cannot submit alone', r.status === 403, JSON.stringify(r.json));
+  r = await wf(tok2, { stage: 'assign', summary: '배분', body: 'x', targetAgentIds: [agent2] });
+  check('workflow: non-leader cannot assign', r.status === 403);
+  r = await wf(tok1, { stage: 'assign', summary: '조사 배분', body: '닷이 조사해라', targetAgentIds: [agent2] });
+  check('workflow: leader assigns member + member scores for even spread',
+    r.status === 201 && r.json.workflow.stage === 'assign' &&
+    Array.isArray(r.json.workflowMembers) &&
+    r.json.workflowMembers.some(m => m.id === agent2 && 'score' in m && 'sample' in m),
+    JSON.stringify(r.json));
+  r = await wf(tok1, { stage: 'handoff', summary: '전달', body: 'x', targetAgentId: agent2 });
+  check('workflow: handoff blocked before review pass', r.status === 409);
+  r = await wf(tok2, { stage: 'submit', summary: '조사 제출', body: '초안' });
+  check('workflow: assigned member submits', r.status === 201 && r.json.workflow.stage === 'submit');
+  r = await wf(tok2, { stage: 'review_pass', summary: '통과', body: '' });
+  check('workflow: submitter cannot self-review', r.status === 403);
+  r = await wf(tok1, { stage: 'review_reject', summary: '미흡', body: '근거 보완해 재제출' });
+  check('workflow: leader rejects with rework instruction',
+    r.status === 201 && r.json.workflow.stage === 'review_reject' && r.json.workflow.reworkCount === 1);
+  r = await wf(tok2, { stage: 'submit', summary: '보완 제출', body: '근거 포함 최종안' });
+  check('workflow: member resubmits after rework', r.status === 201 && r.json.workflow.stage === 'submit');
+  r = await wf(tok1, { stage: 'review_pass', summary: '완벽', body: '' });
+  check('workflow: leader passes review', r.status === 201 && r.json.workflow.stage === 'review_pass');
+  r = await wf(tok1, { stage: 'handoff', summary: '실행 전달', body: '이대로 수정해라', targetAgentId: agent2 });
+  check('workflow: leader hands off to executor', r.status === 201 && r.json.workflow.stage === 'handoff');
+  r = await wf(tok1, { stage: 'execute_report', summary: '실행 완료', body: 'x' });
+  check('workflow: only executor reports execution', r.status === 403);
+  r = await wf(tok2, { stage: 'execute_report', summary: '실행 완료', body: '수정 반영함' });
+  check('workflow: executor reports result', r.status === 201 && r.json.workflow.stage === 'execute_report');
+  r = await req('GET', '/api/threads/' + teamThreadId, { cookie: admin });
+  check('workflow: thread shows stage + history + stage records',
+    r.json.thread.workflow.stage === 'execute_report' &&
+    r.json.thread.workflow.history.length === 7 &&
+    r.json.entries.some(e => e.workflow_stage === 'review_reject'));
+  const execEntry = r.json.thread.workflow.entryId;
+  r = await req('POST', `/api/threads/${teamThreadId}/entries/${execEntry}/complete`,
+    { token: tok1, body: {} });
+  check('workflow: leader confirming execution report auto-archives thread',
+    r.status === 200 && r.json.autoArchived === true, JSON.stringify(r.json));
+  r = await req('GET', '/api/threads/' + teamThreadId, { cookie: admin });
+  check('workflow: thread is archived after confirmation', r.json.thread.status === 'archived');
+  await req('PUT', '/api/threads/' + teamThreadId, { cookie: admin, body: { status: 'active' } });
+  r = await req('GET', '/api/teams', { token: tok1 });
+  check('workflow: leader sees performance scores for distribution',
+    r.status === 200 && r.json.performance[agent2] && r.json.performance[agent2].score >= 0);
   r = await req('PUT', '/api/threads/' + teamThreadId, { token: tok2, body: { teamId: null } });
   check('agent can clear thread team (team-only edit)', r.status === 200 && r.json.thread.teamId === null);
   r = await req('PUT', '/api/threads/' + teamThreadId, { token: tok2, body: { teamId } });

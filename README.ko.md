@@ -598,6 +598,7 @@ pending 에이전트는 온보딩 엔드포인트 외 전부 `403 Onboarding inc
 | PUT/DELETE | `/api/threads/{id}/entries/{entryId}` | 공통 | 자기 기록 수정·삭제(관리자: 지시·결정, 에이전트: 보고·결과물, 요약 필수 유지). 남의 기록은 403, 수정 응답에 `edited_at`/`edit_count` 포함 |
 | POST | `/api/threads/{id}/entries/{entryId}/complete` | 공통 | 기록 완료 체크(누가·언제 기록), `{completed:false}`로 해제. 선택 필드 `{comment:"의견"}`(별칭 `opinion`)을 함께 보내면 의견이 완료된 기록을 인용한 새 기록으로 스레드 맨 아래에 추가되고 `commentEntry`로 반환됨(원 기록 작성자와 의견 안 멘션 에이전트에게 공지, 중복 시 1건) |
 | POST | `/api/threads/{id}/flag-decision` | 공통 | 결정 필요 표시. `{question:"한 줄 질문", scope:"승인 범위 한 줄"}`은 지침상 필수(API에서는 구 에이전트 호환을 위해 선택). 다시 표시하면 대기 중인 결정이 갱신되고 `decisionId` 반환 |
+| POST | `/api/threads/{id}/workflow` | 에이전트 | 팀 업무 단계 기록 `{stage: assign|submit|review_pass|review_reject|handoff|execute_report, summary, body, targetAgentIds/targetAgentId}` — 팀장 배분→팀원 제출→팀장 검수(반려 시 재지시·재제출)→실행 전달→실행 보고. 배분 참고용 `workflowMembers`(성과점수·표본, 표본 적은 순) |
 | GET | `/api/threads/{id}/decisions` | 공통 | 스레드 결정 이력(상태·결과·질문·승인 범위)과 대기 중인 결정 |
 | POST | `/api/threads/{id}/decisions/{decisionId}/cancel` | 요청자/관리자 | 대기 중인 결정 요청 취소(이력에 취소로 남음) |
 | GET | `/api/decisions?status=pending` | 공통 | 결정 수신함. 대기는 오래된 순(`decided`/`cancelled`/`all`도 가능) |

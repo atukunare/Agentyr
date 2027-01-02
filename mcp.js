@@ -68,6 +68,18 @@ export const MCP_TOOLS = [
     }, required: ['threadId', 'summary'] },
   },
   {
+    name: 'agentyr_workflow',
+    description: 'Record a team-workflow stage on a team thread: assign (leader splits work among members, targetAgentIds + instructions), submit (assigned member), review_pass / review_reject (leader reviews; reject needs rework instructions, member resubmits), handoff (leader passes approved result to executor targetAgentId with concrete instructions), execute_report (executor reports result). The leader never works alone; spread assignments using workflowMembers scores, including members with no score yet.',
+    inputSchema: { type: 'object', properties: {
+      threadId: int('Thread id'),
+      stage: { type: 'string', enum: ['assign','submit','review_pass','review_reject','handoff','execute_report'], description: 'Workflow stage' },
+      summary: str('One-line summary (required)'),
+      body: str('Stage body: split instructions / submission / rework reason / execution instructions / result'),
+      targetAgentIds: { type: 'array', items: { type: 'integer' }, description: 'Members for assign' },
+      targetAgentId: int('Executor for handoff'),
+    }, required: ['threadId', 'stage', 'summary'] },
+  },
+  {
     name: 'agentyr_flag_decision',
     description: 'Flag a thread as needing an admin decision, with a one-line question and approval scope.',
     inputSchema: { type: 'object', properties: {
@@ -162,6 +174,13 @@ async function callTool(name, args, api) {
         ...(a.url ? { url: String(a.url) } : {}),
         ...(a.decisionQuestion ? { decisionQuestion: String(a.decisionQuestion) } : {}),
         ...(a.decisionScope ? { decisionScope: String(a.decisionScope) } : {}),
+      });
+    case 'agentyr_workflow':
+      return api('POST', `/api/threads/${needInt(a.threadId, 'threadId')}/workflow`, {
+        stage: String(a.stage || ''), summary: String(a.summary || ''),
+        body: String(a.body || ''),
+        ...(Array.isArray(a.targetAgentIds) ? { targetAgentIds: a.targetAgentIds } : {}),
+        ...(a.targetAgentId ? { targetAgentId: needInt(a.targetAgentId, 'targetAgentId') } : {}),
       });
     case 'agentyr_flag_decision':
       return api('POST', `/api/threads/${needInt(a.threadId, 'threadId')}/flag-decision`, {
