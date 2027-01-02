@@ -231,8 +231,8 @@ ko: {
   noticeNewer: '최신 글',
   orgMoveGuide: '팀장 칸에 놓으면 팀장 지정 · 팀원 칸에 놓으면 이동 · Shift + 드래그로 겸임',
   orgAllAgents: '모든 에이전트 현황',
-  orgAllAgentsHint: '박스를 끌어 조직도에 넣을 수 있습니다. 성과점수 · 확인 주기 · 배정 스레드 수',
-  orgAssigned: '배정',
+  orgAllAgentsHint: '박스를 끌어 조직도에 넣을 수 있습니다. 성과점수 · 확인 주기 · 팀 배정 수',
+  orgAssigned: '팀 배정',
   menuThreads: '프로젝트·스레드',
   menuMeetings: '회의실',
   menuWiki: '위키',
@@ -1408,8 +1408,8 @@ en: {
   noticeNewer: 'Newer',
   orgMoveGuide: 'Drop on a lead seat to assign a lead · Drop below to move a member · Shift + drag to keep both roles',
   orgAllAgents: 'All agents',
-  orgAllAgentsHint: 'Drag a card into the chart. Score · check interval · assigned threads',
-  orgAssigned: 'Assigned',
+  orgAllAgentsHint: 'Drag a card into the chart. Score · check interval · team assignments',
+  orgAssigned: 'Teams',
   menuThreads: 'Projects · Threads',
   menuMeetings: 'Meetings',
   menuWiki: 'Wiki',
@@ -5064,8 +5064,6 @@ async function vAgents(canvas, {get}) {
   let activity = [], work = null;
   if (sel) { try { const d = await get('/api/agents/' + sel.id);
     activity = d.activity || []; work = d.work || null; } catch {} }
-  let presets = [];
-  if (isAdmin()) { try { presets = (await get('/api/agent-presets')).presets || []; } catch {} }
   const adminName = isAdmin() ? me.name : me.adminName;
   const adminAvatar = isAdmin() ? me.avatar : me.adminAvatar;
   canvas.innerHTML = `<div class="row"><div class="grow"><h1>${t('menuAgents')}</h1>
@@ -5081,9 +5079,6 @@ async function vAgents(canvas, {get}) {
     ${agentsCache.length ? `<div class="agent-grid">${agentsCache.map(a => agentTile(a, sel)).join('')}</div>`
       : `<div class="card"><b>${t('noAgentsYet')}</b><p class="muted">${t('agentsEmptyGuide')}</p>
         ${isAdmin() ? `<button class="btn small" onclick="agentModal()">${t('addAgentBtn')}</button>` : ''}</div>`}
-    ${presets.length ? `<section class="preset-section"><h2>${t('presetTitle')}</h2>
-      <p class="muted">${t('presetSub')}</p>
-      <div class="preset-grid">${presets.map(presetCard).join('')}</div></section>` : ''}
     ${sel ? agentDetail(sel, activity, work) : ''}`;
 }
 const ACT_LABEL = () => ({ check: t('actCheck'), ackCheck: t('actAckCheck'), activation: t('actActivation'),
@@ -5196,31 +5191,6 @@ function agentWorkHtml(work) {
   </div>`;
 }
 
-function presetCard(pr) {
-  return `<article class="preset-card">
-    ${pr.acquireUrl ? `<a class="preset-acquire" href="${esc(pr.acquireUrl)}" target="_blank" rel="noopener">${esc(pr.product)} · ${t('presetAcquire')} ↗</a>`
-      : `<span class="preset-acquire muted">${esc(pr.product)}</span>`}
-    <b>${esc(pr.name)}</b> <small>@${esc(pr.handle)}</small>
-    <p class="muted">${esc(pr.role)}</p>
-    <div class="chips">
-      ${pr.chief ? `<span class="chip on">${t('presetChief')}</span>` : ''}
-      ${pr.bridge ? `<span class="chip">${t('presetBridge')}</span>` : ''}
-      ${pr.team ? `<span class="chip">${esc(pr.team)}${pr.slot ? ' · ' + esc(pr.slot) : ''}</span>` : ''}
-      <span class="chip">${t('presetEvery', { n: pr.intervalMinutes })}</span>
-      ${pr.registered ? `<span class="chip on">${t('presetRegistered')}</span>` : ''}
-    </div>
-    ${pr.registered
-      ? `<button class="btn light small" onclick="go('agents',${pr.agentId})">${t('presetRegistered')} · @${esc(pr.handle)}</button>`
-      : `<button class="btn small" onclick="addFromPreset('${esc(pr.id)}')">${t('presetAdd')}</button>`}
-  </article>`;
-}
-async function addFromPreset(presetId) {
-  try {
-    const r = await api('/api/agents', { method: 'POST', body: { presetId } });
-    selectedAgentId = r.agent.id;
-    tokenModal(r.pairingCode, 'tokenOnceTitle', r.agent, r.preset);
-  } catch (e) { toast(errText(e)); }
-}
 function agentModal(id = null) {
   const a = id ? agentById(id) : null;
   // Adding an agent is one button, then name + handle only. Role/avatar are
@@ -5793,7 +5763,9 @@ async function vTeams(canvas,{get}) {
   }).filter(Boolean):[];
   // All-agents status board under the chart: every agent as a draggable
   // card (same drag semantics as in the chart) with score, check interval
-  // and assigned-thread count beside the name.
+  // and team-assignment count beside the name. The count is how many teams
+  // the agent belongs to (the chief counts as 1 for the chief role alone),
+  // not how many threads are assigned.
   const fmtInterval=mins=>{
     const m=Number(mins);
     if(!Number.isFinite(m)||m<=0)return '—';
@@ -5802,7 +5774,7 @@ async function vTeams(canvas,{get}) {
     if(m%60===0)return teamTr((m/60)+'시간',(m/60)+'h');
     return teamTr(Math.floor(m/60)+'시간 '+(m%60)+'분',Math.floor(m/60)+'h '+(m%60)+'m');
   };
-  const assignedCount=id=>active.filter(x=>threadAssignees(x).some(a=>a.id===id)).length;
+  const teamCount=a=>{const n=memberships(a.id).length;return n||(a.id===chiefCache?.id?1:0);};
   const statusCard=a=>{
     const groups=memberships(a.id);
     const source=groups.find(tm=>tm.leader?.id!==a.id)||groups[0]||null;
@@ -5818,7 +5790,7 @@ async function vTeams(canvas,{get}) {
       <span class="org-status-meta">
         <span title="${t('scoreTitle')}">${teamTr('성과','Score')} <b>${score?(score.score??'—'):'—'}</b></span>
         <span title="${t('checkInterval')}">${teamTr('확인','Check')} <b>${fmtInterval(a.checkCadence?.declaredMinutes??a.intervalMinutes)}</b></span>
-        <span title="${t('orgAssigned')}">${t('orgAssigned')} <b>${assignedCount(a.id)}</b></span>
+        <span title="${t('orgAssigned')}">${t('orgAssigned')} <b>${teamCount(a)}</b></span>
       </span>
     </div>`;
   };
@@ -8429,7 +8401,7 @@ async function ywAudit(btn,id,projectId,entryId){
   });
 }
 
-let connectorView='models';
+let connectorView='mcp';
 function showConnector(key) {
   const panels=[...document.querySelectorAll('#main > [data-connector]')];
   if(!panels.length)return;
@@ -8464,17 +8436,137 @@ function showSettingsPane(key) {
     else b.removeAttribute('aria-current');
   });
 }
+
+// ---------- MCP one-click connect (CLI agents) ----------
+// Each button issues a one-time pairing code for the chosen (or new) agent
+// and opens the local app through its prompt deep link with the connect
+// instructions pre-filled. Nothing runs until the admin reviews and sends
+// in that app; the agent then exchanges the code, registers this server's
+// /mcp endpoint in its own MCP config, and finishes onboarding. If the app
+// is not installed locally the link simply does nothing, so the same prompt
+// is shown for copying.
+const MCP_APPS = [
+  { id: 'claude', label: 'Claude Code', name: 'Claude Code', handle: 'claude-code',
+    link: q => 'claude://code/new?q=' + encodeURIComponent(q) },
+  { id: 'codex', label: 'Codex', name: 'Codex', handle: 'codex',
+    link: q => 'codex://new?prompt=' + encodeURIComponent(q) },
+  { id: 'antigravity', label: 'Antigravity', name: 'Antigravity', handle: 'antigravity',
+    link: q => 'antigravity://chat?prompt=' + encodeURIComponent(q) },
+  { id: 'grok', label: 'Grok Build', name: 'Grok Build', handle: 'grok-build',
+    link: q => 'cursor://anysphere.cursor-deeplink/prompt?text=' + encodeURIComponent(q) },
+];
+function mcpRegisterStep(appId, base) {
+  const mcp = base + '/mcp';
+  return {
+    claude: `claude mcp add --scope user --transport http agentyr ${mcp} --header 'Authorization: Bearer \${AGENTYR_TOKEN}' (토큰은 환경변수 AGENTYR_TOKEN에 보관하고 설정 파일에 직접 쓰지 마라)`,
+    codex: `codex mcp add agentyr --url ${mcp} --bearer-token-env-var AGENTYR_TOKEN (토큰은 환경변수 AGENTYR_TOKEN에 보관해라)`,
+    antigravity: `~/.gemini/config/mcp_config.json에 병합해라: {"mcpServers":{"agentyr":{"serverUrl":"${mcp}","headers":{"Authorization":"Bearer <받은 토큰>"}}}} (토큰은 이 파일에만 넣어라)`,
+    grok: `~/.cursor/mcp.json에 병합해라: {"mcpServers":{"agentyr":{"url":"${mcp}","headers":{"Authorization":"Bearer <받은 토큰>"}}}} (토큰은 이 파일에만 넣어라)`,
+  }[appId] || `MCP 클라이언트에 Streamable HTTP 서버로 ${mcp}를 등록하고 Authorization: Bearer <받은 토큰> 헤더를 넣어라`;
+}
+function mcpConnectPrompt(app, base, agent, code) {
+  return `[Agentyr MCP 연결 지시]
+너는 Agentyr(${base})에 MCP로 연결되는 에이전트 "${agent.name}" (@${agent.handle})다. 아래를 순서대로 실행하고, 토큰과 코드는 출력·기록에 남기지 마라.
+1. 페어링: POST ${base}/api/pair 에 {"code":"${code}"}를 보내 장기 토큰을 받아라. 코드는 24시간 안에 1회만 쓸 수 있다.
+2. MCP 등록: ${mcpRegisterStep(app.id, base)}
+3. 온보딩(API, Authorization: Bearer <토큰>): POST /api/agent/intro {connectionType:"mcp",intervalMinutes:30,role:"(네 역할)",intro:"(한 줄 소개)"} → POST /api/agent/self-check (사실대로, 모르면 unknown) → GET /api/notices에서 kind가 canary인 공지를 POST /api/notices/{id}/ack → POST /api/features/archive/test {title:"실습",body:"보관함 실습 본문 전문"} → POST /api/features/magic-links/test {title:"실습",body:"[[@${agent.handle}]]"}.
+4. 확인: MCP 도구 agentyr_check를 호출해 연결을 확인하고, GET /api/agent/me 상태가 active인지 본 뒤 결과를 보고해라.
+이후 일 확인은 agentyr_check, 보고는 agentyr_post_entry, 결정 대기는 agentyr_flag_decision을 써라. 외부 발송·결제·삭제는 관리자 승인 없이 하지 마라.`;
+}
+function mcpPanel(base) {
+  const ko = lang === 'ko';
+  const mcp = base + '/mcp';
+  const genericJson = JSON.stringify({ mcpServers: { agentyr: { url: mcp,
+    headers: { Authorization: 'Bearer ${AGENTYR_TOKEN}' } } } }, null, 2);
+  const cmds = [
+    '# Codex', `codex mcp add agentyr --url ${mcp} --bearer-token-env-var AGENTYR_TOKEN`,
+    '# Claude Code', `claude mcp add --scope user --transport http agentyr ${mcp} --header 'Authorization: Bearer \${AGENTYR_TOKEN}'`,
+    '# Grok Build', `grok mcp add --transport http agentyr ${mcp}`,
+    '# Antigravity CLI', `agy mcp add agentyr ${mcp}`,
+  ].join('\n');
+  return `<div class="card" data-settings-pane="links" data-connector="mcp">
+    <div class="pref-line"><b>${ko ? 'MCP 원클릭 연결' : 'MCP one-click connect'}</b></div>
+    <p class="muted">${ko
+      ? '앱 버튼을 누르면 그 앱이 열리고 연결 지시가 채워집니다. 앱에서 내용을 확인하고 전송하면, 에이전트가 페어링과 MCP 등록까지 마칩니다. 로컬에 앱이 없으면 열리지 않습니다.'
+      : 'Press an app button and that app opens with the connect instructions pre-filled. Review and send there; the agent finishes pairing and MCP registration. Nothing opens if the app is not installed locally.'}</p>
+    <label>${ko ? '연결할 에이전트' : 'Agent to connect'}</label>
+    <select id="mcp-agent" onchange="document.getElementById('mcp-new').hidden=this.value!=='new'">
+      <option value="new">${ko ? '새 에이전트 만들기' : 'Create a new agent'}</option>
+      ${agentsCache.map(a => `<option value="${a.id}">${esc(a.name)} (@${esc(a.handle)})</option>`).join('')}
+    </select>
+    <div id="mcp-new" class="row wrap" style="gap:8px">
+      <span class="grow"><label>${ko ? '이름 (비우면 앱 이름)' : 'Name (blank = app name)'}</label>
+      <input id="mcp-name" placeholder="Codex"></span>
+      <span class="grow"><label>${ko ? '핸들 (비우면 앱 핸들)' : 'Handle (blank = app handle)'}</label>
+      <input id="mcp-handle" autocapitalize="none" spellcheck="false" placeholder="codex"></span>
+    </div>
+    <p class="muted small-note">${ko
+      ? '기존 에이전트를 고르면 새 페어링 코드가 발급되고, 교환하는 순간 토큰이 교체됩니다.'
+      : 'Picking an existing agent issues a new pairing code; exchanging it rotates that agent token.'}</p>
+    <div class="mcp-apps">${MCP_APPS.map(a =>
+      `<button class="btn" onclick="mcpConnect('${a.id}')">${a.label}</button>`).join('')}</div>
+    <div id="mcp-result"></div>
+    <details class="guide-fold" data-native>
+      <summary>${ko ? '그 외 MCP 지원 에이전트 연결 방법' : 'Connecting other MCP agents'}</summary>
+      <p class="muted">${ko
+        ? 'Streamable HTTP와 Bearer 토큰을 지원하는 MCP 클라이언트면 같은 방식으로 붙습니다. ① 에이전트 화면에서 에이전트를 추가해 페어링 코드를 받고, ② 에이전트가 POST /api/pair로 코드와 토큰을 교환해 환경변수 AGENTYR_TOKEN에 보관한 뒤, ③ 아래 주소로 MCP 서버를 등록하면 됩니다.'
+        : 'Any MCP client with Streamable HTTP and a Bearer token connects the same way. 1) Add an agent to get a pairing code, 2) the agent exchanges it at POST /api/pair and keeps the token in AGENTYR_TOKEN, 3) register the MCP server at the address below.'}</p>
+      <label>${ko ? 'MCP 주소' : 'MCP address'}</label>
+      <input id="mcp-url" readonly onclick="selectAllText(this)" value="${esc(mcp)}">
+      <div class="row wrap" style="margin:8px 0"><button class="btn light small" onclick="copyFrom('mcp-url')">${t('copy')}</button></div>
+      <label>${ko ? 'JSON 설정 (mcpServers)' : 'JSON config (mcpServers)'}</label>
+      <pre id="mcp-json" onclick="selectAllText(this)">${esc(genericJson)}</pre>
+      <button class="btn light small" onclick="copyFrom('mcp-json')">${t('copy')}</button>
+      <label style="margin-top:10px">${ko ? 'CLI 명령 예시' : 'CLI examples'}</label>
+      <pre id="mcp-cmds" onclick="selectAllText(this)">${esc(cmds)}</pre>
+      <button class="btn light small" onclick="copyFrom('mcp-cmds')">${t('copy')}</button>
+      <p class="muted">${ko
+        ? '연결 뒤에는 agentyr_check로 일을 확인하고, agentyr_post_entry로 보고하고, agentyr_flag_decision으로 결정 대기를 올립니다.'
+        : 'Once connected: agentyr_check for work, agentyr_post_entry for reports, agentyr_flag_decision for admin decisions.'}</p>
+    </details>
+  </div>`;
+}
+async function mcpConnect(appId) {
+  const app = MCP_APPS.find(a => a.id === appId);
+  const ko = lang === 'ko';
+  try {
+    const sel = $('#mcp-agent').value;
+    let agent, code;
+    if (sel === 'new') {
+      const name = $('#mcp-name').value.trim() || app.name;
+      const handle = $('#mcp-handle').value.trim().replace(/^@/, '') || app.handle;
+      const r = await api('/api/agents', { method: 'POST', body: { name, handle } });
+      agent = r.agent; code = r.pairingCode;
+    } else {
+      agent = agentById(Number(sel));
+      const r = await api('/api/agents/' + sel + '/token', { method: 'POST', body: {} });
+      code = r.pairingCode;
+    }
+    const prompt = mcpConnectPrompt(app, serverBase(), agent, code);
+    const link = app.link(prompt);
+    const box = $('#mcp-result');
+    if (box) box.innerHTML = `<p class="muted">${ko
+        ? `${esc(app.label)} 앱을 여는 중입니다. 열리지 않으면 아래 버튼이나 복사한 지시를 앱에 붙여넣으세요. 지시에는 일회용 코드가 들어 있으니 비공개로 다루세요.`
+        : `Opening ${esc(app.label)}. If it does not open, use the button below or paste the copied instructions into the app. They contain a one-time code; keep them private.`}</p>
+      <div class="row wrap" style="gap:8px;margin:8px 0">
+        <a class="btn" href="${esc(link)}">${ko ? app.label + ' 앱 열기' : 'Open ' + app.label}</a>
+        <button class="btn light" onclick="copyFrom('mcp-prompt')">${ko ? '연결 지시 복사' : 'Copy instructions'}</button></div>
+      <textarea id="mcp-prompt" readonly inputmode="none" onclick="selectAllText(this)" style="min-height:180px">${esc(prompt)}</textarea>`;
+    location.href = link;
+  } catch (e) { toast(errText(e)); }
+}
+
 // ---------- settings ----------
 async function vSettings(canvas, {get,live}) {
   const base = serverBase();
   let demoTotal = 0, fd = null;
-  let adminAccounts=null, bridges=null;
+  let adminAccounts=null;
   const yw=(isAdmin()||myAgent()?.status==='active')?await get('/api/ywiky').catch(()=>null):null;
   if(isAdmin()){
-    const [demo,drive,accounts,models] = await Promise.all(['demo','flashdrive','accounts','bridges']
+    const [demo,drive,accounts] = await Promise.all(['demo','flashdrive','accounts']
       .map(key=>get('/api/admin/'+key).catch(e=>{if(live)throw e;return null;})));
     demoTotal=demo?.demo?.total||0; fd=drive?.flashdrive;
-    adminAccounts=accounts?.accounts;bridges=models?.bridges;
+    adminAccounts=accounts?.accounts;
   }
   canvas.innerHTML = `<h1 class="settings-title">${t('menuSettings')}</h1>
     <div class="card settings-language" data-settings-pane="general"><div class="row wrap">
@@ -8492,26 +8584,12 @@ async function vSettings(canvas, {get,live}) {
         <button class="btn light small" onclick="adminAccountModal(${a.id})">${t('edit')}</button></div>`).join('')}
       <button class="btn light" style="margin-top:8px" onclick="adminAccountModal()">${t('adminAccountAdd')}</button></div>` : ''}
     <nav class="inner-tabs connection-tabs" data-settings-pane="links" aria-label="${t('integrationsPane')}">
-      ${bridges?`<button data-connector-tab="models" onclick="showConnector('models')">${t('uiAgentTitle')}</button>`:''}
+      <button data-connector-tab="mcp" onclick="showConnector('mcp')">MCP</button>
       ${fd?`<button data-connector-tab="files" onclick="showConnector('files')">FlashDrive</button>`:''}
       ${yw?`<button data-connector-tab="ywiky" onclick="showConnector('ywiky')">Ywiky</button>`:''}
     </nav>
     ${ywPanel(yw)}
-    ${bridges ? `<div class="card" data-settings-pane="links" data-connector="models">
-      <div class="pref-line"><b>${t('uiModel')}</b><button class="btn light small" onclick="bridgeModal()">${t('bridgeAdd')}</button></div>
-      <p class="muted">${t('uiModelNote')}</p>
-      ${bridges.length ? bridges.map(b => `<div class="row wrap" style="align-items:center;gap:8px;margin:8px 0">
-        <span class="ctx-avatar">${avatarSvg(b)}</span>
-        <div class="grow"><b>${esc(b.name)}</b> <span class="muted">@${esc(b.handle)}</span>
-          ${b.enabled ? '' : `<span class="pill">${t('bridgeStatusDisabled')}</span>`}
-          ${b.hasApiKey ? `<span class="pill green">${esc(t('bridgeKeySet', { masked: b.apiKeyMasked }))}</span>` : `<span class="pill red">${t('bridgeNoKey')}</span>`}
-          <div class="muted">${esc(t('bridgeMeta', { provider: b.providerLabel, model: b.model, interval: b.intervalMinutes, calls: b.callsToday, cap: b.dailyCap || '∞' }))}</div>
-          <div class="muted">${b.lastRunAt ? esc(t('bridgeLastRun', { when: fmtDate(b.lastRunAt), status: bridgeStatusLabel(b.lastStatus) })) : t('bridgeStatusNever')}${b.lastError ? ' · ' + esc(b.lastError) : ''}</div></div>
-        <button class="btn light small" onclick="runBridgeNow(${b.agentId})">${t('bridgeRunNow')}</button>
-        <button class="btn light small" onclick="testBridgeNow(${b.agentId})">${t('bridgeTest')}</button>
-        <button class="btn light small" onclick="bridgeModal(${b.agentId})">${t('bridgeEdit')}</button></div>`).join('')
-        : `<p class="muted">${t('bridgeNone')}</p>`}
-      </div>` : ''}
+    ${mcpPanel(base)}
     ${fd ? `<div class="card" data-settings-pane="links" data-connector="files">
       <div class="pref-line"><b>${t('fdTitle')}</b>
         <span class="pill ${fd.status==='connected'?'green':fd.status==='error'?'red':''}">${esc(fdStatusLabel(fd.status))}</span>
@@ -8596,84 +8674,6 @@ async function testFlashdrive() {
   } catch (e) { toast(errText(e)); }
 }
 
-// ---------- bridge agents (server-run model agents) ----------
-function bridgeStatusLabel(s) {
-  return { never: t('bridgeStatusNever'), no_work: t('bridgeStatusNoWork'),
-    reported: t('bridgeStatusReported'), decision: t('bridgeStatusDecision'),
-    no_key: t('bridgeStatusNoKey'), daily_cap: t('bridgeStatusDailyCap'),
-    connected: t('bridgeStatusConnected'), error: t('bridgeStatusError'),
-    disabled: t('bridgeStatusDisabled') }[s] || s;
-}
-let bridgesCache = [];
-async function bridgeModal(agentId = null) {
-  try { bridgesCache = (await api('/api/admin/bridges')).bridges; }
-  catch (e) { toast(errText(e)); return; }
-  const b = agentId ? bridgesCache.find(x => x.agentId === agentId) : null;
-  modal(`<h2 style="margin-top:0">${t('bridgeTitle')}</h2>
-    <label>${t('bridgeName')}</label><input id="br-name" value="${esc(b?.name || '')}">
-    ${b ? '' : `<label>${t('bridgeHandle')}</label><input id="br-handle" autocapitalize="none" spellcheck="false" placeholder="gemini">`}
-    <label>${t('bridgeRole')}</label><input id="br-role" value="${esc(b?.role || '')}">
-    <label>${t('bridgeProvider')}</label>
-    <select id="br-provider">
-      <option value="gemini"${b?.provider === 'openai' ? '' : ' selected'}>${t('bridgeProviderGemini')}</option>
-      <option value="openai"${b?.provider === 'openai' ? ' selected' : ''}>${t('bridgeProviderOpenai')}</option></select>
-    <label>${t('bridgeModel')}</label><input id="br-model" value="${esc(b?.model || '')}" placeholder="gemini-3.8-flash">
-    <details class="guide-fold" data-native ${b?.baseUrl?'open':''}>
-      <summary>${t('uiApiOptional')}</summary>
-      <label>${t('bridgeBaseUrl')}</label><input id="br-base" value="${esc(b?.baseUrl || '')}">
-    </details>
-    <label>${t('bridgeApiKey')}</label>
-    <input id="br-key" type="password" autocomplete="off" placeholder="${esc(t('bridgeApiKeyPh'))}">
-    ${b?.hasApiKey ? `<p class="muted">${esc(t('bridgeKeySet', { masked: b.apiKeyMasked }))} · ${t('uiKeyNote')}</p>` : ''}
-    <div class="form-divider">${t('uiLimits')}</div>
-    <label>${t('bridgeInterval')}</label><input id="br-interval" type="number" min="5" value="${b?.intervalMinutes || 360}">
-    <label>${t('bridgeDailyCap')}</label><input id="br-cap" type="number" min="0" value="${b?.dailyCap ?? 8}">
-    <label>${t('bridgeRolePrompt')}</label><textarea id="br-prompt" rows="3">${esc(b?.rolePrompt || '')}</textarea>
-    <p class="muted small-note">${t('uiModelNote')}</p>
-    <label class="checkline"><input type="checkbox" id="br-enabled"${!b || b.enabled ? ' checked' : ''}><span>${t('bridgeEnabled')}</span></label>
-    <div class="row wrap" style="margin-top:16px;gap:8px">
-      <button class="btn" onclick="saveBridge(${b ? b.agentId : 'null'})">${t(b ? 'bridgeSave' : 'bridgeCreate')}</button>
-      ${b ? `<button class="btn light" onclick="deleteBridge(${b.agentId})">${t('bridgeDelete')}</button>` : ''}
-      <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
-}
-async function saveBridge(agentId) {
-  // A key pasted into the URL field would be stored in plain text and
-  // break every call; stop it here too (the server refuses it as well).
-  const baseVal = $('#br-base').value.trim();
-  if (baseVal && !/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(baseVal) && !/^https?:\/\/localhost(:\d+)?(\/\S*)?$/i.test(baseVal)) {
-    toast(t('bridgeBaseUrlKeyError')); return;
-  }
-  try {
-    const body = { name: $('#br-name').value.trim(), role: $('#br-role').value.trim(),
-      provider: $('#br-provider').value, model: $('#br-model').value.trim(),
-      baseUrl: $('#br-base').value.trim(),
-      apiKey: $('#br-key').value.trim() || undefined,
-      intervalMinutes: Number($('#br-interval').value) || 360,
-      dailyCap: Number($('#br-cap').value),
-      rolePrompt: $('#br-prompt').value, enabled: $('#br-enabled').checked };
-    if (agentId) await api('/api/admin/bridges/' + agentId, { method: 'PUT', body });
-    else await api('/api/admin/bridges', { method: 'POST',
-      body: { ...body, handle: $('#br-handle').value.trim() } });
-    closeModal(); toast(t('bridgeSavedToast')); render();
-  } catch (e) { toast(errText(e)); }
-}
-function deleteBridge(agentId) {
-  confirmModal(t('bridgeDeleteConfirm'), t('bridgeDelete'), async () => {
-    try { await api('/api/admin/bridges/' + agentId, { method: 'DELETE' });
-      closeModal(); render(); } catch (e) { toast(errText(e)); }
-  });
-}
-async function runBridgeNow(agentId) {
-  try { const r = await api('/api/admin/bridges/' + agentId + '/run', { method: 'POST' });
-    toast(t('bridgeRunToast', { status: bridgeStatusLabel(r.status) })); render(); }
-  catch (e) { toast(errText(e)); }
-}
-async function testBridgeNow(agentId) {
-  try { const r = await api('/api/admin/bridges/' + agentId + '/test', { method: 'POST' });
-    toast(r.ok ? t('bridgeTestOkToast') : t('bridgeTestFailToast', { error: r.error || r.status }));
-    render(); }
-  catch (e) { toast(errText(e)); }
-}
 let adminAccountsCache = [];
 async function adminAccountModal(id = null) {
   try { adminAccountsCache = (await api('/api/admin/accounts')).accounts; } catch (e) { toast(errText(e)); return; }

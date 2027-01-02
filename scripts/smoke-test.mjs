@@ -3075,11 +3075,20 @@ try {
     r.text.includes('브라우저에서') && r.text.includes('In your browser') &&
     r.text.includes('render.com/deploy?repo=https://github.com/atukunare/agentyr') &&
     r.text.includes('docker compose up -d') && r.text.includes('node server.js'));
-  check('org chart has all-agents status board with score, interval, assigned count, draggable',
+  check('org chart has all-agents status board with score, interval, team count, draggable',
     r.text.includes('모든 에이전트 현황') && r.text.includes('All agents') &&
     r.text.includes('org-status-card') && r.text.includes('org-status-meta') &&
-    r.text.includes('assignedCount') && r.text.includes('fmtInterval') &&
+    r.text.includes('teamCount') && r.text.includes('팀 배정') &&
+    !r.text.includes('assignedCount') && r.text.includes('fmtInterval') &&
     r.text.includes('startMemberDrag(event,${a.id},${from},${isLead})'));
+  check('connections has MCP one-click for the four CLI apps, no preset page or API-agent menu',
+    r.text.includes('MCP 원클릭 연결') && r.text.includes('mcpPanel') &&
+    r.text.includes('claude://code/new?q=') && r.text.includes('codex://new?prompt=') &&
+    r.text.includes('antigravity://chat?prompt=') &&
+    r.text.includes('cursor://anysphere.cursor-deeplink/prompt?text=') &&
+    r.text.includes('그 외 MCP 지원 에이전트 연결 방법') &&
+    !r.text.includes('preset-section') && !r.text.includes('presetCard') &&
+    !r.text.includes('bridgeModal') && !r.text.includes('data-connector="models"'));
   r = await req('GET', '/style.css');
   check('style.css matches current shell spec', r.status === 200 &&
     r.text.includes('grid-template-rows:60px minmax(0,1fr) 38px') &&
