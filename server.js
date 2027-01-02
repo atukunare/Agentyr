@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { initBridge } from './bridge.js';
+import { createMcpHandler } from './mcp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
@@ -1276,18 +1277,31 @@ const pairingLink = (req, code) => publicUrl(req) + '/pair?code=' + encodeURICom
 // rotates the agent's long-lived token. Shared by POST /api/pair (token
 // returned to API agents) and POST /api/agent/pair-login (web session only;
 // the token is issued server-side and never shown).
-function redeemPairingCode(code) {
-  if (!code) return { status: 400, error: 'pairing code required' };
+// Validate a pairing code WITHOUT consuming it. The /pair link page uses
+// this on GET: opening (or previewing/prefetching) the link must never burn
+// the single-use code — only the explicit login button redeems it. Before
+// this, a link preview or a test open consumed the code and the real open
+// then reported "expired or already used", so reissuing looped forever.
+function lookupPairingCode(code) {
+  if (!code) return { status: 400, kind: 'invalid', error: 'pairing code required' };
   const row = db.prepare('SELECT * FROM pairing_codes WHERE code_hash=?').get(sha(code));
-  if (!row || row.used_at)
-    return { status: 401, error: 'invalid or already used pairing code. Ask the admin to issue a new code.' };
+  if (!row)
+    return { status: 401, kind: 'invalid', error: 'invalid pairing code. Ask the admin to issue a new code.' };
+  if (row.used_at)
+    return { status: 401, kind: 'used', error: 'pairing code already used. Ask the admin to issue a new code.' };
   if (row.expires_at < Date.now())
-    return { status: 410, error: 'pairing code expired. Ask the admin to issue a new code.' };
-  const claim = db.prepare("UPDATE pairing_codes SET used_at=datetime('now') WHERE id=? AND used_at IS NULL").run(row.id);
+    return { status: 410, kind: 'expired', error: 'pairing code expired. Ask the admin to issue a new code.' };
+  const agent = db.prepare('SELECT * FROM agents WHERE id=?').get(row.agent_id);
+  if (!agent) return { status: 404, kind: 'invalid', error: 'no agent' };
+  return { row, agent };
+}
+function redeemPairingCode(code) {
+  const found = lookupPairingCode(code);
+  if (found.error) return found;
+  const claim = db.prepare("UPDATE pairing_codes SET used_at=datetime('now') WHERE id=? AND used_at IS NULL").run(found.row.id);
   if (!claim.changes)
-    return { status: 401, error: 'invalid or already used pairing code. Ask the admin to issue a new code.' };
-  const a = db.prepare('SELECT * FROM agents WHERE id=?').get(row.agent_id);
-  if (!a) return { status: 404, error: 'no agent' };
+    return { status: 401, kind: 'used', error: 'pairing code already used. Ask the admin to issue a new code.' };
+  const a = found.agent;
   const token = 'ag_' + crypto.randomBytes(24).toString('hex');
   db.prepare('UPDATE agents SET token_hash=?, token_legacy=0 WHERE id=?').run(sha(token), a.id);
   db.prepare("INSERT INTO agent_history(agent_id,field,old_value,new_value,changed_by) VALUES(?,'token','(pairing code)','(issued via pairing code)','agent')").run(a.id);
@@ -7433,6 +7447,69 @@ function serveIndex(res) {
   res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store, must-revalidate' });
   return res.end(idx);
 }
+function servePairPage(res, code) {
+  // GET /pair only renders a confirmation page; it never redeems. Link
+  // previews, prefetchers, and a test open by the admin used to consume
+  // the single-use code, so the agent's real open said "expired".
+  const found = lookupPairingCode(code);
+  const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" };
+  const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let body;
+  if (found.error) {
+    const ko = found.kind === 'used'
+      ? '이 페어링 링크는 이미 사용됐습니다. 관리자에게 새 코드 발급을 요청하세요.'
+      : found.kind === 'expired'
+        ? '이 페어링 링크는 만료됐습니다. 관리자에게 새 코드 발급을 요청하세요.'
+        : '이 페어링 링크는 유효하지 않습니다. 관리자에게 새 코드 발급을 요청하세요.';
+    const en = found.kind === 'used'
+      ? 'This pairing link was already used. Ask the admin to issue a new code.'
+      : found.kind === 'expired'
+        ? 'This pairing link has expired. Ask the admin to issue a new code.'
+        : 'This pairing link is not valid. Ask the admin to issue a new code.';
+    body = `<h1>Agentyr</h1><p>${ko}</p><p>${en}</p>` +
+      '<p><a href="/">Agentyr 열기 · Open Agentyr</a></p>';
+    res.writeHead(found.status, { 'Content-Type': 'text/html; charset=utf-8', ...headers });
+  } else {
+    body = `<h1>Agentyr</h1>
+<p><b>${escHtml(found.agent.name)}</b> (@${escHtml(found.agent.handle)}) 에이전트로 이 브라우저에서 로그인합니다.<br>
+Log this browser in as the agent above.</p>
+<p>링크를 여는 것만으로는 코드가 사용되지 않습니다. 아래 버튼을 눌러야 로그인되고, 코드는 그때 한 번만 사용됩니다.<br>
+Opening this link does not use the code. It is redeemed once, when you press the button.</p>
+<button id="go" type="button">이 브라우저에서 로그인 · Log in here</button>
+<p class="msg" id="msg" role="status"></p>
+<script>
+const code = new URLSearchParams(location.search).get('code') || '';
+history.replaceState(null, '', '/pair');
+const btn = document.getElementById('go');
+const msg = document.getElementById('msg');
+btn.addEventListener('click', async () => {
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/agent/pair-login', { method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    location.href = '/?paired=agent';
+  } catch (err) {
+    btn.disabled = false;
+    msg.textContent = err.message + ' — 관리자에게 새 코드 발급을 요청하세요. Ask the admin to issue a new code.';
+  }
+});
+</script>`;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...headers });
+  }
+  return res.end('<!doctype html><html lang="ko"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentyr</title>' +
+    '<style>body{font-family:system-ui,-apple-system,sans-serif;background:#f5f5f4;color:#111;margin:0;padding:40px 16px}' +
+    '.card{max-width:400px;margin:0 auto;background:#fff;border:1px solid #e5e5e0;border-radius:16px;padding:28px}' +
+    'h1{font-size:20px;margin:0 0 8px}p{color:#555;line-height:1.5}' +
+    'button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:#111;color:#fff;font-size:15px;cursor:pointer}' +
+    'button:disabled{opacity:.5}.msg{color:#b3261e}a{color:#111}</style></head>' +
+    `<body><div class="card">${body}</div></body></html>`);
+}
 function serveResetPassword(res) {
   const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -7505,30 +7582,22 @@ form.addEventListener('submit', async (e) => {
     'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" });
   return res.end(html);
 }
+const mcpHandler = createMcpHandler({ port: PORT });
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
+    // MCP (Streamable HTTP) for CLI agents: POST /mcp with the agent token
+    // as a Bearer header. Same host/port as the web UI, so the existing
+    // HTTPS front proxy covers it — no separate MCP server to run.
+    if (url.pathname === '/mcp')
+      return await requestCtx.run({ base: publicUrl(req) }, () => mcpHandler(req, res));
     if (url.pathname.startsWith('/api/'))
       return await requestCtx.run({ base: publicUrl(req) }, () => api(req, res, url));
     if (url.pathname === '/pair' && req.method === 'GET') {
-      // Plan C: agents that cannot type a code just open this one-time
-      // pairing link. The server redeems the code itself and logs this
-      // browser in as that agent; the token is rotated server-side and
-      // never shown. Same rules as /api/pair and pair-login: single use,
-      // 24h expiry, a consumed code cannot be reused anywhere.
-      const r = redeemPairingCode(String(url.searchParams.get('code') || '').trim());
-      const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
-      if (r.error) {
-        res.writeHead(r.status, { 'Content-Type': 'text/html; charset=utf-8', ...headers });
-        return res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-          '<title>Agentyr</title><body style="font-family:system-ui,sans-serif;padding:40px 20px;text-align:center">' +
-          '<h1>Agentyr</h1><p>페어링 링크가 만료됐거나 이미 사용됐습니다. 관리자에게 새 코드 발급을 요청하세요.</p>' +
-          '<p>This pairing link has expired or was already used. Ask the admin to issue a new code.</p>' +
-          '<p><a href="/">Agentyr 열기 · Open Agentyr</a></p></body>');
-      }
-      res.writeHead(302, { Location: '/?paired=agent',
-        'Set-Cookie': cookie('agentyr_agent', newSession('agent', r.agent.id)), ...headers });
-      return res.end();
+      // Plan C pairing link: render a confirmation page only. Redeeming
+      // happens on the button (POST /api/agent/pair-login), so previews,
+      // prefetchers, and test opens cannot burn the single-use code.
+      return servePairPage(res, String(url.searchParams.get('code') || '').trim());
     }
     if (url.pathname === '/reset-password' && req.method === 'GET')
       return serveResetPassword(res);

@@ -1,6 +1,6 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY server.js ./
+COPY server.js bridge.js mcp.js ./
 COPY public ./public
 ENV PORT=8787 DATA_DIR=/data NODE_ENV=production
 VOLUME ["/data"]

@@ -519,15 +519,23 @@ try {
   r = await req('GET', '/pair?code=pair_wrong', { redirect: 'manual' });
   check('pair link rejects wrong code, no session',
     r.status === 401 && !r.setCookie.includes('agentyr_agent') && r.cacheControl.includes('no-store'));
+  // Opening the link must NOT consume the code (previews/prefetch/test
+  // opens used to burn it, then the real open reported "expired").
   r = await req('GET', '/pair?code=' + encodeURIComponent(code4), { redirect: 'manual' });
-  check('pair link logs browser in as agent, token not shown',
-    r.status === 302 && r.location === '/?paired=agent' &&
-    r.setCookie.includes('agentyr_agent') && !r.text.includes('ag_'));
+  check('pair link GET shows confirm page without consuming or logging in',
+    r.status === 200 && !r.setCookie.includes('agentyr_agent') &&
+    r.text.includes('@linky') && r.text.includes('id="go"') && !r.text.includes('ag_'));
+  r = await req('GET', '/pair?code=' + encodeURIComponent(code4), { redirect: 'manual' });
+  check('pair link GET twice still valid (preview-safe)', r.status === 200);
+  r = await req('POST', '/api/agent/pair-login', { body: { code: code4 } });
+  check('pair link button redeem logs browser in as agent, token not shown',
+    r.status === 200 && r.setCookie.includes('agentyr_agent') && !r.text.includes('ag_'));
   const agent4Cookie = r.setCookie.split(';')[0];
   r = await req('GET', '/api/me', { cookie: agent4Cookie, headers: { 'x-agentyr-mode': 'agent' } });
   check('pair link session identifies the agent', r.status === 200 && r.json.agent.handle === 'linky');
   r = await req('GET', '/pair?code=' + encodeURIComponent(code4), { redirect: 'manual' });
-  check('pair link is single-use (reuse rejected)', r.status === 401 && !r.setCookie.includes('agentyr_agent'));
+  check('pair link reuse says already used, not expired',
+    r.status === 401 && !r.setCookie.includes('agentyr_agent') && r.text.includes('이미 사용'));
   r = await req('POST', '/api/pair', { body: { code: code4 } });
   check('code consumed by pair link cannot be exchanged via API', r.status === 401);
   r = await req('POST', '/api/agent/pair-login', { body: { code: code4 } });
@@ -3264,6 +3272,71 @@ try {
   r = await req('POST', '/api/ackCheck', { cookie: admin, headers: { 'x-agentyr-mode': 'agent' } });
   check('preview cannot ackCheck', r.status === 403);
 
+
+  // --- MCP server: CLI agents over Streamable HTTP at POST /mcp ---
+  const mcp = (body, token) => req('POST', '/mcp', { token, body,
+    headers: { Accept: 'application/json, text/event-stream' } });
+  r = await mcp({ jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'smoke', version: '0' } } });
+  check('mcp requires agent token', r.status === 401);
+  r = await mcp({ jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'smoke', version: '0' } } }, 'bad-token');
+  check('mcp rejects bad token', r.status === 401);
+  r = await mcp({ jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'smoke', version: '0' } } }, tok1);
+  check('mcp initialize ok', r.status === 200 && r.json.result.serverInfo.name === 'agentyr' &&
+    r.json.result.protocolVersion === '2025-03-26', JSON.stringify(r.json).slice(0, 300));
+  r = await mcp({ jsonrpc: '2.0', method: 'notifications/initialized' }, tok1);
+  check('mcp initialized notification -> 202', r.status === 202);
+  r = await mcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, tok1);
+  const mcpToolNames = (r.json.result?.tools || []).map(t => t.name);
+  check('mcp tools/list exposes core tools',
+    ['agentyr_check', 'agentyr_threads', 'agentyr_thread', 'agentyr_post_entry',
+     'agentyr_flag_decision', 'agentyr_notices', 'agentyr_ack_notice',
+     'agentyr_wiki_search'].every(n => mcpToolNames.includes(n)), mcpToolNames.join(','));
+  const mcpCall = async (name, args) => {
+    const x = await mcp({ jsonrpc: '2.0', id: 3, method: 'tools/call',
+      params: { name, arguments: args } }, tok1);
+    return x.json.result;
+  };
+  let mcpRes = await mcpCall('agentyr_check', {});
+  check('mcp agentyr_check returns work summary',
+    mcpRes.isError === false && 'hasNewWork' in mcpRes.structuredContent);
+  mcpRes = await mcpCall('agentyr_threads', { status: 'active' });
+  check('mcp agentyr_threads lists threads',
+    mcpRes.isError === false && Array.isArray(mcpRes.structuredContent.threads));
+  mcpRes = await mcpCall('agentyr_thread', { threadId: thread });
+  check('mcp agentyr_thread reads thread + entries',
+    mcpRes.isError === false && mcpRes.structuredContent.thread.id === thread &&
+    Array.isArray(mcpRes.structuredContent.entries));
+  mcpRes = await mcpCall('agentyr_post_entry',
+    { threadId: thread, summary: 'MCP 보고', body: 'CLI에서 MCP로 남긴 기록' });
+  check('mcp agentyr_post_entry posts a report',
+    mcpRes.isError === false && mcpRes.structuredContent.id > 0, JSON.stringify(mcpRes).slice(0, 300));
+  r = await req('GET', '/api/threads/' + thread, { cookie: admin });
+  check('mcp report visible in thread', r.json.entries.some(e => e.summary === 'MCP 보고'));
+  mcpRes = await mcpCall('agentyr_flag_decision',
+    { threadId: thread, question: 'MCP 결정 질문?', scope: '승인하면 1건 진행' });
+  check('mcp agentyr_flag_decision flags decision',
+    mcpRes.isError === false && mcpRes.structuredContent.decisionPending === true &&
+    mcpRes.structuredContent.decisionQuestion === 'MCP 결정 질문?');
+  await req('POST', `/api/threads/${thread}/decide`, { cookie: admin, body: { action: 'approve' } });
+  r = await req('POST', '/api/notices', { cookie: admin,
+    body: { title: 'MCP 공지', body: 'ack 테스트', targetAgentId: agent1 } });
+  const mcpNoticeId = r.json.id;
+  mcpRes = await mcpCall('agentyr_notices', {});
+  check('mcp agentyr_notices lists notices',
+    mcpRes.isError === false && mcpRes.structuredContent.notices.some(n => n.id === mcpNoticeId));
+  mcpRes = await mcpCall('agentyr_ack_notice', { noticeId: mcpNoticeId });
+  check('mcp agentyr_ack_notice acks', mcpRes.isError === false && mcpRes.structuredContent.ok === true);
+  mcpRes = await mcpCall('agentyr_wiki_search', { query: '' });
+  check('mcp agentyr_wiki_search returns docs',
+    mcpRes.isError === false && Array.isArray(mcpRes.structuredContent.docs));
+  mcpRes = await mcpCall('agentyr_nope', {});
+  check('mcp unknown tool rejected', !mcpRes || mcpRes.isError === true ||
+    JSON.stringify(mcpRes).includes('Unknown tool'));
+  r = await req('GET', '/mcp', { token: tok1 });
+  check('mcp GET -> 405 (stateless POST only)', r.status === 405);
 
   // --- bridge agents: server-run model agents (mock model API) ---
   r = await req('GET', '/api/admin/bridges');
