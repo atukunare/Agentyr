@@ -2532,6 +2532,62 @@ try {
   r = await req('GET', '/api/threads/' + teamThreadId, { cookie: admin });
   check('workflow: thread is archived after confirmation', r.json.thread.status === 'archived');
   await req('PUT', '/api/threads/' + teamThreadId, { cookie: admin, body: { status: 'active' } });
+  // thread links: research -> content -> tracking chain in one project.
+  const mkThread = async (title, extra = {}) => (await req('POST', '/api/threads',
+    { cookie: admin, body: { projectId: proj, title, ...extra } })).json.id;
+  const researchId = await mkThread('연동 조사');
+  const contentId = await mkThread('연동 콘텐츠', { assigneeAgentIds: [agent2] });
+  const trackingId = await mkThread('연동 성과 추적', { predecessorThreadId: contentId });
+  r = await req('POST', `/api/threads/${contentId}/links`,
+    { cookie: admin, body: { predecessorThreadId: researchId } });
+  check('thread links: predecessor linked, successor blocked + depth',
+    r.status === 201 && r.json.links.predecessors[0].id === researchId &&
+    r.json.links.blockedBy.includes(researchId) && r.json.links.depth === 1 &&
+    r.json.links.successors[0].id === trackingId, JSON.stringify(r.json));
+  r = await req('POST', `/api/threads/${contentId}/links`,
+    { cookie: admin, body: { predecessorThreadId: researchId } });
+  check('thread links: duplicate rejected', r.status === 409);
+  r = await req('POST', `/api/threads/${researchId}/links`,
+    { cookie: admin, body: { predecessorThreadId: trackingId } });
+  check('thread links: cycle rejected', r.status === 409);
+  r = await req('POST', '/api/projects', { cookie: admin, body: { name: '연동 다른 프로젝트' } });
+  const otherProj = r.json.id;
+  const otherThreadId = (await req('POST', '/api/threads',
+    { cookie: admin, body: { projectId: otherProj, title: '다른 프로젝트 스레드' } })).json.id;
+  r = await req('POST', `/api/threads/${contentId}/links`,
+    { cookie: admin, body: { successorThreadId: otherThreadId } });
+  check('thread links: cross-project rejected', r.status === 400);
+  r = await req('POST', `/api/threads/${contentId}/entries`,
+    { token: tok2, body: { kind: 'report', summary: '콘텐츠 초안', body: '조사 대기 중 초안' } });
+  await req('POST', `/api/threads/${researchId}/entries`,
+    { cookie: admin, body: { kind: 'instruction', body: '조사 결과 본문' } });
+  r = await req('GET', '/api/threads/' + trackingId, { cookie: admin });
+  check('thread links: tracking depth 2, predecessor progress visible',
+    r.json.thread.links.depth === 2 &&
+    r.json.thread.links.predecessors[0].id === contentId &&
+    r.json.thread.links.predecessors[0].lastSummary === '콘텐츠 초안' &&
+    r.json.thread.links.blockedBy.includes(contentId), JSON.stringify(r.json.thread.links));
+  r = await req('GET', '/api/threads?project_id=' + proj, { cookie: admin });
+  check('thread links: list carries chain state for tree display',
+    r.json.threads.find(x => x.id === contentId)?.links.depth === 1 &&
+    r.json.threads.find(x => x.id === researchId)?.links.successors[0].id === contentId);
+  // Completing the predecessor notifies the successor assignee with result.
+  r = await req('PUT', '/api/threads/' + researchId, { cookie: admin, body: { status: 'done' } });
+  check('thread links: predecessor completes (archived)', r.status === 200 &&
+    r.json.thread.status === 'archived');
+  r = await req('GET', '/api/check', { token: tok2 });
+  check('thread links: successor assignee notified with predecessor result',
+    r.json.pending.notices.some(n => n.title.includes('선행 스레드 완료') &&
+      n.body.includes('조사 결과 본문') && n.body.includes('연동 콘텐츠')),
+    JSON.stringify(r.json.pending.notices.map(n => n.title)));
+  r = await req('GET', '/api/threads/' + contentId, { cookie: admin });
+  check('thread links: successor ready after predecessor done',
+    r.json.thread.links.ready === true && r.json.thread.links.blockedBy.length === 0 &&
+    r.json.thread.links.predecessors[0].completed === true);
+  const contentLinkId = r.json.thread.links.predecessors[0].linkId;
+  r = await req('DELETE', `/api/threads/${contentId}/links/${contentLinkId}`, { cookie: admin });
+  check('thread links: unlink removes predecessor',
+    r.status === 200 && r.json.links.predecessors.length === 0);
   r = await req('GET', '/api/teams', { token: tok1 });
   check('workflow: leader sees performance scores for distribution',
     r.status === 200 && r.json.performance[agent2] && r.json.performance[agent2].score >= 0);
@@ -3089,6 +3145,10 @@ try {
     r.text.includes('그 외 MCP 지원 에이전트 연결 방법') &&
     !r.text.includes('preset-section') && !r.text.includes('presetCard') &&
     !r.text.includes('bridgeModal') && !r.text.includes('data-connector="models"'));
+  check('project page renders linked thread chains indented with connector + link modal',
+    r.text.includes('thread-node') && r.text.includes('openThreadLinks') &&
+    r.text.includes('threadLinkBlocked') && r.text.includes('연동 스레드') &&
+    r.text.includes('선행 완료 · 시작 가능'));
   r = await req('GET', '/style.css');
   check('style.css matches current shell spec', r.status === 200 &&
     r.text.includes('grid-template-rows:60px minmax(0,1fr) 38px') &&
@@ -3096,6 +3156,7 @@ try {
     !r.text.includes('.context{') && r.text.includes('.dash-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))') &&
     r.text.includes('.dash-overview .ctx-sec:last-child{display:flex;flex-direction:column}') &&
     r.text.includes('.ctx-wiki-btn{width:100%;min-height:38px;margin-top:auto') &&
+    r.text.includes('.thread-node.linked') && r.text.includes('border-bottom-left-radius:10px') &&
     r.text.includes('#main{padding:22px 28px 72px;width:100%}') &&
     r.text.includes('#main>*{width:100%;max-width:1320px;margin-left:auto;margin-right:auto}') &&
     !r.text.includes('#main{max-width:1320px') &&
@@ -3416,7 +3477,7 @@ try {
   check('mcp tools/list exposes core tools',
     ['agentyr_check', 'agentyr_threads', 'agentyr_thread', 'agentyr_post_entry',
      'agentyr_flag_decision', 'agentyr_notices', 'agentyr_ack_notice',
-     'agentyr_wiki_search'].every(n => mcpToolNames.includes(n)), mcpToolNames.join(','));
+     'agentyr_wiki_search', 'agentyr_link_thread'].every(n => mcpToolNames.includes(n)), mcpToolNames.join(','));
   const mcpCall = async (name, args) => {
     const x = await mcp({ jsonrpc: '2.0', id: 3, method: 'tools/call',
       params: { name, arguments: args } }, tok1);

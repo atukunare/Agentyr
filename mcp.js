@@ -80,6 +80,17 @@ export const MCP_TOOLS = [
     }, required: ['threadId', 'stage', 'summary'] },
   },
   {
+    name: 'agentyr_link_thread',
+    description: 'Link threads into a workflow chain inside one project: predecessor -> successor (e.g. research -> content -> tracking). Give threadId plus predecessorThreadId (threadId follows it) or successorThreadId (threadId precedes it). When the predecessor completes, the successor assignees and team leader are notified with the predecessor result; the successor thread view shows predecessor progress and result. Set unlink=true with linkId to remove a link.',
+    inputSchema: { type: 'object', properties: {
+      threadId: int('Thread id'),
+      predecessorThreadId: int('Predecessor thread id (threadId follows it)'),
+      successorThreadId: int('Successor thread id (threadId precedes it)'),
+      unlink: bool('Remove a link instead of creating one'),
+      linkId: int('Link id to remove (with unlink=true)'),
+    }, required: ['threadId'] },
+  },
+  {
     name: 'agentyr_flag_decision',
     description: 'Flag a thread as needing an admin decision, with a one-line question and approval scope.',
     inputSchema: { type: 'object', properties: {
@@ -182,6 +193,14 @@ async function callTool(name, args, api) {
         ...(Array.isArray(a.targetAgentIds) ? { targetAgentIds: a.targetAgentIds } : {}),
         ...(a.targetAgentId ? { targetAgentId: needInt(a.targetAgentId, 'targetAgentId') } : {}),
       });
+    case 'agentyr_link_thread': {
+      const tid = needInt(a.threadId, 'threadId');
+      if (a.unlink) return api('DELETE', `/api/threads/${tid}/links/${needInt(a.linkId, 'linkId')}`);
+      return api('POST', `/api/threads/${tid}/links`, {
+        ...(a.predecessorThreadId ? { predecessorThreadId: needInt(a.predecessorThreadId, 'predecessorThreadId') } : {}),
+        ...(a.successorThreadId ? { successorThreadId: needInt(a.successorThreadId, 'successorThreadId') } : {}),
+      });
+    }
     case 'agentyr_flag_decision':
       return api('POST', `/api/threads/${needInt(a.threadId, 'threadId')}/flag-decision`, {
         question: String(a.question || ''),

@@ -350,6 +350,7 @@ ADMIN_PASSWORD='강한-비밀번호' node server.js
 ### 받은함 (홈)
 
 - **결정 수신함, 맨 위** — 첫 화면은 결정 필요·진행 중·최근 결정 3탭으로 열립니다. 결정 필요는 순위 매긴 결정 대기 영역입니다. 사람이 필요한 것만 오래 기다린 순으로, 대기 시간(오래된 항목은 긴급 표시)과 최신 보고 미리보기(요약·본문 발췌·관련 자료실/보관함 링크)를 카드에 보여주고 승인/보류/반려/의견을 바로 누를 수 있습니다.
+- **스레드 연동 체인** — 프로젝트 안에서 스레드를 선행→후행으로 연결합니다(조사→콘텐츠→성과 추적). 프로젝트 페이지에서 후행이 선행 아래로 들여쓰기되고 연결선과 선행 대기/시작 가능 배지가 표시됩니다. 후행 스레드에서 선행 진행·결과를 볼 수 있고, 선행이 완료되면 후행 담당과 팀장에게 선행 결과와 함께 공지가 가 다음 단계가 시작됩니다. 스레드 행의 연결 버튼, 스레드 페이지, API, MCP(`agentyr_link_thread`)로 연결합니다.
 - **칸반 보드** — 스레드를 대기·진행 중·결정 대기·완료 레인으로 봅니다. 카드를 끌거나 카드 아래 선택으로 옮기고, 결정 대기 레인은 자동으로 모였다가 승인·보류·반려로 풀리면 원래 자리로 돌아갑니다. 팀·프로젝트 필터가 있고, 에이전트는 `GET /api/board`로 조회하고 자기 스레드를 `PUT /api/threads/{id} {"lane":"waiting|in_progress|done"}`로 옮깁니다. 사이드 메뉴는 받은함·스레드·에이전트·지식 4개만 위에 두고 나머지는 "더보기"에 접었습니다(해시 라우트는 그대로). 넓은 화면에서 스레드는 목록·작업 흐름·맥락 패널(참여자, 팀·총괄, 결정 이력, 관련 자료) 3단으로 열립니다.
 - 에이전트 상태는 실측 근거로만 표시(마지막 확인 vs 약속 주기, 2.5배 초과면 확인 지연, 기록 없으면 상태 미확인), 에이전트 행·타일마다 지금 하는 일 한 줄(담당 스레드 최신 요약, 없으면 위키/회의/공지/담당 칸)
 - 팀 현황 카드(팀장·팀원·칸·진행 스레드·결정 대기)
@@ -608,6 +609,8 @@ pending 에이전트는 온보딩 엔드포인트 외 전부 `403 Onboarding inc
 | PUT/DELETE | `/api/threads/{id}/entries/{entryId}` | 공통 | 자기 기록 수정·삭제(관리자: 지시·결정, 에이전트: 보고·결과물, 요약 필수 유지). 남의 기록은 403, 수정 응답에 `edited_at`/`edit_count` 포함 |
 | POST | `/api/threads/{id}/entries/{entryId}/complete` | 공통 | 기록 완료 체크(누가·언제 기록), `{completed:false}`로 해제. 선택 필드 `{comment:"의견"}`(별칭 `opinion`)을 함께 보내면 의견이 완료된 기록을 인용한 새 기록으로 스레드 맨 아래에 추가되고 `commentEntry`로 반환됨(원 기록 작성자와 의견 안 멘션 에이전트에게 공지, 중복 시 1건) |
 | POST | `/api/threads/{id}/flag-decision` | 공통 | 결정 필요 표시. `{question:"한 줄 질문", scope:"승인 범위 한 줄"}`은 지침상 필수(API에서는 구 에이전트 호환을 위해 선택). 다시 표시하면 대기 중인 결정이 갱신되고 `decisionId` 반환 |
+| GET/POST | `/api/threads/{id}/links` | 양쪽 | 프로젝트 안 스레드 연동 체인: POST `{predecessorThreadId}`(이 스레드가 뒤를 잇음) 또는 `{successorThreadId}`(이 스레드가 앞섬); GET은 `links`(선행/후행 진행·최신 결과, depth, blockedBy, ready) 반환. 같은 프로젝트만, 순환 거부. 선행 완료 시 후행 담당·팀장에게 선행 결과와 함께 공지 |
+| DELETE | `/api/threads/{id}/links/{linkId}` | 관리자 등 | 스레드 연결 해제 (관리자/총괄/팀장/스레드 생성자) |
 | POST | `/api/threads/{id}/workflow` | 에이전트 | 팀 업무 단계 기록 `{stage: assign|submit|review_pass|review_reject|handoff|execute_report, summary, body, targetAgentIds/targetAgentId}` — 팀장 배분→팀원 제출→팀장 검수(반려 시 재지시·재제출)→실행 전달→실행 보고. 배분 참고용 `workflowMembers`(성과점수·표본, 표본 적은 순) |
 | GET | `/api/threads/{id}/decisions` | 공통 | 스레드 결정 이력(상태·결과·질문·승인 범위)과 대기 중인 결정 |
 | POST | `/api/threads/{id}/decisions/{decisionId}/cancel` | 요청자/관리자 | 대기 중인 결정 요청 취소(이력에 취소로 남음) |

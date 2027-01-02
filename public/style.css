@@ -2393,3 +2393,15 @@ html[data-mode=dark] .palette-pair [data-half=dark][aria-pressed=true]{box-shado
 @media(max-width:940px){.home-grid .pane-divider{display:none}}
 .mcp-apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:12px 0}
 .mcp-apps .btn{justify-content:center;padding:12px}
+/* Thread link chains: successor indented under predecessor, connector line. */
+.thread-node{position:relative}
+.thread-node.linked{margin-left:calc(var(--link-depth,1)*26px)}
+.thread-node.linked::before{content:'';position:absolute;left:-15px;top:-14px;height:calc(50% + 14px);width:15px;border-left:2px solid var(--line);border-bottom:2px solid var(--line);border-bottom-left-radius:10px;pointer-events:none}
+.project-group .thread-node:last-child .threadrow{border-radius:0 0 9px 9px}
+.thread-link-btn{flex:none}
+.thread-links-card{margin:10px 0;padding:12px 14px;display:grid;gap:8px}
+.thread-link-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.thread-link-title{background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:left}
+.thread-link-title:hover{text-decoration:underline}
+.thread-link-result{flex-basis:100%;margin-left:4px}
+@media(max-width:640px){.thread-node.linked{margin-left:calc(var(--link-depth,1)*16px)}}

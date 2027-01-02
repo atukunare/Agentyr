@@ -258,6 +258,24 @@ addColumn('entries', 'mentions_notified', 'INTEGER DEFAULT 0');
 // assign/handoff), so the whole chain stays visible in the thread timeline.
 addColumn('entries', 'workflow_stage', 'TEXT');
 addColumn('entries', 'workflow_target_agent_id', 'INTEGER');
+// Thread links (2027-01-02, Park): inside one project, threads chain into
+// a workflow — predecessor -> successor (research -> content -> tracking).
+// The successor sees the predecessor's progress/result, and when the
+// predecessor completes, the successor's assignees + team leader get a
+// notice to start. notified_at makes that notice fire once per completion
+// (cleared when the predecessor is reopened).
+db.exec(`CREATE TABLE IF NOT EXISTS thread_links(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  predecessor_thread_id INTEGER NOT NULL,
+  successor_thread_id INTEGER NOT NULL,
+  created_by TEXT, created_by_agent_id INTEGER,
+  notified_at TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(predecessor_thread_id, successor_thread_id))`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_thread_links_pred
+  ON thread_links(predecessor_thread_id)`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_thread_links_succ
+  ON thread_links(successor_thread_id)`);
 // Thread creator identity for delete permission: admin, or the agent who
 // created the thread. Older rows only kept the creator name; backfill when
 // that name matches exactly one agent (and is not the admin's name).
@@ -2222,7 +2240,155 @@ function maybeAutoArchiveThread(tid, reason) {
   if (activeOrders) return false;
   db.prepare(`UPDATE threads SET status='archived', lane='done',
     updated_at=datetime('now') WHERE id=?`).run(tid);
+  notifySuccessorsOnComplete(tid, null, null);
   return true;
+}
+// ---- thread links: predecessor -> successor workflow chains ----
+// Completed = done, or auto/manual archived as done (not swept up by a
+// project archive, which keeps the previous status for restore).
+function threadCompleted(t) {
+  return !!t && (t.status === 'done' ||
+    (t.status === 'archived' && t.lane === 'done' && !t.archived_via_project_id));
+}
+function threadLinkCounterpart(t) {
+  if (!t) return null;
+  const last = db.prepare(`SELECT id,summary,substr(body,1,800) body,author,created_at
+    FROM entries WHERE thread_id=? ORDER BY id DESC LIMIT 1`).get(t.id);
+  const wf = t.team_id ? workflowState(t) : null;
+  return { id: t.id, title: t.title, status: t.status, lane: t.lane,
+    team_id: t.team_id ?? null, team: teamRef(t.team_id),
+    completed: threadCompleted(t), updated_at: t.updated_at,
+    workflowStage: wf?.stage || null,
+    workflowLabel: wf?.label || null, workflowLabelEn: wf?.labelEn || null,
+    lastSummary: last?.summary || null, lastBody: last?.body || null,
+    lastAuthor: last?.author || null, lastEntryAt: last?.created_at || null,
+    lastEntryId: last?.id || null, ...linkFields(threadPath(t.id)) };
+}
+// Attach {predecessors, successors, depth, blockedBy, ready} to thread rows.
+// Depth = longest predecessor chain, for the indented tree display.
+function attachThreadLinks(rows) {
+  const list = Array.isArray(rows) ? rows : [rows];
+  if (!list.length) return rows;
+  const all = db.prepare('SELECT * FROM thread_links ORDER BY id').all();
+  const predsOf = new Map(), succsOf = new Map();
+  for (const l of all) {
+    if (!predsOf.has(l.successor_thread_id)) predsOf.set(l.successor_thread_id, []);
+    predsOf.get(l.successor_thread_id).push(l);
+    if (!succsOf.has(l.predecessor_thread_id)) succsOf.set(l.predecessor_thread_id, []);
+    succsOf.get(l.predecessor_thread_id).push(l);
+  }
+  const depthMemo = new Map();
+  const depthOf = (tid, seen = new Set()) => {
+    if (depthMemo.has(tid)) return depthMemo.get(tid);
+    if (seen.has(tid)) return 0;
+    seen.add(tid);
+    const preds = predsOf.get(tid) || [];
+    const d = preds.length
+      ? 1 + Math.max(...preds.map(l => depthOf(l.predecessor_thread_id, seen))) : 0;
+    depthMemo.set(tid, d);
+    return d;
+  };
+  const threadById = (id) => db.prepare('SELECT * FROM threads WHERE id=?').get(id);
+  for (const r of list) {
+    const predecessors = (predsOf.get(r.id) || []).map(l => ({
+      linkId: l.id, ...threadLinkCounterpart(threadById(l.predecessor_thread_id)) }))
+      .filter(x => x.id);
+    const successors = (succsOf.get(r.id) || []).map(l => ({
+      linkId: l.id, ...threadLinkCounterpart(threadById(l.successor_thread_id)) }))
+      .filter(x => x.id);
+    const blockedBy = predecessors.filter(x => !x.completed);
+    r.links = { predecessors, successors, depth: depthOf(r.id),
+      blockedBy: blockedBy.map(x => x.id),
+      ready: predecessors.length > 0 && blockedBy.length === 0 && !threadCompleted(r) };
+  }
+  return rows;
+}
+// Predecessor completed -> tell each successor's assignees and team leader
+// to start, with the predecessor's latest result in the notice. Once per
+// completion: notified_at is stamped, and cleared if the predecessor is
+// reopened so a second completion notifies again.
+function notifySuccessorsOnComplete(tid, actorName, actorAgentId) {
+  const pred = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+  if (!pred || !threadCompleted(pred)) return 0;
+  const links = db.prepare(`SELECT * FROM thread_links
+    WHERE predecessor_thread_id=? AND notified_at IS NULL`).all(tid);
+  if (!links.length) return 0;
+  const last = db.prepare(`SELECT id,summary,substr(body,1,1200) body,author
+    FROM entries WHERE thread_id=? ORDER BY id DESC LIMIT 1`).get(tid);
+  let sent = 0;
+  for (const l of links) {
+    const succ = db.prepare('SELECT * FROM threads WHERE id=?').get(l.successor_thread_id);
+    db.prepare("UPDATE thread_links SET notified_at=datetime('now') WHERE id=?").run(l.id);
+    if (!succ || threadCompleted(succ)) continue;
+    const recipients = new Set(
+      (threadAssigneeMap([succ.id]).get(succ.id) || []).map(a => a.id));
+    const leaderId = succ.team_id
+      ? db.prepare('SELECT leader_agent_id FROM teams WHERE id=?').get(succ.team_id)?.leader_agent_id
+      : null;
+    if (leaderId) recipients.add(leaderId);
+    for (const id of recipients) {
+      if (id === actorAgentId) continue;
+      db.prepare("INSERT INTO notices(title,body,kind,target_agent_id,created_by) VALUES(?,?, 'assignment', ?, ?)")
+        .run(`선행 스레드 완료 · Predecessor done: ${pred.title} → ${succ.title}`,
+          `선행 스레드가 완료됐습니다. 그 결과를 가지고 후행 스레드를 시작해 주세요.\n` +
+          `The predecessor thread is complete. Start the successor thread using its result.\n` +
+          `- 선행 (predecessor): [[thread:${pred.id}]] ${pred.title}\n` +
+          `- 후행 (successor): [[thread:${succ.id}]] ${succ.title}` +
+          (last ? `\n- 선행 결과 (predecessor result): ${last.summary || ''}` +
+            (last.body ? `\n${last.body}` : '') +
+            `\n- 결과 기록 (result record): [[thread:${pred.id}/${last.id}]]` : ''),
+          id, actorName || 'admin');
+      sent++;
+    }
+  }
+  return sent;
+}
+// Who may link/unlink: admin, chief, either thread's team leader or creator.
+function canManageThreadLink(me, a, b) {
+  if (me.role === 'admin') return true;
+  if (me.role !== 'agent') return false;
+  if (isChief(me.agent.id)) return true;
+  for (const t of [a, b]) {
+    if (t.created_by_agent_id === me.agent.id) return true;
+    if (t.team_id && db.prepare('SELECT 1 FROM teams WHERE id=? AND leader_agent_id=?')
+      .get(t.team_id, me.agent.id)) return true;
+  }
+  return false;
+}
+// Validate + insert one predecessor -> successor link. Returns {link} or
+// {error, code}. Same project only, no self-link, no duplicates, no cycles.
+function createThreadLink(predId, succId, me) {
+  const pred = db.prepare('SELECT * FROM threads WHERE id=?').get(predId);
+  const succ = db.prepare('SELECT * FROM threads WHERE id=?').get(succId);
+  if (!pred) return { code: 404, error: 'no predecessor thread: ' + predId };
+  if (!succ) return { code: 404, error: 'no successor thread: ' + succId };
+  if (predId === succId) return { code: 400, error: 'a thread cannot link to itself' };
+  if (!pred.project_id || pred.project_id !== succ.project_id)
+    return { code: 400, error: 'linked threads must be in the same project' };
+  if (!canManageThreadLink(me, pred, succ))
+    return { code: 403, error: 'only the admin, chief, a team leader, or a thread creator can link threads' };
+  if (db.prepare(`SELECT id FROM thread_links
+      WHERE predecessor_thread_id=? AND successor_thread_id=?`).get(predId, succId))
+    return { code: 409, error: 'already linked' };
+  // Cycle check: succ must not already reach pred through successors.
+  const seen = new Set([succId]), queue = [succId];
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const r of db.prepare(
+      'SELECT successor_thread_id id FROM thread_links WHERE predecessor_thread_id=?').all(cur)) {
+      if (r.id === predId) return { code: 409, error: 'link would create a cycle' };
+      if (!seen.has(r.id)) { seen.add(r.id); queue.push(r.id); }
+    }
+  }
+  const author = me.role === 'admin' ? adminDisplayName() : me.agent.name;
+  const id = Number(db.prepare(`INSERT INTO thread_links
+      (predecessor_thread_id,successor_thread_id,created_by,created_by_agent_id)
+      VALUES(?,?,?,?)`)
+    .run(predId, succId, author, me.role === 'agent' ? me.agent.id : null).lastInsertRowid);
+  // Linking to an already-completed predecessor starts the successor now.
+  if (threadCompleted(pred))
+    notifySuccessorsOnComplete(predId, author, me.role === 'agent' ? me.agent.id : null);
+  return { link: { id, predecessorThreadId: predId, successorThreadId: succId } };
 }
 // ---- team workflow (assign -> submit -> review -> handoff -> execute) ----
 // The leader never does the work alone: they split it among members
@@ -2598,6 +2764,7 @@ function attachThreadAssignees(rows) {
   for (const r of list) if (r.team_id)
     r.workflow = wf.get(r.id) || { stage: 'none', label: WORKFLOW_LABELS.none[0],
       labelEn: WORKFLOW_LABELS.none[1], reworkCount: 0, history: [] };
+  attachThreadLinks(list);
   return rows;
 }
 // Accepts assigneeAgentIds (array, multi-select) or the legacy single
@@ -5371,6 +5538,10 @@ async function api(req, res, url) {
         (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
       db.prepare(`DELETE FROM standing_orders WHERE thread_id IN
         (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids);
+      db.prepare(`DELETE FROM thread_links WHERE predecessor_thread_id IN
+        (SELECT id FROM threads WHERE project_id IN (${marks}))
+        OR successor_thread_id IN
+        (SELECT id FROM threads WHERE project_id IN (${marks}))`).run(...ids, ...ids);
       db.prepare(`DELETE FROM threads WHERE project_id IN (${marks})`).run(...ids);
       db.prepare(`UPDATE wiki_docs SET project_id=NULL WHERE project_id IN (${marks})`).run(...ids);
       db.prepare(`UPDATE deliverables SET project_id=NULL WHERE project_id IN (${marks})`).run(...ids);
@@ -5513,7 +5684,21 @@ async function api(req, res, url) {
         bodyText: String(body.body), entryId: Number(firstInfo.lastInsertRowid),
         mentionKind: body.mentionKind ?? body.mentionType ?? null });
     }
-    return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id), lane: body.lane || 'in_progress' });
+    // Optional chain link at creation: predecessorThreadId (this thread
+    // follows it) or successorThreadId (this thread precedes it).
+    let link = null;
+    const predRaw = body.predecessorThreadId ?? body.predecessor_thread_id;
+    const succRaw = body.successorThreadId ?? body.successor_thread_id;
+    if (predRaw != null && predRaw !== '') {
+      const r = createThreadLink(Number(predRaw), tid, me);
+      if (r.error) return send(res, r.code, { error: r.error, id: tid, ...linkFields(threadPath(tid)) });
+      link = r.link;
+    } else if (succRaw != null && succRaw !== '') {
+      const r = createThreadLink(tid, Number(succRaw), me);
+      if (r.error) return send(res, r.code, { error: r.error, id: tid, ...linkFields(threadPath(tid)) });
+      link = r.link;
+    }
+    return send(res, 201, { id: tid, ...linkFields(threadPath(tid)), assigneeAgentIds: assigneeIds, teamId: teamSel?.id ?? null, team: teamRef(teamSel?.id), lane: body.lane || 'in_progress', link });
   }
 
   // --- standing orders: a thread's recurring-work registry (2.0 step 4).
@@ -5647,6 +5832,43 @@ async function api(req, res, url) {
         return send(res, 200, { ok: true, deleted: { id: oid, threadId: tid },
           standingOrders: threadStandingOrders(tid, me) });
       }
+    }
+    return send(res, 405, { error: 'method not allowed' });
+  }
+  // --- thread links: predecessor -> successor chains inside a project ---
+  const linkMatch = /^\/api\/threads\/(\d+)\/links(?:\/(\d+))?$/.exec(p);
+  if (linkMatch) {
+    if (!needAny()) return;
+    const tid = Number(linkMatch[1]);
+    const t = db.prepare('SELECT * FROM threads WHERE id=?').get(tid);
+    if (!t) return send(res, 404, { error: 'no thread' });
+    if (!linkMatch[2] && method === 'GET') {
+      const row = attachThreadLinks([{ ...t }])[0];
+      return send(res, 200, { id: tid, links: row.links, ...linkFields(threadPath(tid)) });
+    }
+    if (!linkMatch[2] && method === 'POST') {
+      const predRaw = body.predecessorThreadId ?? body.predecessor_thread_id ?? body.predecessorId;
+      const succRaw = body.successorThreadId ?? body.successor_thread_id ?? body.successorId;
+      if ((predRaw == null) === (succRaw == null))
+        return send(res, 400, { error: 'send predecessorThreadId (this thread follows it) or successorThreadId (this thread precedes it)' });
+      const r = predRaw != null
+        ? createThreadLink(Number(predRaw), tid, me)
+        : createThreadLink(tid, Number(succRaw), me);
+      if (r.error) return send(res, r.code, { error: r.error });
+      const row = attachThreadLinks([{ ...db.prepare('SELECT * FROM threads WHERE id=?').get(tid) }])[0];
+      return send(res, 201, { ok: true, link: r.link, links: row.links, id: tid, ...linkFields(threadPath(tid)) });
+    }
+    if (linkMatch[2] && method === 'DELETE') {
+      const link = db.prepare(`SELECT * FROM thread_links WHERE id=?
+        AND (predecessor_thread_id=? OR successor_thread_id=?)`).get(Number(linkMatch[2]), tid, tid);
+      if (!link) return send(res, 404, { error: 'no link' });
+      const a = db.prepare('SELECT * FROM threads WHERE id=?').get(link.predecessor_thread_id);
+      const b = db.prepare('SELECT * FROM threads WHERE id=?').get(link.successor_thread_id);
+      if (!canManageThreadLink(me, a, b))
+        return send(res, 403, { error: 'only the admin, chief, a team leader, or a thread creator can unlink threads' });
+      db.prepare('DELETE FROM thread_links WHERE id=?').run(link.id);
+      const row = attachThreadLinks([{ ...db.prepare('SELECT * FROM threads WHERE id=?').get(tid) }])[0];
+      return send(res, 200, { ok: true, deleted: { id: link.id }, links: row.links, id: tid, ...linkFields(threadPath(tid)) });
     }
     return send(res, 405, { error: 'method not allowed' });
   }
@@ -5870,6 +6092,15 @@ async function api(req, res, url) {
           me.role === 'agent' ? me.agent.id : null,
           assignees ? assignees.ids.filter(id => !beforeIds.includes(id)) : []);
       const updated = db.prepare('SELECT t.*, pr.name project_name, pr.demo_key project_demo_key FROM threads t LEFT JOIN projects pr ON pr.id=t.project_id WHERE t.id=?').get(tid);
+      // Chain linkage: completing this thread calls its successors;
+      // reopening it re-arms the completion notice for next time.
+      if (!threadCompleted(t) && threadCompleted(updated))
+        notifySuccessorsOnComplete(tid,
+          me.role === 'admin' ? adminDisplayName() : me.agent.name,
+          me.role === 'agent' ? me.agent.id : null);
+      else if (threadCompleted(t) && !threadCompleted(updated))
+        db.prepare(`UPDATE thread_links SET notified_at=NULL
+          WHERE predecessor_thread_id=?`).run(tid);
       return send(res, 200, { ok: true, thread: attachThreadAssignees(updated) });
     }
     if (threadMatch[2] === '/flag-decision' && method === 'POST') {
@@ -6386,6 +6617,8 @@ async function api(req, res, url) {
         db.prepare('DELETE FROM entries WHERE thread_id=?').run(tid);
         db.prepare('DELETE FROM decisions WHERE thread_id=?').run(tid);
         db.prepare('DELETE FROM standing_orders WHERE thread_id=?').run(tid);
+        db.prepare(`DELETE FROM thread_links
+          WHERE predecessor_thread_id=? OR successor_thread_id=?`).run(tid, tid);
         // Archive items, files, and wiki docs stay; only their link to this
         // thread is dropped (archive source refs, meeting decision links).
         for (const d of db.prepare('SELECT id,source_ref FROM deliverables WHERE source_ref LIKE ?')
