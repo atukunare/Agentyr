@@ -94,6 +94,27 @@ export function initBridge(deps) {
       a.status agent_status, a.last_checked_at FROM bridge_agents b
     JOIN agents a ON a.id=b.agent_id ORDER BY b.agent_id`).all().map(bridgeView);
 
+  // The API URL field must hold a URL, never a key. A key pasted there is
+  // stored in plain text, shown back in the form, and breaks every call
+  // with a URL parse error, so refuse it at save time (create and update).
+  const KEY_LIKE = /^(AIza[0-9A-Za-z_-]{10,}|sk-[0-9A-Za-z_-]{10,}|sk-ant-[0-9A-Za-z_-]{10,}|xai-[0-9A-Za-z_-]{10,}|gsk_[0-9A-Za-z_-]{10,}|gh[pousr]_[0-9A-Za-z]{10,}|AKIA[0-9A-Z]{12,})$/;
+  function baseUrlError(value) {
+    const v = String(value ?? '').trim();
+    if (!v) return null; // blank = provider default
+    const hint = 'API 주소 칸에는 주소만 넣으세요. 키는 API 키 칸에 넣고, 주소 칸은 비워 두면 기본값을 씁니다. '
+      + '(baseUrl must be an http(s) URL, not an API key; leave it blank for the default)';
+    if (KEY_LIKE.test(v) || /\s/.test(v)) return hint;
+    let u;
+    try { u = new URL(v); } catch { return hint; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return hint;
+    if (!u.hostname || (!u.hostname.includes('.') && u.hostname !== 'localhost')) return hint;
+    // No credentials or key material riding in the URL either.
+    if (u.username || u.password) return hint;
+    for (const k of u.searchParams.keys())
+      if (/^(key|api[_-]?key|token|access[_-]?token)$/i.test(k)) return hint;
+    return null;
+  }
+
   function cleanConfig(body, cur = {}) {
     const provider = PROVIDERS[body.provider] ? body.provider : (cur.provider || 'gemini');
     const num = (v, d, lo, hi) => {
@@ -113,20 +134,48 @@ export function initBridge(deps) {
     const handle = String(body.handle || '').trim().replace(/^@/, '');
     if (!name || !handle) return { status: 400, error: 'name and handle required' };
     if (!/^[A-Za-z0-9_.-]+$/.test(handle)) return { status: 400, error: 'handle: letters, digits, _ . - only' };
+    const urlErr = baseUrlError(body.baseUrl);
+    if (urlErr) return { status: 400, error: urlErr };
     const cfg = cleanConfig(body);
     const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+    const role = String(body.role || '').trim().slice(0, 200);
+    const intro = `Bridge agent (${PROVIDERS[cfg.provider].label} API, run by this server every ${cfg.intervalMinutes} minutes).`;
     let agentId;
-    try {
-      const info = db.prepare(`INSERT INTO agents(name,handle,role,avatar,capabilities,status,
-          token_hash,connection_type,interval_minutes,intro,intro_done,canary_ack_at,
-          skills_required,self_check_required,token_legacy)
-        VALUES(?,?,?,?,?,'active',NULL,'bridge',?,?,1,?,0,0,0)`)
-        .run(name, handle, String(body.role || '').trim().slice(0, 200), 'muse',
-          JSON.stringify(['periodic', 'autoExecute']), cfg.intervalMinutes,
-          `Bridge agent (${PROVIDERS[cfg.provider].label} API, run by this server every ${cfg.intervalMinutes} minutes).`,
-          nowIso());
-      agentId = Number(info.lastInsertRowid);
-    } catch { return { status: 400, error: 'handle already exists' }; }
+    let reused = false;
+    // Deleting a bridge keeps the agent row (its records stay) with status
+    // 'pending', so the handle is still taken. Re-adding the same handle
+    // must re-attach the bridge to that agent instead of failing with
+    // "handle already exists". Same for a still-pending agent created from
+    // a preset. An active non-bridge agent keeps its handle: never hijack.
+    const existing = db.prepare('SELECT * FROM agents WHERE lower(handle)=lower(?)').get(handle);
+    if (existing) {
+      if (bridgeRow(existing.id))
+        return { status: 400, error: `bridge already connected for @${existing.handle}; edit it instead of adding again` };
+      if (existing.connection_type !== 'bridge' && existing.status === 'active')
+        return { status: 400, error: 'handle already exists' };
+      agentId = existing.id;
+      reused = true;
+      db.prepare(`UPDATE agents SET name=?,role=?,status='active',token_hash=NULL,
+          connection_type='bridge',interval_minutes=?,capabilities=?,intro=?,
+          intro_done=1,canary_ack_at=COALESCE(canary_ack_at,?),
+          skills_required=0,self_check_required=0,token_legacy=0 WHERE id=?`)
+        .run(name, role || existing.role || '', cfg.intervalMinutes,
+          JSON.stringify(['periodic', 'autoExecute']), intro, nowIso(), agentId);
+      // Any pairing code / web session from before the delete dies here.
+      try { db.prepare('DELETE FROM pairing_codes WHERE agent_id=? AND used_at IS NULL').run(agentId); } catch {}
+      try { db.prepare("DELETE FROM web_sessions WHERE role='agent' AND agent_id=?").run(agentId); } catch {}
+    } else {
+      try {
+        const info = db.prepare(`INSERT INTO agents(name,handle,role,avatar,capabilities,status,
+            token_hash,connection_type,interval_minutes,intro,intro_done,canary_ack_at,
+            skills_required,self_check_required,token_legacy)
+          VALUES(?,?,?,?,?,'active',NULL,'bridge',?,?,1,?,0,0,0)`)
+          .run(name, handle, role, 'muse',
+            JSON.stringify(['periodic', 'autoExecute']), cfg.intervalMinutes,
+            intro, nowIso());
+        agentId = Number(info.lastInsertRowid);
+      } catch { return { status: 400, error: 'handle already exists' }; }
+    }
     // Watermarks start at "now": a new bridge must not burn its first model
     // call on every historical broadcast notice and old thread record.
     db.prepare(`INSERT INTO bridge_agents(agent_id,provider,base_url,api_key,model,
@@ -135,13 +184,17 @@ export function initBridge(deps) {
         COALESCE((SELECT MAX(id) FROM notices),0))`)
       .run(agentId, cfg.provider, cfg.baseUrl, apiKey, cfg.model, cfg.intervalMinutes,
         cfg.dailyCap, cfg.rolePrompt, cfg.enabled ? 1 : 0);
-    recordCheck(agentId, 'bridge-created');
-    return { status: 201, bridge: bridgeView(bridgeRow(agentId)) };
+    recordCheck(agentId, reused ? 'bridge-reconnected' : 'bridge-created');
+    return { status: reused ? 200 : 201, reused, bridge: bridgeView(bridgeRow(agentId)) };
   }
 
   function updateBridge(agentId, body) {
     const cur = bridgeRow(agentId);
     if (!cur) return { status: 404, error: 'no bridge agent' };
+    if (body.baseUrl !== undefined) {
+      const urlErr = baseUrlError(body.baseUrl);
+      if (urlErr) return { status: 400, error: urlErr };
+    }
     const cfg = cleanConfig(body, cur);
     let apiKey = cur.api_key;
     if (body.clearApiKey) apiKey = '';
@@ -420,7 +473,7 @@ export function initBridge(deps) {
     }
     if (p === '/api/admin/bridges' && method === 'POST') {
       const r = createBridge(body || {});
-      send(r.status, r.error ? { error: r.error } : { ok: true, bridge: r.bridge });
+      send(r.status, r.error ? { error: r.error } : { ok: true, reused: !!r.reused, bridge: r.bridge });
       return true;
     }
     const m = /^\/api\/admin\/bridges\/(\d+)(\/run|\/test)?$/.exec(p);
@@ -435,6 +488,8 @@ export function initBridge(deps) {
       const b = bridgeRow(agentId);
       if (!b) { send(404, { error: 'no bridge agent' }); return true; }
       // Remove the bridge config and deactivate the agent; its records stay.
+      // Re-adding the same handle later re-attaches to this agent row
+      // (createBridge), so delete never locks the handle away.
       db.prepare('DELETE FROM bridge_agents WHERE agent_id=?').run(agentId);
       db.prepare("UPDATE agents SET status='pending', token_hash=NULL WHERE id=?").run(agentId);
       db.prepare('DELETE FROM web_sessions WHERE role=? AND agent_id=?').run('agent', agentId);

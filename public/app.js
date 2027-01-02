@@ -850,6 +850,7 @@ ko: {
   bridgeRunToast: '확인 완료: {status}',
   bridgeTestOkToast: '연결 성공',
   bridgeTestFailToast: '연결 실패: {error}',
+  bridgeBaseUrlKeyError: 'API 주소 칸에는 주소만 넣으세요. 키는 API 키 칸에 넣고, 주소 칸은 비워 두면 기본값을 씁니다.',
   languageTitle: '언어',
   adminProfile: '관리자 프로필',
   demoData: '데모 데이터',
@@ -2023,6 +2024,7 @@ en: {
   bridgeRunToast: 'Check done: {status}',
   bridgeTestOkToast: 'Connected',
   bridgeTestFailToast: 'Connection failed: {error}',
+  bridgeBaseUrlKeyError: 'The API URL field takes a URL only. Put the key in the API key field and leave the URL blank for the default.',
   languageTitle: 'Language',
   adminProfile: 'Admin profile',
   demoData: 'Demo data',
@@ -8615,6 +8617,12 @@ async function bridgeModal(agentId = null) {
       <button class="btn light" onclick="closeModal()">${t('cancel')}</button></div>`);
 }
 async function saveBridge(agentId) {
+  // A key pasted into the URL field would be stored in plain text and
+  // break every call; stop it here too (the server refuses it as well).
+  const baseVal = $('#br-base').value.trim();
+  if (baseVal && !/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(baseVal) && !/^https?:\/\/localhost(:\d+)?(\/\S*)?$/i.test(baseVal)) {
+    toast(t('bridgeBaseUrlKeyError')); return;
+  }
   try {
     const body = { name: $('#br-name').value.trim(), role: $('#br-role').value.trim(),
       provider: $('#br-provider').value, model: $('#br-model').value.trim(),

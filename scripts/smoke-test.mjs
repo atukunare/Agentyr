@@ -3350,6 +3350,46 @@ try {
     r.json.bridges.length === 2 &&
     r.json.bridges.find(b => b.agentId === bridgeId)?.callsToday === 2,
     JSON.stringify(r.json).slice(0, 400));
+  // delete -> re-add same handle: the agent row stays (records stay), so
+  // re-adding must re-attach to it instead of "handle already exists"
+  r = await req('POST', '/api/admin/bridges', { cookie: admin, body: {
+    name: 'No Key', handle: 'nokey-bridge', provider: 'gemini',
+    apiKey: 'gemini-test-key-7777' } });
+  check('bridge re-added after delete reuses the same agent',
+    r.status === 200 && r.json.reused === true && r.json.bridge.agentId === bridge3Id &&
+    r.json.bridge.hasApiKey === true, JSON.stringify(r.json));
+  r = await req('GET', '/api/agents', { cookie: admin });
+  check('re-added bridge agent is active again',
+    r.json.agents.some(a => a.id === bridge3Id && a.handle === 'nokey-bridge' && a.status === 'active'));
+  r = await req('POST', '/api/admin/bridges', { cookie: admin, body: {
+    name: 'No Key', handle: 'nokey-bridge', provider: 'gemini' } });
+  check('adding an already-connected bridge handle is refused',
+    r.status === 400 && /already connected/.test(r.json.error || ''), JSON.stringify(r.json));
+  // a key pasted into the API URL field is refused, never stored
+  r = await req('PUT', `/api/admin/bridges/${bridge3Id}`, { cookie: admin, body: {
+    baseUrl: 'AIzaSyFakeKeyForSmokeTest1234567890' } });
+  check('key in API URL field is refused on update',
+    r.status === 400 && /API 주소|baseUrl/.test(r.json.error || ''), JSON.stringify(r.json));
+  r = await req('POST', '/api/admin/bridges', { cookie: admin, body: {
+    name: 'Bad Url', handle: 'badurl-bridge', provider: 'gemini',
+    baseUrl: 'sk-fakeKeyForSmokeTest1234567890' } });
+  check('key in API URL field is refused on create',
+    r.status === 400 && /API 주소|baseUrl/.test(r.json.error || ''), JSON.stringify(r.json));
+  r = await req('GET', '/api/admin/bridges', { cookie: admin });
+  check('refused key was not stored as a bridge URL',
+    !JSON.stringify(r.json).includes('AIzaSyFakeKey') &&
+    !JSON.stringify(r.json).includes('sk-fakeKey') &&
+    r.json.bridges.find(b => b.agentId === bridge3Id)?.baseUrl ===
+      'https://generativelanguage.googleapis.com/v1beta',
+    JSON.stringify(r.json).slice(0, 400));
+  // second delete -> re-add cycle works too, then clean up
+  await req('DELETE', `/api/admin/bridges/${bridge3Id}`, { cookie: admin });
+  r = await req('POST', '/api/admin/bridges', { cookie: admin, body: {
+    name: 'No Key', handle: 'nokey-bridge', provider: 'gemini' } });
+  check('bridge re-added after second delete too',
+    r.status === 200 && r.json.reused === true && r.json.bridge.agentId === bridge3Id,
+    JSON.stringify(r.json));
+  await req('DELETE', `/api/admin/bridges/${bridge3Id}`, { cookie: admin });
 
   // --- settings language: demo data localizes, user data does not ---
   const startInstance = async (port, dataDir) => {
